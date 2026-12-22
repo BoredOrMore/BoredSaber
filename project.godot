@@ -210,6 +210,58 @@ mr_portal_3={
 "type": "transform",
 "value": Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
 }
+air_light_0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+air_light_1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+air_light_2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+air_light_3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+air_light_4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+air_light_5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+air_color_0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+air_color_1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+air_color_2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+air_color_3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+air_color_4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+air_color_5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+air_on={
+"type": "float",
+"value": 0.0
+}
 
 [xr]
 

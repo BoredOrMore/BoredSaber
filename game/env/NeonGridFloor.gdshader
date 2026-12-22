@@ -69,6 +69,8 @@ float terrain(vec2 p) {
 	return rise * rolls;
 }
 
+// the lit air between the eye and this point (fog_light.gdshaderinc air_to), per vertex
+varying vec3 air_v;
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	hill = terrain(world.xz);
@@ -76,6 +78,7 @@ void vertex() {
 	world.y += hill * HILL_HEIGHT;
 	fade = exp(-length(world.xz - CAMERA_POSITION_WORLD.xz) / FADE_DISTANCE);
 	ground_fog = height_fog(world, CAMERA_POSITION_WORLD);
+	air_v = air_to(world, CAMERA_POSITION_WORLD);
 }
 
 void fragment() {
@@ -92,5 +95,5 @@ void fragment() {
 	vec3 near = mix(haze * GROUND_SHADE, line_col * LINE_GAIN + cut_wave_light(world) * CUT_WAVE_GAIN, line);
 	ALBEDO = mix(haze * HORIZON_HAZE, near, fade) * (1.0 - HILL_SHADE * hill);
 	ALBEDO = mix(ALBEDO, haze * HEIGHT_FOG_GLOW, ground_fog);
-	ALBEDO = fog_dither(fog_result(ALBEDO, VERTEX), FRAGCOORD.xy);
+	ALBEDO = fog_dither(fog_result(ALBEDO + air_v, VERTEX), FRAGCOORD.xy);
 }

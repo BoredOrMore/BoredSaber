@@ -28,6 +28,8 @@ varying float far;
 // the haze lit from the key light, per vertex: the sky and the cloud sea are fine enough meshes that it looks the same
 // as per pixel, for less work (fog benchmark, 2026-10-25)
 varying vec3 haze_v;
+// the lit air between the eye and this point (fog_light.gdshaderinc air_to), per vertex
+varying vec3 air_v;
 void vertex() {
 	haze_v = fog_lit(env_haze.rgb, (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD);
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -36,11 +38,12 @@ void vertex() {
 	crest = clamp(w * 0.5 + 0.5, 0.0, 1.0);
 	VERTEX.y += (crest - 0.5) * HEAVE * 2.0;
 	far = smoothstep(FAR_FADE.x, FAR_FADE.y, length(world - CAMERA_POSITION_WORLD));
+	air_v = air_to(world, CAMERA_POSITION_WORLD);
 }
 
 void fragment() {
 	// the haze lit from the stage's key light, seen this way (fog_light.gdshaderinc)
 	vec3 haze = haze_v;
 	vec3 body = haze * mix(BODY.x, BODY.y, crest) + env_light.rgb * CREST_LIGHT * crest;
-	ALBEDO = fog_dither(fog_result(mix(body, haze, far), VERTEX), FRAGCOORD.xy);
+	ALBEDO = fog_dither(fog_result(mix(body, haze, far) + air_v, VERTEX), FRAGCOORD.xy);
 }

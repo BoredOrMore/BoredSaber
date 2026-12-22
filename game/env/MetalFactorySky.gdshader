@@ -16,12 +16,15 @@ const float SKY_HAZE = 0.015;
 // the haze lit from the key light, per vertex: the sky and the cloud sea are fine enough meshes that it looks the same
 // as per pixel, for less work (fog benchmark, 2026-10-25)
 varying vec3 haze_v;
+// the lit air round the stage's lights seen this way (fog_light.gdshaderinc air_sky), per vertex like the haze
+varying vec3 air_v;
 void vertex() {
 	haze_v = fog_lit(env_haze.rgb, (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD);
+	air_v = air_sky((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD, CAMERA_POSITION_WORLD);
 }
 
 void fragment() {
 	// the haze lit from the stage's key light, seen this way (fog_light.gdshaderinc)
 	vec3 haze = haze_v;
-	ALBEDO = (debug_view & 16) != 0 ? vec3(0.0) : fog_dither(fog_result(haze * SKY_HAZE, VERTEX), FRAGCOORD.xy);
+	ALBEDO = (debug_view & 16) != 0 ? vec3(0.0) : fog_dither(fog_result(haze * SKY_HAZE + air_v, VERTEX), FRAGCOORD.xy);
 }

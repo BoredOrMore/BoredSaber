@@ -37,8 +37,11 @@ varying vec3 dir;
 // the haze lit from the key light, per vertex: the sky and the cloud sea are fine enough meshes that it looks the same
 // as per pixel, for less work (fog benchmark, 2026-10-25)
 varying vec3 haze_v;
+// the lit air round the stage's lights seen this way (fog_light.gdshaderinc air_sky), per vertex like the haze
+varying vec3 air_v;
 void vertex() {
 	haze_v = fog_lit(env_haze.rgb, (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD);
+	air_v = air_sky((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD, CAMERA_POSITION_WORLD);
 	dir = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - NODE_POSITION_WORLD;
 }
 
@@ -59,6 +62,6 @@ void fragment() {
 		sky += bg_2_tint.rgb * bg_2_intensity * smoothstep(0.2, 1.0, -d.x) * side_fade;
 		sky += bg_3_tint.rgb * bg_3_intensity * smoothstep(0.2, 1.0, d.x) * side_fade;
 		ALBEDO = sky;
-		ALBEDO = fog_dither(fog_result(ALBEDO, VERTEX), FRAGCOORD.xy);
+		ALBEDO = fog_dither(fog_result(ALBEDO + air_v, VERTEX), FRAGCOORD.xy);
 	}
 }

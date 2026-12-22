@@ -51,7 +51,8 @@ Read the root `AGENTS.md` first ("Light", "Colour rules", "Pico 4 constraints").
   pistons rest, no smoke and no extra haze (owner: the menus as clear as can be). `false`: smoke dissipates, all groups off until the map turns them on.
 - Per frame (`EventDriver._process`): decays combo/mistake pulses, writes `cut_waves`,
   `_update_haze()` (sums the four beam materials' `light_color` + floor -> `env_light`, a mostly-grey tint of it ->
-  `env_haze`, plus `combo_glow`), track-deck light colour, Metal Factory vents, `_update_show`, canyon windows and
+  `env_haze`, plus `combo_glow`; then `_update_air`: each light group's shining bars split left/right of x 0, one
+  stand-in light per half at their middle -> `air_light_0..5`/`air_color_0..5`, `air_on`), track-deck light colour, Metal Factory vents, `_update_show`, canyon windows and
   billboards, `_update_strips` / `_update_rib_strips`, `_follow_frames`, ring spin. Then `LaserFixtures._process`
   copies laser poses into fixture MultiMeshes and `LaserBatch._process` (priority 1000, last) copies bar poses.
 
@@ -212,6 +213,13 @@ Shared scenery
 - `fog_light.gdshaderinc`: haze in-scattering toward the stage key light (`fog_key`) plus 8-bit dither
   (`fog_dither_on`), and `fog_result` (the result moment's air, `result_air`, by distance from the eye); included by every
   scenery, sky and track shader, which pass their colour through `fog_dither(fog_result(colour, VERTEX), FRAGCOORD.xy)`.
+  Also the lit air (owner 2026-12-22, "areas of light, not lines"; plan https://claude.ai/artifact/CkKTSxjm2B5b4XL7XGWWNa
+  phase 1): `air_to(world, cam)` / `air_sky(dir, cam)`, the light the air scatters toward the eye from the six
+  stand-in lights, summed in closed form along the view ray (Sun et al. 2005), stopping at the surface. Each user works
+  it out per vertex into `varying vec3 air_v` and adds it inside `fog_result`: EnvSolid (not SHELL), every sky (Classic's
+  inline in `event_driver.tscn`), `TrackDeck`, `NeonGridFloor`, `HengeFloor`, `MonolithFloor`, `CloudSea`. Strength and
+  reach: `EventDriver.AIR_*`; colour shares: `AIR_CORE_COLOR`/`AIR_TAIL_COLOR`. Off in mixed reality and with
+  `DebugView.NO_AIR` (bench part `air`). Untuned, not yet measured on the headset.
 - `TrackDeck.gd` (`TrackDeck`): opaque deck (top y 0), curbs housing the thin edge light strips (`STRIP_*`), platform frame, end stops;
   runs to `FAR_Z` -150 (`FAR_Z_BY_STAGE`), fades into haze. `layout(lane_width)` for Wide modifiers; `set_stage` skin.
   Shown in mixed reality too (Bored, 2026-11-03), only beyond the room's walls through the portal (in the room only
@@ -278,7 +286,7 @@ Air
 - One MultiMesh per mesh/material (boxes, each glb model, strips, fixtures, bars); a new repeated piece joins one
   instead of adding nodes. Tool scripts build children without owner: never saved into `event_driver.tscn`.
 - Shader globals `env_haze`, `env_light`, `combo_glow`, `cut_waves`, `fog_key`, `fog_dither_on`, `result_air`, `debug_view`,
-  `atmosphere_eerie`, `left/right_saber(_color)` must be declared in `project.godot [shader_globals]`; a new
+  `air_light_0..5`, `air_color_0..5`, `air_on`, `atmosphere_eerie`, `left/right_saber(_color)` must be declared in `project.godot [shader_globals]`; a new
   `global uniform` needs an entry there or the shader fails to compile.
 - `LaserFixtures`: yoke basis fixed per place (recomputed when its laser moves, or when its beam leaves the yoke's
   plane by `YOKE_PAN_SLACK`, as in the build-up sweep), head tilts on one axis only.
