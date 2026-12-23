@@ -12,8 +12,8 @@ var is_extended := false
 @onready var tip := $tip as Marker3D
 @onready var tail := $tail as SaberTail
 @onready var hitsound := $hitsound as AudioStreamPlayer3D
-## the hilt's accent ring; the particle saber's scene has none
-@onready var _ring := get_node_or_null(^"Hilt/Ring") as MeshInstance3D
+## the particle saber's scene has none
+@onready var _hilt := get_node_or_null(^"Hilt") as MeshInstance3D
 
 ## The blade's glow (SaberHalo.gdshader): drawn with the blade, so it sits on it in both eyes, while Glow is on with
 ## the Soft or Sharp style (Classic is Godot's glow, which already lights the blade) and not in mixed reality.
@@ -24,6 +24,8 @@ var _perfect_sound := AudioStreamPlayer3D.new()
 var _hit_volume := 0.0
 
 func _ready() -> void:
+	if _hilt:
+		_merge_hilt()
 	_halo_mat.shader = preload("res://game/sabers/default/SaberHalo.gdshader")
 	_halo.mesh = QuadMesh.new()
 	_halo.material_override = _halo_mat
@@ -44,6 +46,22 @@ func _ready() -> void:
 	_show_halo()
 	quickhide()
 
+## Turns the hilt's parts into one mesh, one draw call instead of four, each part marked in the vertex colour the way
+## SaberHilt.gdshader reads it.
+func _merge_hilt() -> void:
+	var tool := SurfaceTool.new()
+	for part: MeshInstance3D in _hilt.get_children():
+		var arrays := (part.mesh as PrimitiveMesh).get_mesh_arrays()
+		var colors := PackedColorArray()
+		colors.resize((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+		colors.fill(Color(float(part.name == &"Grip"), float(part.name == &"Ring"), 0.0))
+		arrays[Mesh.ARRAY_COLOR] = colors
+		var marked := ArrayMesh.new()
+		marked.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		tool.append_from(marked, 0, part.transform)
+		part.queue_free()
+	_hilt.mesh = tool.commit()
+
 func _show_halo() -> void:
 	_halo.visible = Settings.glare and Settings.glow_quality != "Classic" and not Settings.mixed_reality
 
@@ -59,8 +77,8 @@ func get_color() -> Color:
 func set_color(color: Color) -> void:
 	_mat.set_shader_parameter(&"color", color)
 	_halo_mat.set_shader_parameter(&"color", color)
-	if _ring:
-		(_ring.material_override as ShaderMaterial).set_shader_parameter(&"accent", color)
+	if _hilt:
+		(_hilt.material_override as ShaderMaterial).set_shader_parameter(&"accent", color)
 	tail.set_color(color)
 
 func set_thickness(value: float) -> void:

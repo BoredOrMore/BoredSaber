@@ -25,20 +25,21 @@ Collision, swing tracking, show/hide timing and cutting live in `game/LightSaber
 ## File map
 
 - `default/default_saber.gd` (class `DefaultSaber`): base saber. Drives `AnimationPlayer` (`Show`/`Hide`, `ShowShort`/
-  `HideShort` with claws, `QuickHide`), sets shader `color` on blade, halo and hilt ring `accent`, scales blade x/z
+  `HideShort` with claws, `QuickHide`), sets shader `color` on blade and halo and the hilt's `accent`, scales blade x/z
   for thickness, `hit()` flashes the trail and plays `hitsound` on the beat (`time_offset`), up to `WEAK_CUT_DB` softer
   the worse the cut (`quality`, from `Cuttable.cut`), silent on a mistake, with `cut_perfect.wav` on top from
   `Constants.PERFECT_CUT_QUALITY` (owner, 2026-12-23: perfect and miss told apart by ear and hand). Builds the halo
   `QuadMesh` in code (`:15-31`) and shows it only when `Settings.glare` and `glow_quality != "Classic"` and not
   `mixed_reality` (`:34`); `_process` feeds the blade's animated `CapsuleMesh.height` to the halo (`:37-39`).
-- `default/default_saber.tscn`: nodes `LightSaber_Mesh` (blade, `game/LightSaber.material`), `Hilt/{Grip,Collar,
-  Pommel,Ring}` (`SaberHilt.gdshader`), `AnimationPlayer`, `base`/`tip` markers (tip y=1.2554), `hitsound`
-  (`game/data/cut_sounds.tres`), `AudioStreamPlayer3D` (no stream of its own: the Show/Hide animations' audio
-  tracks play `game/data/lightsaber.ogg`), `tail` instance.
+- `default/default_saber.tscn`: nodes `LightSaber_Mesh` (blade, `game/LightSaber.material`), `Hilt` (`SaberHilt.gdshader`)
+  with its parts `Grip`, `Collar`, `Pommel`, `Ring`, which `_merge_hilt` turns into one mesh (one draw call) at load,
+  `AnimationPlayer`, `base`/`tip` markers (tip y=1.2554), `hitsound` (`game/data/cut_sounds.tres`),
+  `AudioStreamPlayer3D` (no stream of its own: the Show/Hide animations' audio tracks play
+  `game/data/lightsaber.ogg`), `tail` instance.
 - `default/SaberHalo.gdshader`: blade glow as a camera-facing ribbon drawn per eye (not the glow pass, which is
   off by ~7 deg per eye up close). Uniforms `color`, `blade_length`, `width`, `min_pixels`, `strength`.
-- `default/SaberHilt.gdshader`: unshaded gunmetal hilt, grip ridges, rim light; `ridges`=1 on grip, `glow`=1 on the
-  ring, which takes `accent` (saber colour). Header says "Untuned".
+- `default/SaberHilt.gdshader`: unshaded gunmetal hilt, grip ridges, rim light; vertex colour red = grip,
+  green = the ring, which takes `accent` (saber colour). Header says "Untuned".
 - `default/tail.gd` (class `SaberTail`) / `default/tail.tscn`: swept trail sheet. One preallocated dynamic
   `ArrayMesh`, `MAX_SEGMENTS` 64, `MAX_AGE` 0.22 s; opacity from tip speed (`TRAIL_SPEED_FULL` 6 m/s, `TRAIL_CURVE`);
   resets on jumps over `TELEPORT_DISTANCE` 0.5 m (recenter, height change); `flash()` on a cut (x1.8, 0.15 s).
@@ -52,8 +53,8 @@ Collision, swing tracking, show/hide timing and cutting live in `game/LightSaber
 
 - `set_saber` silently ignores a scene whose root script is not a `DefaultSaber`; new visuals must extend it.
 - `DefaultSaber` `@onready`s fixed paths: `AnimationPlayer`, `LightSaber_Mesh` (ShaderMaterial override, and a
-  `CapsuleMesh` for the halo), `tip`, `tail`, `hitsound`; `Hilt/Ring` (accent colour) is optional. A subclass scene
-  must have the rest, and an override of `_ready`/`_process` must call `super`.
+  `CapsuleMesh` for the halo), `tip`, `tail`, `hitsound`; `Hilt` (a `MeshInstance3D` of parts) is optional. A subclass
+  scene must have the rest, and an override of `_ready`/`_process` must call `super`.
 - Particle sword: its node named `CPUParticles3D` is a `GPUParticles3D` (the animations use that name); hidden and
   disabled on Android and the web, so on the headset it is the blade without particles.
 - `tail.gd` reparents its `Mesh` to the scene root (vertices in world space, huge `custom_aabb`); `_notification`
@@ -70,7 +71,8 @@ Collision, swing tracking, show/hide timing and cutting live in `game/LightSaber
   material is `game/LightSaber.material` (outside this folder).
 - Glow around the blade: `SaberHalo.gdshader` (look), `default_saber.gd:34` (when shown).
 - Trail length/fade/speed response: constants at `tail.gd:8,47-91`; look in `SaberTrail.gdshader`.
-- Hilt look: `SaberHilt.gdshader` and `Hilt/*` meshes in `default_saber.tscn`.
+- Hilt look: `SaberHilt.gdshader` and `Hilt/*` meshes in `default_saber.tscn` (the parts have no material of their
+  own in the editor).
 - Hit sound: `hitsound` stream in each scene (`game/data/cut_sounds.tres` for default).
 - Hit timing, collision, swing scoring: `game/LightSaber.gd`, not here.
 

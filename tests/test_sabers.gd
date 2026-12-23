@@ -21,6 +21,11 @@ func _try(saber_name: String, path: String) -> void:
 	var particles: Variant = saber.get(&"particles")
 	if particles != null or saber.has_node(^"CPUParticles3D"):
 		check(particles is GPUParticles3D, "%s finds its particles" % saber_name)
+	if saber._hilt:
+		check(saber._hilt.mesh.get_surface_count() == 1 and saber._hilt.get_children().all(
+				func(part: Node) -> bool: return part.is_queued_for_deletion()), "%s draws its hilt as one mesh" % saber_name)
+		check((saber._hilt.material_override as ShaderMaterial).get_shader_parameter(&"accent") == Color.RED,
+				"%s colours its hilt's ring" % saber_name)
 	_done.append(saber_name)
 
 ## A mistake makes no cut sound, a plain cut only the cut's, softer than a perfect one, which rings on top.
