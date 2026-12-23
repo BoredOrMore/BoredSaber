@@ -7,9 +7,9 @@ class_name ClassicRig
 ## bottom. The crew flies six hanging scaffolds in from the ceiling as the song builds (the old frames' build-up, far
 ## ones first; owner, 2026-10-27: suspended scaffolds instead of wall-to-wall trusses); on the
 ## drop the tunnel's own test lights run along its ribs from far to near (rib strips, EventDriver).
-## The key light is an area, not lines (owner, 2026-12-23): rooms of lit fog under every other scaffold, from a wide soft
-## panel flush under its deck, in the square bars' light, between dark scaffolds and dark walls (LightRoom.gdshader).
-## Lights on things that belong there (AGENTS.md "Light", rule 5): those panels and the rib strips, the moving heads
+## The key light is an area, not lines (owner, 2026-12-23): rooms of lit fog under every other scaffold, from a row of
+## crisp lamps flush under its deck, in the square bars' light, between dark scaffolds and dark walls (LightRoom.gdshader).
+## Lights on things that belong there (AGENTS.md "Light", rule 5): those lamps and the rib strips, the moving heads
 ## standing on the decks, the waving lasers' follow spots on the wall catwalks.
 ## Main elements (bore, scaffolds, catwalks) symmetric; the props near the track and the scaffolds' tool boxes are not.
 ## Dark boxes in one MultiMesh with the scenery's shader; the rib strips in their own (ArchStrip.gdshader). A tool
@@ -83,8 +83,14 @@ const LIGHT_ROOM_FROM := 0.8
 ## how far over the decks the block of lit air reaches for the tunnel's walls (EnvSolid.gdshaderinc, layer 12), so the
 ## scaffolds inside it stay dark
 const ROOM_BLOCK_OVER := 2.0
-## the grids its light is worked out on: the air's cells across and up, the panel's and the pool's cells along the track
-const LIGHT_ROOM_CELLS := Vector4i(28, 16, 8, 8)
+## the grids its light is worked out on: the air's cells across and up, the pool's cells along the track
+const LIGHT_ROOM_CELLS := Vector3i(28, 16, 8)
+## the lamps in a row flush under its deck: how many, each one's size (across, along the track), the dark gap between
+## two, and the width of the coloured rim round each one's core
+const LAMPS := 8
+const LAMP_SIZE := Vector2(4.4, 1.7)
+const LAMP_GAP := 0.4
+const LAMP_RIM := 0.25
 ## the tunnel's metal and its share of the lights' colour, darker than the scenery's own so the rooms' light stands out
 const TUNNEL_ALBEDO := Color(0.035, 0.035, 0.035)
 const TUNNEL_SPILL := 0.4
@@ -307,16 +313,35 @@ func _add_light_rooms() -> void:
 	add_child(instance)
 
 ## A light room's mesh, `half` its size, about its centre: the grids the shader lights, UV.x telling them apart: the
-## air's near face (0), the panel under the deck (1) and the pool just over the floor (2).
+## air's near face (0), the lamps under the deck (1, UV.y 0 on a lamp's outline and 1 on its core) and the pool just over the floor (2).
 static func _light_room_mesh(half: Vector3) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var cells := LIGHT_ROOM_CELLS
 	_add_grid(st, 0.0, Vector3(-half.x, -half.y, half.z), Vector3(half.x * 2.0, 0.0, 0.0), Vector3(0.0, half.y * 2.0, 0.0), cells.x, cells.y)
-	_add_grid(st, 1.0, Vector3(-half.x, half.y, -SCAFFOLD.z * 0.5), Vector3(half.x * 2.0, 0.0, 0.0), Vector3(0.0, 0.0, SCAFFOLD.z), cells.x, cells.z)
-	_add_grid(st, 2.0, Vector3(-half.x, 0.01 - half.y, -half.z), Vector3(half.x * 2.0, 0.0, 0.0), Vector3(0.0, 0.0, half.z * 2.0), cells.x, cells.w)
+	for i in LAMPS:
+		_add_lamp(st, Vector3((i - (LAMPS - 1) * 0.5) * (LAMP_SIZE.x + LAMP_GAP), half.y, 0.0))
+	_add_grid(st, 2.0, Vector3(-half.x, 0.01 - half.y, -half.z), Vector3(half.x * 2.0, 0.0, 0.0), Vector3(0.0, 0.0, half.z * 2.0), cells.x, cells.z)
 	st.index()
 	return st.commit()
+
+## Adds a lamp about its centre: a flat core and the rim round it.
+static func _add_lamp(st: SurfaceTool, centre: Vector3) -> void:
+	var outer: Array[Vector3] = []
+	var inner: Array[Vector3] = []
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		var out := corner * LAMP_SIZE * 0.5
+		outer.append(centre + Vector3(out.x, 0.0, out.y))
+		out -= corner * LAMP_RIM
+		inner.append(centre + Vector3(out.x, 0.0, out.y))
+	st.set_uv(Vector2(1.0, 1.0))
+	for i: int in [0, 1, 2, 0, 2, 3]:
+		st.add_vertex(inner[i])
+	for i in 4:
+		var j := (i + 1) % 4
+		for v: Array in [[outer[i], 0.0], [outer[j], 0.0], [inner[j], 1.0], [outer[i], 0.0], [inner[j], 1.0], [inner[i], 1.0]]:
+			st.set_uv(Vector2(1.0, v[1]))
+			st.add_vertex(v[0])
 
 ## Adds a flat grid of `across` by `up` cells from a corner along two edges, its UV.x set to `layer`.
 static func _add_grid(st: SurfaceTool, layer: float, corner: Vector3, edge_u: Vector3, edge_v: Vector3, across: int, up: int) -> void:

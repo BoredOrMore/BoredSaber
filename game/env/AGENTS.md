@@ -63,7 +63,7 @@ Classic (the giant test tunnel)
   `drop_at`/`standing` let EventDriver hide lights on scaffolds not yet down. Rib strips use `ArchStrip.gdshader`.
   `LIGHT_ROOMS`: the key light, blocks of lit fog under every other scaffold; `set_room_light` (from EventDriver
   `_update_rib_strips`, the square bars' colour eased over `ROOM_EASE_SECONDS` so a large area never flashes).
-- `LightRoom.gdshader`: a light room's soft panel, lit fog and floor pool, summed per vertex on `_light_room_mesh`'s
+- `LightRoom.gdshader`: a light room's crisp lamps (their edges are geometry, `_add_lamp`), soft lit fog and floor pool, summed per vertex on `_light_room_mesh`'s
   grids; keep the work out of `fragment()` (per pixel it cost over 3x). `DebugView.LIGHT_ROOMS` hides them.
 - `EnvSolidRooms.gdshader`: EnvSolid with `ROOMS` (layer 12), the rooms' light landing on the tunnel.
 

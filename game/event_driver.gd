@@ -458,8 +458,8 @@ const RIB_QUIET := 0.2
 const RIB_SWEEP_SECONDS := 1.2
 const RIB_FADE_SECONDS := 4.0
 ## Classic's light rooms fill much of the view, so their light glides to the square bars' instead of jumping: over this
-## time a light blinking 3 times a second moves them by about a seventh of its swing, and they are dim to begin with, so
-## it stays short of a flash (WCAG 2.3.1: a change of a tenth of full white or more, over a quarter of the central view);
+## time a light blinking 3 times a second moves them by about a seventh of its swing, and the fog is dim and the
+## lamps narrow, so it stays short of a flash (WCAG 2.3.1: a change of a tenth of full white or more, over a quarter of the central view);
 ## untuned.
 const ROOM_EASE_SECONDS := 0.6
 ## how much brighter than the menus' dim house light the rooms are there, so the tunnel shows (untuned)

@@ -4,8 +4,9 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shado
 // Classic's light rooms (ClassicRig): the block of lit, foggy air under a hanging scaffold, an area of light instead of
 // a line. In layers, each a grid of the room's mesh (ClassicRig._light_room_mesh, UV.x says which), added over what is
 // behind it:
-//   1. panel (PANEL): the wide soft light flush under the deck. It is the source: hot toward white in the middle, its
-//      own colour at the edge (AGENTS.md "Light", rule 2)
+//   1. panels (PANEL): the row of lamps flush under the deck. They are the source, so they are crisp where the fog is
+//      soft (owner, 2026-12-23): each ends sharply at its own outline, a thin rim in the light's colour round an even
+//      core burning toward white (AGENTS.md "Light", rule 2). UV.y is 0 on the outline, 1 on the core
 //   2. air (AIR): the lit fog hanging under the panel, brightest at it, thinning going down, wider toward the floor and
 //      thick again in the low fog there. Drawn on the block's near face: each vertex adds up the light along its line of
 //      sight through the block, AIR_STEPS samples. After Wronski, "Volumetric fog" (SIGGRAPH 2014), light times fog
@@ -36,10 +37,10 @@ const vec2 ARCH = vec2(3.0, 7.0);
 const float ARCH_HEIGHT = 0.6;
 // the light's outer end, as parts of the room's half width: full up to x, gone at y
 const vec2 END = vec2(0.72, 0.98);
-// 1. half the panel's depth along the track, full to x and gone at y (metres); how bright, and how white its middle
-const vec2 PANEL_DEPTH = vec2(0.7, 1.4);
-const float PANEL_LIGHT = 0.8;
-const float PANEL_WHITE = 0.4;
+// 1. how bright a lamp's core is, its rim's share of that, and how far the core goes toward white
+const float PANEL_LIGHT = 0.85;
+const float PANEL_RIM = 0.8;
+const float PANEL_WHITE = 0.7;
 // 2. how much light a metre of air sends to the eye; how fast it fades going down (per metre), the low fog's extra
 // density and how fast that thins going up (per metre); half its depth along the track at the panel (metres; the room's
 // half depth at the floor); the samples along the line of sight
@@ -57,7 +58,7 @@ const float MASS_SMALL = 2.3;
 const float MASS_SPEED = 0.15;
 // 4. how bright the pool on the floor is
 const float POOL_LIGHT = 0.22;
-// how much of it all is lost in the air on the way to the eye, per metre
+// how much of the air and the pool is lost on the way to the eye, per metre (the lamps, small and hot, shine through)
 const float AIR_LOSS = 0.012;
 
 varying vec3 light;
@@ -102,14 +103,13 @@ void vertex() {
 		}
 		light = light_color.rgb * (amount * length(leg) * AIR_LIGHT);
 	} else if (UV.x == PANEL) {
-		float panel = across(VERTEX, world) * (1.0 - smoothstep(PANEL_DEPTH.x, PANEL_DEPTH.y, abs(VERTEX.z))) * PANEL_LIGHT;
 		float peak = max(light_color.r, max(light_color.g, light_color.b));
-		light = mix(light_color.rgb, vec3(peak), PANEL_WHITE * panel) * panel;
+		light = mix(light_color.rgb, vec3(peak), PANEL_WHITE * UV.y) * (PANEL_LIGHT * mix(PANEL_RIM, 1.0, UV.y));
 	} else {
 		float z = VERTEX.z / half_size.z;
 		light = light_color.rgb * (across(VERTEX, world) * (1.0 - z * z) * (1.0 - z * z) * POOL_LIGHT);
 	}
-	light *= lit * exp(-length(ray) * AIR_LOSS);
+	light *= lit * (UV.x == PANEL ? 1.0 : exp(-length(ray) * AIR_LOSS));
 	if (lit <= 0.0 || (debug_view & HIDE_BITS) != 0) {
 		VERTEX = vec3(0.0);
 	}

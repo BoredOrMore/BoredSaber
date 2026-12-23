@@ -55,7 +55,7 @@ headset: measure with `tools/bench.sh` before relying on it.
    adds overdraw, so keep halos small and few.
 4. Transparent beams from moving heads (Classic, Neon Grid, Night City, Pulse Void): long see-through beams that stack
    over much of the screen; the main overdraw cost of a stage.
-5. Light room (Classic, 2026-12-23): a block of lit fog under a wide soft panel, an area of light instead of lines, worked
+5. Light room (Classic, 2026-12-23): a block of soft lit fog under a row of crisp lamps, an area of light instead of lines, worked
    out at the vertices of a coarse grid so a pixel only fades it (`LightRoom.gdshader`). Few and separated by dark, or
    they run together into a flat wash. Cost from the Adreno compiler's instruction counts, not measured: about as much as
    a third of the tunnel's own pixels a room.
