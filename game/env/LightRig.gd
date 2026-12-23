@@ -55,7 +55,7 @@ func _hang_canyon(waving: Array[Node3D]) -> void:
 			aim(_d.diagonal_lasers[i], NightCityRig.wall_diagonal_spot(j, pairs), Vector3(o * 0.6, 1.0, -0.1))
 		else:
 			var r: Vector4 = roofs[j % roofs.size()]
-			aim(_d.diagonal_lasers[i], Vector3(o * r.x, r.w, (r.y + r.z) * 0.5), Vector3(w * 0.4, 1.0, 0.05))
+			aim(_d.diagonal_lasers[i], Vector3(o * r.x, r.w, lerpf(r.y, r.z, ROOF_BEAM_ALONG)), Vector3(w * 0.4, 1.0, 0.05))
 	@warning_ignore("integer_division")
 	var half := waving.size() / 2
 	for i in waving.size():
@@ -101,7 +101,10 @@ const FOG_KEYS := {
 const MONOLITH_LEAN := -0.08
 
 ## the stages with quieter beams: their width and brightness, parts of the beams' own (untuned)
-const QUIET_BEAMS: Dictionary[String, Vector2] = {"pulse_void": Vector2(0.5, 0.55), "classic": Vector2(1.0, 0.35)}
+const QUIET_BEAMS: Dictionary[String, Vector2] = {"pulse_void": Vector2(0.5, 0.55), "classic": Vector2(1.0, 0.35), "night_city": Vector2(0.7, 0.6)}
+## Night City's diagonal lasers on the low roofs stand this far along their roof (0 its near end, 1 its far end), so the
+## nearest one isn't a thick bar beside the player that outshines the notes (untuned)
+const ROOF_BEAM_ALONG := 0.85
 ## each beam material's own width and brightness, put back on the other stages
 var _beam_rest := {}
 
@@ -163,7 +166,8 @@ func apply(id: String) -> void:
 	var key_dir := Vector3(key.x, key.y, key.z).normalized()
 	RenderingServer.global_shader_parameter_set(&"fog_key", Vector4(key_dir.x, key_dir.y, key_dir.z, key.w))
 	# Pulse Void's beams narrower and dimmer, so the dish's lights lead and the notes stay brightest (Light rule 1; owner,
-	# 2026-10-25: too bright), and Classic's dimmer, so its light rooms lead (owner, 2026-12-23: areas of light, not lines);
+	# 2026-10-25: too bright), and Classic's and Night City's dimmer, so their lit
+	# air leads (owner, 2026-12-23: areas of light, not lines);
 	# the rest keep the beams' own width and brightness
 	for material: ShaderMaterial in [_d.diagonal_lasers_material, _d.left_waving_lasers_material, _d.right_waving_lasers_material]:
 		if not _beam_rest.has(material):
