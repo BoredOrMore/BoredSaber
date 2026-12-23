@@ -108,10 +108,11 @@ Plain boxes in `HengeRig.gd`, every size a named constant there; for 90 and 360 
   low along the valley's line (-30, -10, +10 m, so they hide in the clouds toward the slab and behind the player) and
   high at its sides (+100, +220, +380 m), so each farther layer stands higher to the eye; nothing of them within
   320 m. The slab stands on the valley floor (top about 950 m away); its shadow falls down the valley toward the player.
-- Clouds (owner, 2026-11-01: GPT's cloud sea, picked on the headset over the 3D banks): one continuous sheet round the
-  player out to 980 m with broad swells; inside 320 m it tops out at y -10, beyond it rises to about +28 m by 470 m and
-  +67 m by 760-980 m, hiding the slab's foot. Terrain, pillar, hills and slab below its surface take its tone (from its
-  baked height map), so nothing pokes through a cloud.
+- Clouds (owner, 2026-11-01: GPT's cloud sea, picked on the headset over the 3D banks; cloud heads and side light added
+  after "looks flat", 2026-12-23): one continuous sheet round the player out to 980 m, broad swells with round cloud heads
+  on them; inside 320 m it tops out at about y -11, beyond it rises to about +65 m by 760-980 m, hiding the slab's foot.
+  Terrain, pillar, hills and slab below its surface take its tone (from its baked height map), so nothing pokes through a
+  cloud.
 - Lights: drawn on the slab's face (edges 3 m, seams 1.5 m every 90 m, slit 2 m); beam fixtures along a
   ledge 150 m up (y +70, above the clouds), 2 m in front of the face.
 - Sky: black, a neutral glow low on the horizon behind the slab and a fainter one all round behind the ridges.

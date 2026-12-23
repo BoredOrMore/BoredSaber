@@ -122,21 +122,23 @@ the Auto pool; BLOCKOUT 2026-10-31; cloud sea and hills from GPT, owner 2026-11-
   per `HILL_RINGS` entry (380, 650, 950 m), low along the valley's line and high at its sides, flat `HILL_TONE` greys
   (`MonolithHill.gdshader`), each bound to the sea so it sinks in. The cloud sea and hills were picked by the owner on
   the headset over our 3D banks and mountains (2026-11-01): made with GPT in the owner's `stylized-3d-agent` folder on
-  the Mac (the sea from its run `monolith_cloud_shading_surface_20261101T061046Z_a4ef3c43`, the hills ported from its
-  review scene `tools/cloud_shading_review.gd`); the generator scripts live there, not in this repo. Nothing rises
+  the Mac (the hills ported from its review scene `tools/cloud_shading_review.gd`). The sea keeps those swells; its cloud
+  heads and light are ours since the owner found it flat (2026-12-23, `tools/bake_cloud_sea.py`,
+  `doc/assets/monolith_cloud/spec.md`). Nothing rises
   above y -5 within the notes' 300 m fly-in in any direction (owner's rule, 2026-10-31): the sea's highest point
   inside 320 m is y -10 and the nearest hill ring is 380 m out; keep it so when changing either. `ledge_spot(share)`
   and `up_face(lean)` place the lasers (`LightRig` "monolith": diagonal beams up the face from its ledge
   `LEDGE_HEIGHT` up, above the clouds (owner, 2026-10-31), waving lasers between; no square bars).
 - `MonolithCloudSea.gd` (tool, `MonolithCloudSea`): loads `game/models/monolith_cloud/cloud.glb` (one sheet, r 980 m,
-  17,280 triangles, no vertex colours) with `MonolithCloudSea.gdshader` (or `body_shader` at `body_priority`, set
+  90k triangles, the baked light share in its vertex colours) with `MonolithCloudSea.gdshader` (or `body_shader` at `body_priority`, set
   before it enters the tree: MRSpace's), and its height map `heightfield.bin`
   (512x512 RGBA8, described by `heightfield.json`; listed in the Pico 4 export preset's `include_filter`, since Godot
   doesn't export a `.bin` on its own). `bind_material(material)` gives a material the map and where the sea lies, and
   updates it when the sea moves (translation and yaw only). The map is a data texture, the one exception to the
   stage's vertex-colour-only models (owner's pick, 2026-11-01).
-- `monolith_cloud_sea.gdshaderinc`: the sea's tones (`SEA_TONE` darkening `DARK_DEPTH` m below its surface, a fixed
-  `KEY` light, paler toward the haze with distance) and `under_cloud(color, haze, world)`, used by the slab, the valley,
+- `monolith_cloud_sea.gdshaderinc`: the sea's tones (from `SHADE_TONE`, near black, to `LIT_TONE`, the air's colour, by
+  the baked light share: vertex colour on the sea, the height map's alpha for the rest; paler toward the haze with
+  distance) and `under_cloud(color, haze, world)`, used by the slab, the valley,
   the pillar and the hills: below the sea's surface (read from the height map) a surface takes the sea's tone, so
   nothing pokes hard through a cloud or shows beneath one (owner, 2026-10-31). Its tones are linear and
   `mcloud_output` encodes them to sRGB (the sea and the hills; the slab and floor keep the stage's convention).

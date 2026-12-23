@@ -76,6 +76,8 @@ Run: `blender -b -P tools/models/<script>.py -- game/models` (`OUT_DIR` = first 
   which the game does not use (superseded by `make_fail_sound.py`).
 - `make_stage_sky.py` -> `game/data/background/stage_sky.png` (Classic "Stage" sky, `Settings.gd:12`). Stdlib.
 - `bake_neon_grid_sky.py` -> `game/env/neon_grid_sky_sharp.png`, `_soft.png` (`NeonGridSky.gdshader`). numpy+Pillow.
+- `bake_cloud_sea.py` -> `game/models/monolith_cloud/` (Monolith's cloud sea: model, height map and their baked light; from
+  the owner's swells in `doc/assets/monolith_cloud/base_height.npz`). numpy.
 - `bake_night_city_sky.py` -> `game/env/night_city_sky_sharp.png`, `_soft.png` (`NightCitySky.gdshader`). numpy+Pillow.
 - `make_matcap.py` -> `game/env/metal_matcap.png` (EnvSolid metal layer). Relative `OUT`: run from repo root.
 

@@ -11,10 +11,11 @@ global uniform vec4 env_haze;
 uniform float brightness = 1.0;
 
 varying vec3 world_position;
-varying vec3 world_normal;
+varying vec3 tone;
 void vertex() {
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	world_normal = MODEL_NORMAL_MATRIX * NORMAL;
+	// the whole tone per vertex: the sheet is fine enough, and the sea fills a third of the view
+	tone = mcloud_output(mcloud_tone(env_haze.rgb, COLOR.r, mcloud_far(world_position)) * brightness);
 }
 
 void fragment() {
@@ -22,5 +23,5 @@ void fragment() {
 	if (!portal_mask_through_any(CAMERA_POSITION_WORLD, world_position)) {
 		discard;
 	}
-	ALBEDO = mcloud_output(mcloud_body_tone(env_haze.rgb, world_position, world_normal) * brightness);
+	ALBEDO = tone;
 }
