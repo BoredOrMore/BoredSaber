@@ -42,16 +42,18 @@ const QUADRANTS := 4
 
 ## the strips' material (left/right colours and the track's turn set each frame by EventDriver) and the floor ring's
 var strip_material: ShaderMaterial
+## the slabs' material, lit beside the strips: the same parameters as strip_material
+var slab_material: ShaderMaterial
 var ring_material: ShaderMaterial
 ## the floor's material, its drop flood set each frame by EventDriver
 var floor_material: ShaderMaterial
 
 func _ready() -> void:
-	# black, unlit: the slabs read as silhouettes against the horizon's glow (the scenery's shader lit them grey, lighter
-	# than the sky behind; desktop capture, 2026-10-29)
-	var slab_material := StandardMaterial3D.new()
-	slab_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	slab_material.albedo_color = Color.BLACK
+	# black but for their strips' light: the slabs read as silhouettes against the horizon's glow (the scenery's shader
+	# lit them grey, lighter than the sky behind; desktop capture, 2026-10-29)
+	slab_material = ShaderMaterial.new()
+	slab_material.shader = STRIP_SHADER
+	slab_material.set_shader_parameter(&"slab_width", SLAB.x)
 	var shell_material := ShaderMaterial.new()
 	shell_material.shader = SHELL_SHADER
 	shell_material.set_shader_parameter(&"shell_color", Color.BLACK)

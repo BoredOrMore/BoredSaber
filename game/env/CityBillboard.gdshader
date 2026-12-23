@@ -8,17 +8,21 @@ render_mode unshaded, cull_back, shadows_disabled, fog_disabled;
 //   1. panel: a dark face, so the shape reads against it and the panel is a thing on the wall, not a hole
 //   2. frame: a thin light line round the panel's edge, the light's visible source (Light rule 5)
 //   3. shape: by the instance's custom data x (0 circle, 1 triangle, 2 diagonal stripes, 3 nested frames), its line a
-//      white-hot core going to the group's colour at its sides (Light rule 2)
+//      white-hot core going to the group's colour at its sides (Light rule 2), and its light on the panel beside it
+//      (strip_glow.gdshaderinc)
 //   4. distance: lines never thinner than MIN_LINE_PIXELS on screen; widened, they dim by the width they gained
 // All values untuned; kept under the notes in the brightness order (Light rule 1).
 uniform vec4 light_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 global uniform vec4 env_haze;
+#include "res://game/env/strip_glow.gdshaderinc"
 const vec3 PANEL = vec3(0.012, 0.012, 0.02);
-// line half widths in the panel's units (the quad's shorter side is 2), the core's share of white, the light's gain
+// line half widths in the panel's units (the quad's shorter side is 2), how much of a line's width burns white, how far
+// its bright light carries on the panel, the light's gain
 const float FRAME_LINE = 0.015;
 const float SHAPE_LINE = 0.035;
 const float MIN_LINE_PIXELS = 1.5;
-const float CORE_WHITE = 0.6;
+const float CORE = 0.45;
+const float REACH = 0.05;
 const float GAIN = 0.8;
 // the haze over far panels, per metre
 const float FOG_DENSITY = 0.002;
@@ -71,8 +75,9 @@ void fragment() {
 	}
 	vec2 stroke = line(d, SHAPE_LINE, px);
 	float lit = max(frame.x * frame.y, stroke.x * stroke.y);
-	float core = max(frame.x, stroke.x);
+	float core = max(line(edge - FRAME_LINE * 2.0, FRAME_LINE * CORE, fwidth(edge)).x, line(d, SHAPE_LINE * CORE, px).x) * lit;
 	float peak = max(light_color.r, max(light_color.g, light_color.b));
-	vec3 light = mix(light_color.rgb, vec3(peak), CORE_WHITE * core) * lit * GAIN;
+	vec3 light = (mix(light_color.rgb * lit, vec3(peak * lit), STRIP_WHITE * core)
+			+ strip_glow(light_color.rgb, min(abs(d) - SHAPE_LINE, edge), REACH) * (1.0 - lit)) * GAIN;
 	ALBEDO = mix(PANEL + light, env_haze.rgb, fog);
 }

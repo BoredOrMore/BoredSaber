@@ -12,6 +12,7 @@ extends Node3D
 ## in the editor too (built, not saved: no owner). Sizes in metres, blockout, untuned.
 
 const ENV_SOLID := preload("res://game/env/EnvSolid.gdshader")
+const ENV_SOLID_SEAMS := preload("res://game/env/EnvSolidSeams.gdshader")
 ## a see-through copy of the rim's segments that softens its outline against the sky (EnvSolid layer 10)
 const ENV_SOLID_SHELL := preload("res://game/env/EnvSolidShell.gdshader")
 const ARCH_STRIP := preload("res://game/env/ArchStrip.gdshader")
@@ -80,6 +81,8 @@ const STATION := Vector3(0.0, 5.2, -256.0)
 const DROP_BEAM := Vector2(4.0, 800.0)
 
 var seam_material: ShaderMaterial
+## the dish panels' material, lit by the seam strips: the same light_color, level and drop
+var panel_material: ShaderMaterial
 var drop_beam: MeshInstance3D
 
 func _ready() -> void:
@@ -108,7 +111,11 @@ func _ready() -> void:
 	instance.material_override = material
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(instance)
-	_add_model(DISH_PANEL, _panels(), material)
+	panel_material = material.duplicate() as ShaderMaterial
+	panel_material.shader = ENV_SOLID_SEAMS
+	panel_material.set_shader_parameter(&"seam_width", SEAM.x)
+	panel_material.set_shader_parameter(&"seam_dish", Vector3(DISH_RADIUS, (DISH_RADIUS - DISH_INNER) / DISH_RINGS, 1.0 / DISH_RINGS))
+	_add_model(DISH_PANEL, _panels(), panel_material)
 	var cabin := MeshInstance3D.new()
 	cabin.mesh = LaserFixtures._model_mesh(FEED_CABIN)
 	cabin.position = Vector3(0.0, CABIN_TOP, 0.0)

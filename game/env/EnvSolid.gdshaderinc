@@ -13,8 +13,8 @@
 //      blue the lower, tools/models/wall_kit.py) glow in their light group's colour, set each frame by the rig: the
 //      upper row in vent_upper_color, the lower in vent_left_color or vent_right_color by the panel's wall (which side
 //      of the track its origin is; MultiMesh custom data would do, but in the Compatibility renderer turning it on lost
-//      the mesh's vertex colours, desktop capture 2026-10-25). Hot core toward white where a louver faces the eye, its colour on the
-//      faces turned away, as LightStrip.gdshader (AGENTS.md "Light", rule 2). Light, so after the haze, which only
+//      the mesh's vertex colours, desktop capture 2026-10-25). A white-hot line along each louver, its colour
+//      at its edges, and its light on the panel round it (strip_glow.gdshaderinc). Light, so after the haze, which only
 //      dims it; black on every other material (the colours default to black)
 //   7. ambient occlusion: models bake it into vertex colour red (tools/models/model_export.py; green and blue are the
 //      vents' marks); it darkens the metal, form, spill and sheen in creases and where pieces meet. A mesh without vertex
@@ -52,11 +52,13 @@
 //   12. room light (ROOMS: Classic's tunnel): the light of the rooms of lit air under the scaffolds (LightRoom.gdshader)
 //      landing on the walls, ribs and floor round them, from the nearest point of the block of air they fill, so the
 //      tunnel is lit where the light is and dark elsewhere
+//   13. seam light (SEAMS: Pulse Void's dish panels): the seam strips' light (ArchStrip.gdshader) on the panel each one
+//      sits on and on the next panel out, lit and dark with its strip (level, drop)
 // The scene has no real lights (AGENTS.md "Light", rule 10), so layers 2-4 are faked here. Everything but the edge's
 // falloff is worked out per vertex: the faces are flat, so per pixel would give the same picture. Values untuned.
 // Each stage's shader (EnvSolid*.gdshader) defines only the layers it uses, so the GPU runs none of the others: one
 // shader with them all cost Night City ~4 ms and Metal Factory ~3 ms a frame (bench, 2026-10-26). RING: 4;
-// VENTS: 6; METAL: 8; CANYON: 2b and 5b, with WINDOWS 9; SHELL: 10; PORTAL_MASK: 11; ROOMS: 12. A layer left out is the same as its uniforms at their off values.
+// VENTS: 6; METAL: 8; CANYON: 2b and 5b, with WINDOWS 9; SHELL: 10; PORTAL_MASK: 11; ROOMS: 12; SEAMS: 13. A layer left out is the same as its uniforms at their off values.
 
 global uniform vec4 env_haze;
 global uniform vec4 env_light;
@@ -68,6 +70,9 @@ uniform bool portal_room_side = false;
 #endif
 #include "res://game/env/fog_light.gdshaderinc"
 #include "res://game/env/height_fog.gdshaderinc"
+#if defined(VENTS) || defined(SEAMS)
+#include "res://game/env/strip_glow.gdshaderinc"
+#endif
 // DebugView.RINGS leaves these out (no area, so nothing is drawn); DebugView.FLAT_SCENERY draws them one flat colour
 global uniform int debug_view;
 
@@ -97,15 +102,37 @@ const float EDGE_LIGHT = 0.7;
 const float EDGE_TIGHTNESS = 2.0;
 #endif
 
+#ifdef SEAMS
+// 13. seam light: the strips' colour and how far in from the rim they are lit (as ArchStrip.gdshader's), a strip's
+// width in metres, the dish's radius, its rings' width and one ring's share of the order; how far a strip's bright light
+// carries, in metres
+uniform vec4 light_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+uniform float level = 0.0;
+uniform float drop = 0.0;
+uniform float seam_width = 1.2;
+uniform vec3 seam_dish = vec3(250.0, 16.43, 0.0714);
+const float SEAM_REACH = 1.0;
+const float SEAM_ORDER_SLACK = 0.001;
+#endif
+
 #ifdef VENTS
-// 6. vents: the light groups' colours (black is off), how bright the louvers burn and how far their facing faces go
-// toward white
+// 6. vents: the light groups' colours (black is off) and how bright the louvers burn
 uniform vec4 vent_upper_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform vec4 vent_left_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform vec4 vent_right_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
-const float VENT_GLOW = 0.9;
-const float VENT_CORE_WHITE = 0.6;
-const float VENT_CORE_SHARPNESS = 2.0;
+// the same colours eased over time, for the light on the panel: a wide area glides, it doesn't flash with the louvers
+// (Light rule 8)
+uniform vec4 vent_upper_glow : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+uniform vec4 vent_left_glow : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+uniform vec4 vent_right_glow : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+const float VENT_GLOW = 1.0;
+// the louvers' rows up the panel (tools/models/wall_kit.py PANEL, LOUVERS): the rows' spacing, how many, the first of
+// the upper group, half a louver's height and length; how far a louver's bright light carries on the panel. In metres
+const float VENT_PITCH = 1.52;
+const float VENT_ROWS = 4.0;
+const float VENT_UPPER_ROW = 3.0;
+const vec2 VENT_HALF = vec2(0.125, 3.0);
+const float VENT_REACH = 0.18;
 #endif
 
 #ifdef ROOMS
@@ -201,11 +228,21 @@ varying float spill;
 varying float edge;
 #endif
 #ifdef VENTS
-// 6. this vertex's vent glow, before the hot core
-varying vec3 vent;
+// 6. 1 on a louver; the place on the panel (up, along) in metres; the two rows' colours; 1 on faces turned outward
+varying float louver;
+varying vec2 vent_at;
+varying vec3 vent_upper;
+varying vec3 vent_lower;
+varying float vent_out;
 #endif
 // 7. how lit this vertex is after its baked occlusion
 varying float ao;
+#ifdef SEAMS
+// 13. how far down the panel from its outer edge (metres), the seam strips lighting it: its own and the next ring's in
+varying float seam_at;
+varying float seam_length;
+varying vec2 seam_lit;
+#endif
 #ifdef ROOMS
 // 12. how much of the rooms' light lands on this vertex
 varying float wash;
@@ -339,6 +376,14 @@ void vertex() {
 #endif
 #endif
 
+#ifdef SEAMS
+	// 13. the panel's outer edge is at -z (PulseVoid._panel); its strips' order from the rim, as their custom data
+	seam_length = length(MODEL_MATRIX[2].xyz);
+	seam_at = (VERTEX.z + 0.5) * seam_length;
+	float order = floor((seam_dish.x - length(MODEL_MATRIX[3].xz)) / seam_dish.y) * seam_dish.z;
+	seam_lit = max(step(vec2(order, order + seam_dish.z), vec2(level + SEAM_ORDER_SLACK)), vec2(drop));
+#endif
+
 #ifdef ROOMS
 	// 12. room light: from the nearest point of the lit air, less with distance, most on faces turned toward it
 	vec3 to_room = vec3(clamp(world.x, -room_block.x, room_block.x), clamp(world.y, 0.0, room_block.y),
@@ -356,9 +401,14 @@ void vertex() {
 #endif
 
 #ifdef VENTS
-	// 6. vents: the model's marks pick the row; the panel's side of the track picks the wall
-	vec3 lower = mix(vent_left_color.rgb, vent_right_color.rgb, step(0.0, MODEL_MATRIX[3].x));
-	vent = (vent_upper_color.rgb * COLOR.g + lower * COLOR.b) * VENT_GLOW;
+	// 6. vents: the model marks the louvers; the panel's side of the track picks the wall
+	louver = COLOR.g + COLOR.b;
+	vent_at = VERTEX.yz;
+	float right = step(0.0, MODEL_MATRIX[3].x);
+	vent_upper = louver > 0.5 ? vent_upper_color.rgb : vent_upper_glow.rgb;
+	vent_lower = louver > 0.5 ? mix(vent_left_color.rgb, vent_right_color.rgb, right)
+			: mix(vent_left_glow.rgb, vent_right_glow.rgb, right);
+	vent_out = step(0.5, NORMAL.x);
 #endif
 }
 
@@ -420,11 +470,17 @@ void fragment() {
 		}
 #endif
 #ifdef VENTS
-		if (max(vent.r, max(vent.g, vent.b)) > 0.0) {
-			float peak = max(vent.r, max(vent.g, vent.b));
-			float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-			light += mix(vent, vec3(peak), VENT_CORE_WHITE * pow(facing, VENT_CORE_SHARPNESS));
-		}
+		float row = clamp(round(vent_at.x / VENT_PITCH), 1.0, VENT_ROWS);
+		vec3 vent = (row >= VENT_UPPER_ROW ? vent_upper : vent_lower) * VENT_GLOW;
+		float up = vent_at.x - row * VENT_PITCH;
+		vec3 on_louver = strip_light(vent, up / VENT_HALF.x);
+		vec3 on_panel = strip_glow(vent, length(max(abs(vec2(up, vent_at.y)) - VENT_HALF, vec2(0.0))), VENT_REACH) * vent_out;
+		light += louver > 0.5 ? on_louver : on_panel;
+#endif
+#ifdef SEAMS
+		// on both sides of each strip, which lies just inside its panel's outer edge
+		light += strip_glow(light_color.rgb, abs(seam_at - seam_width * 0.5) - seam_width * 0.5, SEAM_REACH) * seam_lit.x
+				+ strip_glow(light_color.rgb, seam_length - seam_at, SEAM_REACH) * seam_lit.y;
 #endif
 #ifdef CANYON
 		float haze_amount = fog;

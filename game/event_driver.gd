@@ -715,6 +715,7 @@ func _process(delta: float) -> void:
 		_update_strips(neon_grid_rig.strip_material)
 	if environment == "pulse_void" and pulse_void.seam_material:
 		_update_strips(pulse_void.seam_material)
+		_update_strips(pulse_void.panel_material)
 		pulse_void.drop_beam.visible = not menu_focus and _intensity > STRIP_DROP
 	if environment == "classic" and classic_rig.rib_strip_material:
 		_update_rib_strips(delta)
@@ -912,8 +913,8 @@ func _update_henge(delta: float) -> void:
 		lit = 1.0 if _henge_drop else maxf(_built * HENGE_BUILT_SHARE, build_up(_intensity_curve, show_beat, _show_bpm))
 	_henge_flood = move_toward(_henge_flood, 1.0 if _henge_drop else 0.0,
 			delta / (HENGE_FLOOD_RISE_SECONDS if _henge_drop else HENGE_FLOOD_FALL_SECONDS))
-	# the strips, and the floor they light (HengeFloor.gdshader)
-	for material: ShaderMaterial in [henge_rig.strip_material, henge_rig.floor_material]:
+	# the strips, and the slabs and floor they light (HengeFloor.gdshader)
+	for material: ShaderMaterial in [henge_rig.strip_material, henge_rig.slab_material, henge_rig.floor_material]:
 		material.set_shader_parameter(&"left_color", left_waving_lasers_material.get_shader_parameter(&"light_color"))
 		material.set_shader_parameter(&"right_color", right_waving_lasers_material.get_shader_parameter(&"light_color"))
 		material.set_shader_parameter(&"track_angle", track_angle)

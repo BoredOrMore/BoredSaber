@@ -97,6 +97,8 @@ Night City (canyon)
 Pulse Void (the giant receiving dish)
 - `PulseVoid.gd` (tool, `PulseVoid`): dish panels, feed cabin, four legs, rim girder and masts, props (glb models); seam strips (`seam_material`,
   `ArchStrip.gdshader`) lit rim-inward; `drop_beam` shown on the drop; `leg_floodlight`/`rim_beacon` place lasers.
+- `EnvSolidSeams.gdshader`: EnvSolid with `SEAMS` (layer 13), the dish panels (`panel_material`): the seam strips' light on
+  the panels either side, given the same `light_color`, `level` and `drop` as the strips (`EventDriver._update_strips`).
 - `PulseVoidSky.gdshader`: dark space with a glow down the track, computed from view direction (no texture).
 
 Henge (24 monoliths round the player, for 90/360 maps; BLOCKOUT 2026-10-29)
@@ -104,7 +106,7 @@ Henge (24 monoliths round the player, for 90/360 maps; BLOCKOUT 2026-10-29)
   MultiMeshes of slabs and of inner-edge strips; a floor disc whose vertex colour draws the gaps' light bands
   (`_floor_mesh`, `_band`); a floor ring strip (`ring_material`, the floor lights' colour, set by EventDriver).
   `slab_top(i)` places the lasers (`LightRig` "henge": diagonal beams straight up, waving lasers between; no square bars).
-- `HengeStrip.gdshader`: the edge strips, left or right lasers' colour by which side of the track's turned line the
+- `HengeStrip.gdshader`: the edge strips and the slabs they light (`slab_material`, `slab_width` above 0: black, lit beside each strip), left or right lasers' colour by which side of the track's turned line the
   slab stands (`track_turn.gdshaderinc`; `strip_material` params set each frame by EventDriver); `lit` lights the
   slabs one by one from straight ahead out to both sides alike, meeting behind (`EventDriver._update_henge`: `_built` x `HENGE_BUILT_SHARE`,
   all the way over a drop's run-up, `build_up`). Drops come from the show intensity with a hold (`henge_drop`:
@@ -205,7 +207,9 @@ Metal Factory (underground power plant)
 - `MetalFactoryRig.gd` (tool): pistons over anvils, gear rings, energy rails, wall kit with vents, vault, drive gears.
   No beams or moving heads: diagonal/waving light goes to vents (`set_vent_colors`); `slam`/`breathe`/`turn_gears`
   follow beat and intensity; `CPUParticles3D` sparks in note colours (`set_spark_colors`). `METAL_SHEEN`, `MATCAP`.
-- `EnvSolidMetal.gdshader`: EnvSolid with `METAL` + `VENTS`, also the track's edges, curbs and platform pieces outside
+- `EnvSolidVents.gdshader`: EnvSolid with `METAL` + `VENTS`, the wall panels only (`_vent_material`): louvers with a white
+  line and their light on the panel, from the rows' measures in `tools/models/wall_kit.py` (`VENT_PITCH`, `VENT_HALF`).
+- `EnvSolidMetal.gdshader`: EnvSolid with `METAL`, also the track's edges, curbs and platform pieces outside
   mixed reality. `EnvSolidTrack.gdshader`: the same plus `PORTAL_MASK`, which `TrackDeck.use_portal_mask` swaps onto
   those pieces only while mixed reality is on (the mask's discard stops the GPU's early depth test, 2026-11-19).
 - `MetalFactorySky.gdshader`: near-black opening, deliberately ignores `bg_<type>` light params.
@@ -213,9 +217,12 @@ Metal Factory (underground power plant)
 Shared scenery
 - `EnvSolid.gdshaderinc`: the scenery shader body, layers 1-9 documented in its header (base, form, light spill
   `env_light`, ring edge, haze, vents, vertex-colour AO in red, matcap sheen, canyon shading/fog, windows), switched
-  by `#define RING/VENTS/METAL/CANYON/WINDOWS/ROOMS`. `debug_view` bits flatten parts for GPU measurement.
+  by `#define RING/VENTS/METAL/CANYON/WINDOWS/ROOMS/SEAMS`. `debug_view` bits flatten parts for GPU measurement.
 - `EnvSolid.gdshader`: plain variant (Neon Grid, Pulse Void, scene meshes). `EnvSolidRing.gdshader`: `RING`
   lit edge, only on the old `rings` (retired: `rings_enabled = false`).
+- `strip_glow.gdshaderinc`: how a light strip on a surface looks: `strip_light` (white line along its middle, colour at its
+  sides) and `strip_glow` (its light on the surface beside it). Used by `HengeStrip`, `MonolithFace`, `ArchStrip`,
+  `CityBillboard` and EnvSolid's layers 6 and 13; a new strip light starts from it, not from a flat colour.
 - `height_fog.gdshaderinc`: analytic exponential height fog per vertex, coloured by `env_haze`.
 - `fog_light.gdshaderinc`: haze in-scattering toward the stage key light (`fog_key`) plus 8-bit dither
   (`fog_dither_on`), and `fog_result` (the result moment's air, `result_air`, by distance from the eye); included by every
@@ -300,6 +307,8 @@ Air
   Compatibility). AO lives in vertex colour red; meshes without colours read white.
 - Canyon fog is per vertex: `NightCityRig` cuts boxes at `FOG_CUTS` heights so faces have vertices where fog changes.
 - `LightRig.apply` hides beam meshes (not holders) on Metal Factory: holders' visibility belongs to the light events.
+- `PROJECTION_MATRIX[1][1]` is negative in every image the Compatibility renderer draws upside down (desktop captures, the
+  glow image; the headset's own image isn't flipped, by Godot's source): use `abs()` when working out a pixel's size.
 - Sky sphere scale: 9.5x on Classic/Neon Grid/Pulse Void/canyon so far structure isn't clipped (camera far 1024 m).
 - GPU budget 13.9 ms at 72 Hz (`.github/AGENTS.md`); compare `FrmGpu` and its `Mcyc` (the clock drops while there is
   room) before/after any scenery or shader change. Foveation saves nothing on the Pico (root `AGENTS.md`).

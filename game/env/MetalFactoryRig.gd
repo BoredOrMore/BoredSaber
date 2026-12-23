@@ -14,6 +14,11 @@ class_name MetalFactoryRig
 ## never saved into the scene (they have no owner).
 
 const ENV_SOLID := preload("res://game/env/EnvSolidMetal.gdshader")
+const ENV_SOLID_VENTS := preload("res://game/env/EnvSolidVents.gdshader")
+## how long the louvers' light on the panels takes to follow the louvers, so the wide area glides while the louvers keep
+## the beat (AGENTS.md "Light", rule 8). Untuned.
+const VENT_GLOW_SECONDS := 0.5
+const VENT_GLOW_PARAMS: Array[StringName] = [&"vent_upper_glow", &"vent_left_glow", &"vent_right_glow"]
 ## How much of the lights' colour the hall's faces take (EnvSolid light_spill, 1 elsewhere): at 1 the big wall and
 ## ceiling faces turned toward the track read as grey sheets (luma about 39 of 255 in the eye capture with the lights
 ## on), against "blacks stay black" (doc/world/VISUAL_STYLE.md). Untuned.
@@ -176,6 +181,7 @@ var _small_gears: MultiMesh
 var _panels: MultiMesh
 var _panel_rest: Array[Transform3D] = []
 var _vent_material: ShaderMaterial
+var _vent_glow: Array[Color] = [Color.BLACK, Color.BLACK, Color.BLACK]
 ## each anvil's sparks (left row first, near to far) and the slam cycle each hammer last landed in
 var _sparks: Array[CPUParticles3D] = []
 var _landed := PackedFloat32Array()
@@ -236,6 +242,7 @@ func _ready() -> void:
 			kit["pipes"].append(Transform3D(basis, Vector3(face, PIPES_Y, z)))
 			kit["machine" if i % 2 == 0 else "machine_low"].append(Transform3D(basis, Vector3(face, 0.0, z)))
 	_vent_material = material.duplicate() as ShaderMaterial
+	_vent_material.shader = ENV_SOLID_VENTS
 	for piece: String in WALL_KIT:
 		if piece == "panel":
 			_panels = _add_multimesh(LaserFixtures._model_mesh(WALL_KIT[piece]), kit[piece], _vent_material).multimesh
@@ -319,11 +326,16 @@ func slam(beat: float, bpm: float, intensity: float) -> void:
 				_sparks[i].restart()
 
 ## Lights the vents: the upper row in `upper` (the diagonal lasers' colour), the lower in `left` or `right` (the
-## waving lasers') by wall; black is off.
+## waving lasers') by wall; black is off. Their light on the panels follows more slowly (VENT_GLOW_SECONDS).
 func set_vent_colors(upper: Color, left: Color, right: Color) -> void:
 	_vent_material.set_shader_parameter(&"vent_upper_color", upper)
 	_vent_material.set_shader_parameter(&"vent_left_color", left)
 	_vent_material.set_shader_parameter(&"vent_right_color", right)
+	var step := 1.0 - exp(-get_process_delta_time() / VENT_GLOW_SECONDS)
+	var target: Array[Color] = [upper, left, right]
+	for i in 3:
+		_vent_glow[i] = _vent_glow[i].lerp(target[i], step)
+		_vent_material.set_shader_parameter(VENT_GLOW_PARAMS[i], _vent_glow[i])
 
 ## Moves the wall panels for the song's `beat` at `bpm` and the show's `intensity` (0 to 1).
 func breathe(beat: float, bpm: float, intensity: float) -> void:
