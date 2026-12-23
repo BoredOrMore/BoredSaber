@@ -7,7 +7,8 @@ Confirm and "on" go up, back and "off" go down (Brewster's earcons). Every file 
 from tools/make_fail_sound.py) get the environment's room at play time from the Stinger bus
 (game/event_driver.gd STINGER_ROOMS).
 
-miss: a soft airy swipe, quiet on purpose; the combo break and the health bar already say it hurt.
+miss: a dull swipe that drops away, low where a cut is bright, with no click at its start: the blade met nothing (owner,
+2026-12-23: tell perfect from miss by ear; down is "off" in this family). It was an airy swipe up where the cuts are.
 low_health: one heartbeat (lub-dub) that loops, played while the health bar is in danger.
 clear: a rising major chord, slower and lower than the combo milestone so the two don't blur.
 ui_hover: a very soft high tick, at most 30 ms, for the laser landing on a button.
@@ -102,13 +103,15 @@ def save(name: str, samples: list[float], peak_db: float) -> None:
     print(OUT / name, f"{len(samples) / RATE:.2f} s")
 
 
-# miss: noise swept down 2.4 kHz -> 700 Hz through a band-pass, swelling in and out
-seconds = 0.2
+# miss: noise swept down 1.3 kHz -> 220 Hz through a band-pass, swelling in and out, over a soft falling tone
+seconds = 0.28
 n = int(seconds * RATE)
-sweep = [2400.0 * (700.0 / 2400.0) ** (i / n) for i in range(n)]
-miss = bandpass(noise(seconds, 0.3, 7), sweep, 1.2)
-miss = [v * math.sin(math.pi * i / n) for i, v in enumerate(miss)]
-save("miss.wav", miss, -16.0)
+sweep = [1300.0 * (220.0 / 1300.0) ** (i / n) for i in range(n)]
+air = bandpass(noise(seconds, 0.3, 7), sweep, 1.2)
+top = max(abs(v) for v in air)
+drop = glide(330.0, 110.0, seconds, 0.12)
+miss = [(v / top + 0.45 * drop[i]) * math.sin(math.pi * (i / n) ** 0.7) for i, v in enumerate(air)]
+save("miss.wav", miss, -12.0)
 
 # low_health: lub-dub at 75 beats a minute (0.8 s loop), each beat a low falling thump
 heart: list[float] = [0.0] * int(0.8 * RATE)

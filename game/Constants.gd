@@ -76,6 +76,10 @@ const TARGET_FOLLOWTHROUGH_ANGLE = 60.
 ## a cut at or above this shows its number in the accent colour (95 of 150 before, the same share of 115)
 const SWING_GOOD_SCORE := 73.
 const SWING_CHAIN_LINK_SCORE := 20
+## Share of the points already decided as the blade goes through (approach and centre, 85 of 115) from which a cut sounds
+## and feels perfect: the follow-through comes up to 0.4 s later, too late for a sound on the beat. A full approach with
+## 12.5 of the 15 centre points or more, so it stays a reward and doesn't ring on every note. Untuned.
+const PERFECT_CUT_QUALITY := 0.97
 const HEALTH_MISS := -15.
 const HEALTH_BAD_CUT := -10.
 const HEALTH_HIT  := 1.

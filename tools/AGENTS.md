@@ -66,7 +66,7 @@ Run: `blender -b -P tools/models/<script>.py -- game/models` (`OUT_DIR` = first 
 
 ## File map: Python generators (write tracked game assets)
 
-- `make_hit_sounds.py` -> `game/data/cut_1..4.wav`, `bad_cut.wav`, `bomb_hit.wav`. Stdlib.
+- `make_hit_sounds.py` -> `game/data/cut_1..4.wav`, `cut_perfect.wav`, `bad_cut.wav`, `bomb_hit.wav`. Stdlib.
 - `make_combo_sounds.py` -> `game/data/combo_up/combo_milestone/combo_break.wav` (ComboHud). Stdlib.
 - `make_countdown_sounds.py` -> `game/data/countdown_tick.wav`, `countdown_go.wav`. Stdlib.
 - `make_feedback_sounds.py` -> `game/data/miss, low_health, clear, ui_hover, ui_back, toggle_on, toggle_off.wav`.

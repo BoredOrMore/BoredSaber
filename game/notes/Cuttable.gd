@@ -38,10 +38,11 @@ var _piece_death_count := 0
 func set_collision_disabled(value: bool) -> void:
 	return
 
-# overriden by bombs and cubes
+## Overridden by bombs, notes and chain links. Returns how good the cut was, for its sound: 0 a mistake, up to 1 perfect
+## (Scoreboard.cut_quality).
 @warning_ignore("unused_parameter")
-func cut(saber: LightSaber, cut_speed: Vector3, cut_plane: Plane, controller: BeepSaberController) -> void:
-	return
+func cut(saber: LightSaber, cut_speed: Vector3, cut_plane: Plane, controller: BeepSaberController) -> float:
+	return 0.0
 
 # this too
 func on_miss() -> void:

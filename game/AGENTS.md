@@ -38,7 +38,9 @@ constraints apply here unchanged.
 - Cutting: `SwingableRayCast.area_collided` -> `LightSaber._handle_area_collided()` (wired in
   `LightSaber.tscn`; a ray that started inside a box counts only on the saber's own notes and chain links) -> `Cuttable.cut(saber, speed, plane, controller)`. `BeepCube.cut` scores via
   `Scoreboard.note_cut` or `bad_cut("wrong saber")` and emits `cutted(correct_saber)` (arcs listen);
-  `ChainLink.cut` -> `Scoreboard.chain_link_cut`; `Bomb.cut` -> `bad_cut("bomb")`.
+  `ChainLink.cut` -> `Scoreboard.chain_link_cut`; `Bomb.cut` -> `bad_cut("bomb")`. `cut` returns the cut's
+  quality (`Scoreboard.cut_quality`: approach and centre, known at once), which picks its sound (`DefaultSaber.hit`)
+  and, for notes, its vibration (`BeepCube.*_RUMBLE*`); a mistake (0) plays only its own sound.
 - Miss: `Cuttable._physics_process` calls `on_miss()` past `Constants.MISS_Z`; cubes/links report
   `bad_cut("miss")`, bombs just release.
 - Walls: `PlayerHead` `area_entered/exited` (group `wall`) -> `_in_wall`, `Scoreboard.enter_wall()`

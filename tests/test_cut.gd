@@ -35,6 +35,17 @@ func _ready() -> void:
 	check(near.call(BeepCube.angle_accuracy(up, Vector3(0, -2, 0), false), 1.0), "a cut straight along the arrow counts in full")
 	check(near.call(BeepCube.angle_accuracy(up, Vector3(0, 2, 0), false), 0.0), "a cut against the arrow is a bad angle")
 	check(near.call(BeepCube.angle_accuracy(up, Vector3(2, 0, 0), false), 0.0), "a sideways cut (90 degrees off) is a bad angle")
+	# how a cut sounds: the share of approach and centre it got
+	var quality := Scoreboard.cut_quality(Constants.TARGET_PRESWING_ANGLE, 1.0)
+	check(near.call(quality, 1.0), "a full approach through the centre is a cut of quality 1 (got %.3f)" % quality)
+	check(Scoreboard.cut_quality(Constants.TARGET_PRESWING_ANGLE, 0.85) >= Constants.PERFECT_CUT_QUALITY,
+			"a full approach just off the centre still sounds perfect")
+	check(Scoreboard.cut_quality(Constants.TARGET_PRESWING_ANGLE, 0.7) < Constants.PERFECT_CUT_QUALITY,
+			"a full approach well off the centre doesn't sound perfect")
+	check(Scoreboard.cut_quality(Constants.TARGET_PRESWING_ANGLE * 0.9, 1.0) < Constants.PERFECT_CUT_QUALITY,
+			"a short approach doesn't sound perfect")
+	check(near.call(Scoreboard.cut_quality(Constants.TARGET_PRESWING_ANGLE * 2.0, 1.0), 1.0),
+			"a longer approach than full gives no more")
 	var off45 := BeepCube.angle_accuracy(up, Vector3(1, -1, 0), false)
 	check(near.call(off45, (sqrt(0.5) - BeepCube.GOOD_CUT_DOT) / (1.0 - BeepCube.GOOD_CUT_DOT)),
 			"45 degrees off counts in part (got %.3f)" % off45)

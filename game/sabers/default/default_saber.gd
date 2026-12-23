@@ -1,6 +1,9 @@
 extends Node3D
 class_name DefaultSaber
 
+## How much softer the cut's sound is at the lowest quality; a perfect cut is at full volume. Untuned.
+const WEAK_CUT_DB := -8.0
+
 var is_extended := false
 
 @onready var _anim := $AnimationPlayer as AnimationPlayer
@@ -16,6 +19,9 @@ var is_extended := false
 ## the Soft or Sharp style (Classic is Godot's glow, which already lights the blade) and not in mixed reality.
 var _halo := MeshInstance3D.new()
 var _halo_mat := ShaderMaterial.new()
+## the ring a perfect cut adds (tools/make_hit_sounds.py), and the cut sound's own volume
+var _perfect_sound := AudioStreamPlayer3D.new()
+var _hit_volume := 0.0
 
 func _ready() -> void:
 	_halo_mat.shader = preload("res://game/sabers/default/SaberHalo.gdshader")
@@ -26,6 +32,12 @@ func _ready() -> void:
 	# the vertex shader places it along the blade, wider than the quad's bounds
 	_halo.extra_cull_margin = 2.0
 	light_mesh.add_child(_halo)
+	_hit_volume = hitsound.volume_db
+	_perfect_sound.stream = preload("res://game/data/cut_perfect.wav")
+	_perfect_sound.attenuation_model = hitsound.attenuation_model
+	_perfect_sound.max_polyphony = hitsound.max_polyphony
+	_perfect_sound.bus = hitsound.bus
+	hitsound.add_child(_perfect_sound)
 	Settings.changed.connect(func(key: StringName) -> void:
 		if key in [&"glare", &"glow_quality", &"mixed_reality"]:
 			_show_halo())
@@ -83,14 +95,21 @@ func quickhide() -> void:
 	_anim.play(&"QuickHide")
 	is_extended = false
 
-func hit(time_offset: float) -> void:
+## A cut of quality (Cuttable.cut), time_offset seconds before its beat: flashes the trail and plays the cut's sound on
+## the beat, softer the worse it was and with a ring on top when perfect. A mistake (0) makes only its own sound
+## (BeepSaber_Game.play_mistake_sound).
+func hit(time_offset: float, quality: float) -> void:
 	if tail.visible:
 		tail.flash()
-	if time_offset>0.2 or time_offset<-0.05:
-		hitsound.play()
-	else:
-		if time_offset <= 0:
-			hitsound.play(-time_offset)
-		else:
+	if quality <= 0.0:
+		return
+	var late := 0.0
+	if time_offset <= 0.2 and time_offset >= -0.05:
+		if time_offset > 0.0:
 			await get_tree().create_timer(time_offset).timeout
-			hitsound.play()
+		else:
+			late = -time_offset
+	hitsound.volume_db = _hit_volume + lerpf(WEAK_CUT_DB, 0.0, quality)
+	hitsound.play(late)
+	if quality >= Constants.PERFECT_CUT_QUALITY:
+		_perfect_sound.play(late)

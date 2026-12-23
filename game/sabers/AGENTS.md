@@ -17,7 +17,7 @@ Collision, swing tracking, show/hide timing and cutting live in `game/LightSaber
   call `set_saber(path)` (`LightSaber.gd:286`): loads the scene, accepts it only if it `is DefaultSaber`, frees the
   old holder children, adds it, applies colour/thickness/trail.
 - The API `LightSaber` calls (every visual must provide it, so extend `DefaultSaber`): `set_color`, `set_thickness`,
-  `set_trail`, `_show`, `_hide`, `quickhide`, `is_extended`, `hit(time_offset)`, `tip` (Marker3D read each physics
+  `set_trail`, `_show`, `_hide`, `quickhide`, `is_extended`, `hit(time_offset, quality)`, `tip` (Marker3D read each physics
   frame for `left_saber`/`right_saber` globals, `LightSaber.gd:266`).
 - Other users: `tools/capture/stage_capture.gd:60,222` (`--saber left|right` holds a lit default saber in front of
   the camera); `game/DebugView.gd:83` hides `saber_visual`.
@@ -26,7 +26,9 @@ Collision, swing tracking, show/hide timing and cutting live in `game/LightSaber
 
 - `default/default_saber.gd` (class `DefaultSaber`): base saber. Drives `AnimationPlayer` (`Show`/`Hide`, `ShowShort`/
   `HideShort` with claws, `QuickHide`), sets shader `color` on blade, halo and hilt ring `accent`, scales blade x/z
-  for thickness, `hit()` flashes the trail and plays `hitsound` offset by `time_offset` (`:80-90`). Builds the halo
+  for thickness, `hit()` flashes the trail and plays `hitsound` on the beat (`time_offset`), up to `WEAK_CUT_DB` softer
+  the worse the cut (`quality`, from `Cuttable.cut`), silent on a mistake, with `cut_perfect.wav` on top from
+  `Constants.PERFECT_CUT_QUALITY` (owner, 2026-12-23: perfect and miss told apart by ear and hand). Builds the halo
   `QuadMesh` in code (`:15-31`) and shows it only when `Settings.glare` and `glow_quality != "Classic"` and not
   `mixed_reality` (`:34`); `_process` feeds the blade's animated `CapsuleMesh.height` to the halo (`:37-39`).
 - `default/default_saber.tscn`: nodes `LightSaber_Mesh` (blade, `game/LightSaber.material`), `Hilt/{Grip,Collar,

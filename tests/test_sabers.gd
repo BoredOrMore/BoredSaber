@@ -1,6 +1,6 @@
 extends Node
 # Headless check that every saber visual in Settings.SABER_VISUALS loads, colours and runs a frame without a script
-# error stopping it part-way, and the right saber's mirrored angle. Run: godot --headless --path . res://tests/test_sabers.tscn
+# error stopping it part-way, the sounds of a mistake, a plain and a perfect cut, and the right saber's mirrored angle. Run: godot --headless --path . res://tests/test_sabers.tscn
 
 var failures := 0
 var _done: Array[String] = []
@@ -22,6 +22,20 @@ func _try(saber_name: String, path: String) -> void:
 	if particles != null or saber.has_node(^"CPUParticles3D"):
 		check(particles is GPUParticles3D, "%s finds its particles" % saber_name)
 	_done.append(saber_name)
+
+## A mistake makes no cut sound, a plain cut only the cut's, softer than a perfect one, which rings on top.
+func _check_hit_sounds() -> void:
+	for visual in Settings.SABER_VISUALS:
+		var saber := (load(visual[1]) as PackedScene).instantiate() as DefaultSaber
+		add_child(saber)
+		saber.hit(0.0, 0.0)
+		check(not saber.hitsound.playing and not saber._perfect_sound.playing, "%s: a mistake makes no cut sound" % visual[0])
+		saber.hit(0.0, 0.5)
+		var plain := saber.hitsound.volume_db
+		check(saber.hitsound.playing and not saber._perfect_sound.playing, "%s: a plain cut has no ring" % visual[0])
+		saber.hit(0.0, 1.0)
+		check(saber._perfect_sound.playing and saber.hitsound.volume_db > plain, "%s: a perfect cut is louder and rings" % visual[0])
+		saber.queue_free()
 
 ## With mirroring on, the right saber takes the left one's angle with yaw and roll reversed; the defaults still turn
 ## both 5 degrees outward; off, the right saber keeps its own angle.
@@ -46,6 +60,7 @@ func _ready() -> void:
 	for visual in Settings.SABER_VISUALS:
 		_try(visual[0], visual[1])
 		check(visual[0] in _done, "%s loads, takes a colour and runs a frame" % visual[0])
+	_check_hit_sounds()
 	_check_mirrored_rotation()
 	print("%d failure(s)" % failures)
 	get_tree().quit(1 if failures > 0 else 0)

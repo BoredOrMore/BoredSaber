@@ -7,7 +7,13 @@ signal cutted(correct_saber: bool)
 
 # haptic strength for the sloppiest correct cut (a clean one is 1.0) and for a wrong-saber hit
 const MIN_CUT_RUMBLE := 0.3
-const WRONG_SABER_RUMBLE := 0.2
+## The hand tells the cuts apart (owner, 2026-12-23; untuned): a good cut kicks up to GOOD_CUT_RUMBLE, a perfect one at
+## full strength and longer, a bad angle or the wrong saber drags weak and long, a miss leaves the hand still.
+const GOOD_CUT_RUMBLE := 0.75
+const CUT_RUMBLE_SECONDS := 0.1
+const PERFECT_RUMBLE_SECONDS := 0.14
+const BAD_CUT_RUMBLE := 0.2
+const BAD_CUT_RUMBLE_SECONDS := 0.2
 ## Centre points, Beat Saber's formula (owner, 2026-10-26): the share 1 - d / CUT_CENTRE_REACH, d the cut plane's
 ## distance from the block's centre in metres at block size 100, full only on the centre and none from 0.3 m out
 ## (past the block's edge, so any cut that touches it earns some). Beat Saber gives 15 * (1 - Clamp01(d / 0.3f))
@@ -153,13 +159,14 @@ func set_arc_head() -> void:
 func set_arc_tail() -> void:
 	arc_tail = true
 
-func cut(saber: LightSaber, cut_speed: Vector3, cut_plane: Plane, controller: BeepSaberController) -> void:
+func cut(saber: LightSaber, cut_speed: Vector3, cut_plane: Plane, controller: BeepSaberController) -> float:
 	# compute the angle between the cube orientation and the cut direction
 	cut_speed = cut_speed.rotated(Vector3(0,1,0), -rotation.y)
 	var cut_direction_xy := -Vector3(cut_speed.x, cut_speed.y, 0.0).normalized()
 	var base_cut_angle_accuracy := global_transform.basis.orthonormalized().y.dot(cut_direction_xy)
 	var cut_distance := cut_plane.distance_to(global_transform.origin)
 	
+	var quality := 0.0
 	if right_saber(saber.type, which_saber):
 		var cut_angle_accuracy := angle_accuracy(global_transform.basis.orthonormalized().y, cut_speed,
 				is_dot or not Settings.arrows_enabled)
@@ -173,13 +180,18 @@ func cut(saber: LightSaber, cut_speed: Vector3, cut_plane: Plane, controller: Be
 		var travel_distance_factor := controller.movement_aabb.get_longest_axis_size()
 		travel_distance_factor = clampf((travel_distance_factor-0.5)/0.5, 0.0, 1.0)
 		var beat_accuracy := beat_accuracy_at(global_transform.origin.z)
-		Scoreboard.note_cut(saber, transform.origin, lane_rotation, beat_accuracy, cut_angle_accuracy, cut_distance_accuracy, travel_distance_factor, arc_head, arc_tail, chain_head)
-		# replaces the saber's flat contact rumble: cleaner cuts kick harder
-		controller.simple_rumble(lerpf(MIN_CUT_RUMBLE, 1.0, cut_angle_accuracy * cut_distance_accuracy), 0.1)
+		quality = Scoreboard.note_cut(saber, transform.origin, lane_rotation, beat_accuracy, cut_angle_accuracy, cut_distance_accuracy, travel_distance_factor, arc_head, arc_tail, chain_head)
+		# replaces the saber's flat contact rumble: cleaner cuts kick harder, a perfect one hardest, a bad angle only drags
+		if quality <= 0.0:
+			controller.simple_rumble(BAD_CUT_RUMBLE, BAD_CUT_RUMBLE_SECONDS)
+		elif quality >= Constants.PERFECT_CUT_QUALITY:
+			controller.simple_rumble(1.0, PERFECT_RUMBLE_SECONDS)
+		else:
+			controller.simple_rumble(lerpf(MIN_CUT_RUMBLE, GOOD_CUT_RUMBLE, cut_angle_accuracy * cut_distance_accuracy), CUT_RUMBLE_SECONDS)
 		cutted.emit(true)
 	else:
 		Scoreboard.bad_cut(transform.origin, lane_rotation, "wrong saber")
-		controller.simple_rumble(WRONG_SABER_RUMBLE, 0.2)
+		controller.simple_rumble(BAD_CUT_RUMBLE, BAD_CUT_RUMBLE_SECONDS)
 		cutted.emit(false)
 	
 	var on_cut := global_transform.origin - cut_plane.normal * cut_distance
@@ -196,6 +208,7 @@ func cut(saber: LightSaber, cut_speed: Vector3, cut_plane: Plane, controller: Be
 		# release() will be called by Cuttable class when it sees both pieces die
 	else:
 		release() # release now instead of waiting for cut pieces to die off
+	return quality
 
 ## The judgement of a cut, apart from the scene so it can be tested (tests/test_cut.gd).
 ## Whether a saber may cut a note of note_saber's colour: its own colour, or any with One Saber or a handedness setting.
