@@ -79,6 +79,7 @@ Run: `blender -b -P tools/models/<script>.py -- game/models` (`OUT_DIR` = first 
 - `bake_cloud_sea.py` -> `game/models/monolith_cloud/` (Monolith's cloud sea: model, height map and their baked light; from
   the owner's swells in `doc/assets/monolith_cloud/base_height.npz`). numpy.
 - `bake_night_city_sky.py` -> `game/env/night_city_sky_sharp.png`, `_soft.png` (`NightCitySky.gdshader`). numpy+Pillow.
+- `bake_city_signs.py` -> `game/env/city_signs.png` (Night City's signs, `CitySign.gdshader`). numpy+scipy+Pillow. Run from repo root.
 - `make_matcap.py` -> `game/env/metal_matcap.png` (EnvSolid metal layer). Relative `OUT`: run from repo root.
 
 ## File map: other

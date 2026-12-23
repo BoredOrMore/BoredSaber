@@ -1,6 +1,6 @@
 // How a light strip on a surface looks (AGENTS.md "Light", rules 2 and 5): a white-hot line along its middle with the
 // colour at its sides, and the light it throws on the surface it sits on, bright beside it and gone a few metres out.
-// Used by Henge, Monolith, Metal Factory's vents, Pulse Void's seams and Night City's billboards. All untuned.
+// Used by Henge, Monolith, Metal Factory's vents, Pulse Void's seams and Night City's signs. All untuned.
 
 // how far toward white the middle burns, and where across the strip (0 its middle, 1 its edge) white starts to go and
 // is all colour

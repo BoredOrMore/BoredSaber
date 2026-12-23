@@ -52,7 +52,7 @@ Read the root `AGENTS.md` first ("Light", "Colour rules", "Pico 4 constraints").
 - Per frame (`EventDriver._process`): decays combo/mistake pulses, writes `cut_waves`,
   `_update_haze()` (sums the four beam materials' `light_color` + floor -> `env_light`, a mostly-grey tint of it ->
   `env_haze`, plus `combo_glow`), track-deck light colour, Metal Factory vents, `_update_show`, canyon windows and
-  billboards, `_update_strips` / `_update_rib_strips`, `_follow_frames`, ring spin. Then `LaserFixtures._process`
+  signs, `_update_strips` / `_update_rib_strips`, `_follow_frames`, ring spin. Then `LaserFixtures._process`
   copies laser poses into fixture MultiMeshes and `LaserBatch._process` (priority 1000, last) copies bar poses.
 
 ## File map
@@ -90,7 +90,9 @@ Night City (canyon)
 - `EnvSolidShell.gdshader`: the same layer 10 without `CANYON`, for Henge's slabs (`HengeRig`, one shell per quadrant,
   drawn flat black through `shell_color` so the haze doesn't ring them in a light line), Neon Grid's arches
   (`NeonGridRig`, the arch boxes) and Pulse Void's rim (`PulseVoid`, its segments' boxes).
-- `CityBillboard.gdshader`: procedural shape billboards on the tower wall, square bars' light (`billboard_material`).
+- `CitySign.gdshader`: the shop signs sticking out of the tower wall (`WALL_SIGNS`) and the hotel's roof sign (`ROOF_SIGN`), square
+  bars' light (`sign_material`). Faces from `city_signs.png` (`tools/bake_city_signs.py`): a new word or picture is a line in
+  its `FACES`, then a place in the rig. Words say what a place is, never a brand (owner, 2026-12-23).
 - `CloudSea.gdshader`: opaque heaving cloud plane below the roofs (no blending); EnvSolid's canyon fog meets it.
 - `NightCitySky.gdshader`: tower skyline from `night_city_sky_sharp/soft.png` (`tools/bake_night_city_sky.py`).
 
@@ -222,7 +224,7 @@ Shared scenery
   lit edge, only on the old `rings` (retired: `rings_enabled = false`).
 - `strip_glow.gdshaderinc`: how a light strip on a surface looks: `strip_light` (white line along its middle, colour at its
   sides) and `strip_glow` (its light on the surface beside it). Used by `HengeStrip`, `MonolithFace`, `ArchStrip`,
-  `CityBillboard` and EnvSolid's layers 6 and 13; a new strip light starts from it, not from a flat colour.
+  `CitySign` and EnvSolid's layers 6 and 13; a new strip light starts from it, not from a flat colour.
 - `height_fog.gdshaderinc`: analytic exponential height fog per vertex, coloured by `env_haze`.
 - `fog_light.gdshaderinc`: haze in-scattering toward the stage key light (`fog_key`) plus 8-bit dither
   (`fog_dither_on`), and `fog_result` (the result moment's air, `result_air`, by distance from the eye); included by every

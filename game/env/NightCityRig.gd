@@ -82,22 +82,36 @@ const HIDDEN_Y := SEA_Y - 4.0
 ## close together near the cloud sea and further apart above. Every box is cut at the same heights, so neighbours'
 ## fog meets without a step.
 const FOG_CUTS: Array[float] = [-30.0, -26.0, -22.0, -17.0, -11.0, -4.0, 5.0, 20.0, 40.0, 70.0, 110.0, 160.0]
-## The billboards on the tower wall (CityBillboard.gdshader), carrying the square bars' light: [tower, along the tower
-## from its near end (0-1), height, width, tall, shape (0 circle, 1 triangle, 2 stripes, 3 frames)]. Different sizes
-## and heights, not a row. Standing just off the pilasters' fronts.
-const BILLBOARD := preload("res://game/env/CityBillboard.gdshader")
-const BILLBOARDS := [
-	[0, 0.45, 26.0, 14.0, 9.0, 0], [0, 0.8, 52.0, 9.0, 16.0, 2],
-	[1, 0.2, 38.0, 20.0, 12.0, 3], [1, 0.6, 70.0, 12.0, 12.0, 1],
-	[2, 0.35, 30.0, 16.0, 8.0, 2], [2, 0.7, 48.0, 10.0, 10.0, 0],
+## The signs, as a real city hangs them (owner, 2026-12-23; the shapes they replaced read as random): shop signs that
+## stick out of the tower wall, facing along the street so they read from the player's roof, and a hotel's name on a
+## steel frame on a low roof. They carry the square bars' light (CitySign.gdshader). What a place is, never a brand.
+## Sizes keep to Hong Kong's rule for signs sticking out of a wall: out at most 4.2 m, a face of at most 20 square metres,
+## at most 0.6 m thick (https://bd.gov.hk/en/building-works/signboards/signboards-eligible-for-validation/index_vsus_type1.html).
+const SIGN_SHADER := preload("res://game/env/CitySign.gdshader")
+const SIGN_FACES := preload("res://game/env/city_signs.png")
+## pixels a metre in SIGN_FACES (tools/bake_city_signs.py SCALE)
+const SIGN_SCALE := 48.0
+## each wall sign: [its face's place in SIGN_FACES in pixels (the tool prints it), tower, pilaster it hangs on (0 the
+## nearest of the tower), height of its middle]
+const WALL_SIGNS := [
+	[Rect2(280, 0, 77, 307), 0, 4, 6.5], [Rect2(0, 0, 96, 480), 0, 6, 15.0],
+	[Rect2(200, 0, 77, 365), 0, 5, 5.0], [Rect2(100, 0, 96, 480), 1, 0, 23.0],
+	[Rect2(360, 0, 77, 250), 1, 1, 6.0], [Rect2(200, 368, 115, 115), 1, 2, 13.0],
+	[Rect2(280, 316, 77, 38), 1, 2, 11.0],
 ]
-## They stand off the pilasters' fronts on arms (owner, 2026-10-25: they must read as mounted things, not decals):
-## BILLBOARD_OFF metres out, in a box frame BILLBOARD_FRAME deep and BILLBOARD_RIM wider than the face, held by two
-## arms to the wall; frame and arms in the props' material.
-const BILLBOARD_OFF := 2.5
-const BILLBOARD_FRAME := 0.5
-const BILLBOARD_RIM := 0.4
-const BILLBOARD_ARM := 0.3
+## how far a wall sign's box stands from its pilaster's front, how deep the box is and how much wider than the face, and
+## its two arms' thickness, in metres
+const SIGN_GAP := 0.6
+const SIGN_DEPTH := 0.4
+const SIGN_RIM := 0.08
+const SIGN_ARM := 0.15
+## the roof sign: its face's place in SIGN_FACES, how many times larger it stands than drawn, the low roof, across it
+## from its inner edge (0-1), along it (0-1), its turn toward the player, its legs' height, how many legs and their
+## thickness. Out past the HUD's right panel (HUD_YAW 19 degrees, about 5 either side), so it never sits behind its numbers
+const ROOF_SIGN := [Rect2(0, 492, 336, 106), 2.0, 1, 0.73, 0.75, -0.4]
+const ROOF_SIGN_LEGS := 6.0
+const ROOF_SIGN_POSTS := 5
+const ROOF_SIGN_POST := 0.2
 ## Rooftop clutter on the low roofs (familiar-size cues; doc/assets/water_tank/spec.md): water tanks as [roof,
 ## across the roof from its inner edge (0-1), along it (0-1), turn]. In the props' material: the city's without
 ## windows.
@@ -163,14 +177,14 @@ var _plain_instance: MultiMeshInstance3D
 var _landmark: MeshInstance3D
 ## the soft outlines of the towers' bodies and of the landmark
 var _shells: Array[MultiMeshInstance3D] = []
-var _billboards: MultiMeshInstance3D
+var _signs: MultiMeshInstance3D
 var _props: Array[MultiMeshInstance3D] = []
-## the billboards' frames and arms, drawn with the props
+## the signs' boxes, arms and frame, drawn with the props
 var _mounts: Array[Transform3D] = []
 var _props_material: ShaderMaterial
 var _sea: MeshInstance3D
-## the billboards' material, its light colour set each frame from the square bars' (EventDriver)
-var billboard_material: ShaderMaterial
+## the signs' material, its light colour set each frame from the square bars' (EventDriver)
+var sign_material: ShaderMaterial
 var _material: ShaderMaterial
 
 func _ready() -> void:
@@ -203,9 +217,9 @@ func build() -> void:
 	if _landmark:
 		_landmark.queue_free()
 		_landmark = null
-	if _billboards:
-		_billboards.queue_free()
-		_billboards = null
+	if _signs:
+		_signs.queue_free()
+		_signs = null
 	for props in _props:
 		props.queue_free()
 	_props.clear()
@@ -252,7 +266,7 @@ func build() -> void:
 		shell_material.shader = ENV_SOLID_SHELL
 		_shells.append(_box_instance(shell[0], shell_material))
 	_mounts.clear()
-	_add_billboards()
+	_add_signs()
 	_add_props()
 	_add_sea()
 
@@ -399,39 +413,69 @@ static func _on_low_roofs(spots: Array) -> Array[Transform3D]:
 		placed.append(Transform3D(Basis(Vector3.UP, float(t[3])), at))
 	return placed
 
-## The billboards: one MultiMesh of quads facing the track off the tower wall's face.
-func _add_billboards() -> void:
-	if billboard_material == null:
-		billboard_material = ShaderMaterial.new()
-		billboard_material.shader = BILLBOARD
-	var w := WALL_SIDE
+## The signs: one MultiMesh of quads for their faces, and their boxes, arms and steel frame drawn with the props.
+func _add_signs() -> void:
+	if sign_material == null:
+		sign_material = ShaderMaterial.new()
+		sign_material.shader = SIGN_SHADER
+		sign_material.set_shader_parameter(&"faces", SIGN_FACES)
+	var places: Array[Transform3D] = []
+	var rects: Array[Rect2] = []
+	for s: Array in WALL_SIGNS:
+		var t := TOWERS[int(s[1])]
+		var size := (s[0] as Rect2).size / SIGN_SCALE
+		var front := t.x - PILASTER.x
+		var z := (floorf((t.y - PILASTER.y) / PILASTER_STEP) - float(s[2])) * PILASTER_STEP + PILASTER.y * 0.5
+		var at := Transform3D(Basis.IDENTITY, Vector3(WALL_SIDE * (front - SIGN_GAP - size.x * 0.5), float(s[3]), z))
+		places.append(at * Transform3D(Basis.from_scale(Vector3(size.x, size.y, 1.0)), Vector3.ZERO))
+		rects.append(s[0])
+		_mounts.append(at * _sign_box(size))
+		for arm: float in [-0.35, 0.35]:
+			_mounts.append(at * _span(Vector3(WALL_SIDE * size.x * 0.5, size.y * arm - SIGN_ARM * 0.5, -SIGN_DEPTH * 0.5 - SIGN_ARM * 0.5),
+				Vector3(WALL_SIDE * (size.x * 0.5 + SIGN_GAP), size.y * arm + SIGN_ARM * 0.5, -SIGN_DEPTH * 0.5 + SIGN_ARM * 0.5)))
+	var roof := LOW_ROOFS[int(ROOF_SIGN[2])]
+	var face := (ROOF_SIGN[0] as Rect2).size / SIGN_SCALE * float(ROOF_SIGN[1])
+	var foot := Transform3D(Basis(Vector3.UP, float(ROOF_SIGN[5])), Vector3(-WALL_SIDE * (roof.x + LOW_ROOF_DEPTH * float(ROOF_SIGN[3])),
+		roof.w, lerpf(roof.y, roof.z, float(ROOF_SIGN[4]))))
+	var up := foot * Transform3D(Basis.IDENTITY, Vector3(0.0, ROOF_SIGN_LEGS + face.y * 0.5, 0.0))
+	places.append(up * Transform3D(Basis.from_scale(Vector3(face.x, face.y, 1.0)), Vector3.ZERO))
+	rects.append(ROOF_SIGN[0])
+	_mounts.append(up * _sign_box(face))
+	_mounts.append_array(_roof_sign_frame(foot, face))
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_custom_data = true
-	var quad := QuadMesh.new()
-	multimesh.mesh = quad
-	multimesh.instance_count = BILLBOARDS.size()
-	# the quad faces +z; turned to face the track from the wall's side
-	var facing := Basis(Vector3.UP, -w * PI * 0.5)
-	for i in BILLBOARDS.size():
-		var b: Array = BILLBOARDS[i]
-		var t := TOWERS[int(b[0])]
-		var origin := Vector3(w * (t.x - PILASTER.x - BILLBOARD_OFF), b[2], lerpf(t.y, t.z, b[1]))
-		multimesh.set_instance_transform(i, Transform3D(facing * Basis.from_scale(Vector3(b[3], b[4], 1.0)), origin))
-		multimesh.set_instance_custom_data(i, Color(float(b[5]), 0.0, 0.0, 0.0))
-		# the box frame behind the face, its rim showing round it, and the arms back to the pilasters
-		# just behind the face, toward the wall
-		var back := origin.x + w * 0.02
-		_mounts.append(_span(Vector3(back, origin.y - b[4] * 0.5 - BILLBOARD_RIM, origin.z - b[3] * 0.5 - BILLBOARD_RIM),
-			Vector3(back + w * BILLBOARD_FRAME, origin.y + b[4] * 0.5 + BILLBOARD_RIM, origin.z + b[3] * 0.5 + BILLBOARD_RIM)))
-		for arm_y: float in [origin.y - b[4] * 0.3, origin.y + b[4] * 0.3]:
-			_mounts.append(_span(Vector3(back + w * BILLBOARD_FRAME, arm_y - BILLBOARD_ARM * 0.5, origin.z - BILLBOARD_ARM * 0.5),
-				Vector3(w * (t.x - PILASTER.x), arm_y + BILLBOARD_ARM * 0.5, origin.z + BILLBOARD_ARM * 0.5)))
-	_billboards = MultiMeshInstance3D.new()
-	_billboards.multimesh = multimesh
-	_billboards.material_override = billboard_material
-	_billboards.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_billboards)
+	multimesh.mesh = QuadMesh.new()
+	multimesh.instance_count = places.size()
+	var picture := SIGN_FACES.get_size()
+	for i in places.size():
+		multimesh.set_instance_transform(i, places[i])
+		multimesh.set_instance_custom_data(i, Color(rects[i].position.x / picture.x, rects[i].position.y / picture.y,
+			rects[i].size.x / picture.x, rects[i].size.y / picture.y))
+	_signs = MultiMeshInstance3D.new()
+	_signs.multimesh = multimesh
+	_signs.material_override = sign_material
+	_signs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_signs)
+
+## The box behind a sign's face of this size, its rim showing round it, in the sign's own space.
+static func _sign_box(size: Vector2) -> Transform3D:
+	var half := size * 0.5 + Vector2(SIGN_RIM, SIGN_RIM)
+	return _span(Vector3(-half.x, -half.y, -SIGN_DEPTH), Vector3(half.x, half.y, -0.03))
+
+## The roof sign's steel frame on the roof at `foot`: posts up its back, a rail along their middle and a brace down
+## behind each.
+static func _roof_sign_frame(foot: Transform3D, face: Vector2) -> Array[Transform3D]:
+	var boxes: Array[Transform3D] = []
+	var p := ROOF_SIGN_POST * 0.5
+	var back := -SIGN_DEPTH - p
+	for i in ROOF_SIGN_POSTS:
+		var x := lerpf(-face.x * 0.45, face.x * 0.45, float(i) / (ROOF_SIGN_POSTS - 1))
+		boxes.append(foot * _span(Vector3(x - p, 0.0, back - p), Vector3(x + p, ROOF_SIGN_LEGS + face.y, back + p)))
+		var brace := Basis(Vector3.RIGHT, PI * 0.25) * Basis.from_scale(Vector3(p, ROOF_SIGN_LEGS * sqrt(2.0), p))
+		boxes.append(foot * Transform3D(brace, Vector3(x, ROOF_SIGN_LEGS * 0.5, back - ROOF_SIGN_LEGS * 0.5)))
+	boxes.append(foot * _span(Vector3(-face.x * 0.45, ROOF_SIGN_LEGS * 0.5 - p, back - p), Vector3(face.x * 0.45, ROOF_SIGN_LEGS * 0.5 + p, back + p)))
+	return boxes
 
 ## A box from corner `a` to corner `b`.
 ## One MultiMesh of boxes in this material, added to the rig.
