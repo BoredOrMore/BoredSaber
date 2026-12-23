@@ -62,7 +62,9 @@ arrangement (owner, 2026-10-27).
   on the XR camera, no post-processing) and back up on the score screen. `stage_capture --failed-word 1`.
 - `HealthRails.gd` (class `HealthRails`) + `HealthRail.gdshader`: health as two strips beside the track (bar mode
   shortens them, 4 Lives splits them into pips); `HealthRails.EDGE_PAD` must match `edge_pad` in the shader. `start_map(lives, how_full, eye)` places them from the
-  player's eye: they start `RAIL_NEAR_DEGREES` (22°) below it and widen with that distance.
+  player's eye: they start `RAIL_NEAR_DEGREES` (22°) below it and widen with that distance. At `LOW_FROM` energy and
+  below a bar with the bolt also lies across the lanes `LOW_*` ahead of the eye, as long as the energy left (owner,
+  2026-12-23).
 
 ## Invariants and gotchas
 

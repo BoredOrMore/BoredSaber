@@ -107,6 +107,34 @@ func check_fade_out() -> void:
 	check(not rails.visible and float(bar.get_shader_parameter(&"fade")) == 1.0 and rails._icon.modulate.a == 1.0,
 			"after the fade the energy strips are hidden and whole again for the next song")
 	rails.queue_free()
+	await check_low_energy()
+
+## The low-energy bar shows only at LOW_FROM and below, as long as the energy left, ahead of the eye, and leaves with
+## the energy won back and with a fail's fade.
+func check_low_energy() -> void:
+	var rails := HealthRails.new()
+	add_child(rails)
+	rails.start_map(false, 0.5)
+	await get_tree().create_timer(0.1).timeout
+	check(not rails._low.visible, "at half energy the low-energy bar is hidden")
+	rails.update_health(0.2)
+	await get_tree().create_timer(1.2).timeout
+	check(rails._low.visible and is_equal_approx(rails._low_shown, 1.0), "at a fifth of the energy the bar shows")
+	var length := rails._low_left.scale.z * HealthRails.LOW_WIDTH
+	check(absf(length - 0.2 * HealthRails.LOW_WIDTH) < 0.03, "it is as long as the energy left (got %.2f m)" % length)
+	check(absf(rails._low_left.position.x - length / 2.0 + HealthRails.LOW_WIDTH / 2.0) < 0.001, "it empties toward its bolt")
+	check(is_equal_approx(rails._low.position.z, Hud.HUD_EYE.z - HealthRails.LOW_DISTANCE), "it lies ahead of the eye")
+	rails.update_health(0.31)
+	await get_tree().create_timer(0.6).timeout
+	check(not rails._low.visible, "the bar leaves once the energy is back above the limit")
+	rails.update_health(0.1)
+	await get_tree().create_timer(0.6).timeout
+	rails.fade_out(0.1)
+	await get_tree().create_timer(0.3).timeout
+	check(not rails.visible, "a fail's fade takes the bar with the strips")
+	rails.start_map(false, 0.5)
+	check(not rails._low.visible, "the next song starts without it")
+	rails.queue_free()
 
 ## Builds a HUD from stand-ins: in mixed reality every text has a black outline of copies sharing its text, around it
 ## and behind it; outside it the outlines are hidden.

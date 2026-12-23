@@ -35,6 +35,16 @@ const PIP_GAP := 0.25
 const LOST_BRIGHTNESS := 0.25
 ## Health at and above which the strips show no danger colour yet (untuned).
 const DANGER_FROM := 0.8
+## The low-energy bar (owner, 2026-12-23): the strips shorten toward the player, away from where the eyes are on the notes,
+## so at LOW_FROM and below (two misses from failing) a bar also lies across the lanes LOW_DISTANCE ahead of the eye,
+## near where the player looks (about 5 degrees below eye level, 8 m deep: simulated from 353 difficulties, no eye data). Untuned until seen on the headset.
+const LOW_FROM := 0.3
+const LOW_DISTANCE := 6.2
+const LOW_WIDTH := 2.2
+const LOW_DEPTH := 0.3
+const LOW_ICON_SIZE := 0.3
+const LOW_ICON_LIFT := 0.2
+const LOW_FADE_SECONDS := 0.3
 
 var _how_full := 1.0
 ## where the strips start and how much wider they are, for the player's eye (start_map)
@@ -54,6 +64,13 @@ var _fade := 1.0
 var _bar_material := _rail_material(Constants.HEALTH_FULL_COLOR)
 var _lit_material := _rail_material(Constants.HEALTH_FULL_COLOR)
 var _lost_material := _rail_material(Color.BLACK)
+## the low-energy bar: its empty track, what's left on it, its bolt, and how far it has faded in
+var _low := Node3D.new()
+var _low_left: MeshInstance3D
+var _low_icon := Sprite3D.new()
+var _low_track_material := _rail_material(Color.BLACK)
+var _low_left_material := _rail_material(Color.RED)
+var _low_shown := 0.0
 
 func _ready() -> void:
 	_pip_length = (RAIL_LENGTH - PIP_GAP * (Constants.FAIL_LIVES - 1)) / Constants.FAIL_LIVES
@@ -61,12 +78,10 @@ func _ready() -> void:
 		_bars.append(_strip(side, RAIL_LENGTH, RAIL_NEAR_Z - RAIL_LENGTH / 2, _bar_material))
 		for i in Constants.FAIL_LIVES:
 			_pips.append(_strip(side, _pip_length, RAIL_NEAR_Z - _pip_length / 2 - i * (_pip_length + PIP_GAP), _lost_material))
-	_icon.texture = preload("res://game/ui/bolt.svg")
-	_icon.pixel_size = ICON_SIZE / _icon.texture.get_width()
-	_icon.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_icon.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_set_up_bolt(_icon, ICON_SIZE)
 	_icon.position = Vector3(-_rail_x(), RAIL_LIFT + ICON_LIFT, RAIL_NEAR_Z)
 	add_child(_icon)
+	_build_low_bar()
 	visibility_changed.connect(func() -> void: set_process(visible))
 	set_process(visible)
 
@@ -96,8 +111,13 @@ func start_map(lives: bool, how_full: float, eye := Hud.HUD_EYE) -> void:
 		bar.visible = not lives
 	for pip in _pips:
 		pip.visible = lives
+	_low.position.z = eye.z - LOW_DISTANCE
+	_low_track_material.set_shader_parameter(&"color", lost)
+	_low_left_material.set_shader_parameter(&"color", _danger)
+	_low_shown = 0.0
 	_how_full_display = how_full
 	update_health(how_full)
+	_show_low()
 
 ## Shows health as a fraction of the maximum.
 func update_health(how_full: float) -> void:
@@ -110,9 +130,11 @@ func update_health(how_full: float) -> void:
 			_pips[i].material_override = _lit_material if i % Constants.FAIL_LIVES < lives_left else _lost_material
 
 func _process(delta: float) -> void:
+	_how_full_display = lerpf(_how_full_display, _how_full, delta * 8)
+	_low_shown = move_toward(_low_shown, 1.0 if _how_full <= LOW_FROM else 0.0, delta / LOW_FADE_SECONDS)
+	_show_low()
 	if _lives:
 		return
-	_how_full_display = lerpf(_how_full_display, _how_full, delta * 8)
 	var length := maxf(_how_full_display, 0.001) * RAIL_LENGTH
 	for bar in _bars:
 		bar.scale.z = length / RAIL_LENGTH
@@ -135,6 +157,49 @@ func _set_fade(share: float) -> void:
 		material.set_shader_parameter(&"fade", share)
 	_fade = share
 	_icon.modulate.a = share
+	_show_low()
+
+## Shows the low-energy bar as faded in as it is now, as long as the energy left; never shorter than it is deep, so its
+## rounded end stays whole.
+func _show_low() -> void:
+	_low.visible = _low_shown * _fade > 0.0
+	if not _low.visible:
+		return
+	var length := maxf(_how_full_display * LOW_WIDTH, LOW_DEPTH)
+	_low_left.scale.z = length / LOW_WIDTH
+	_low_left.position.x = (length - LOW_WIDTH) / 2.0
+	for material: ShaderMaterial in [_low_track_material, _low_left_material]:
+		material.set_shader_parameter(&"fade", _low_shown * _fade)
+	_low_icon.modulate = Color(_danger, _low_shown * _fade)
+
+## Builds the low-energy bar, hidden: two capsules lying across the lanes and a bolt standing at its left end.
+func _build_low_bar() -> void:
+	add_child(_low)
+	for material: ShaderMaterial in [_low_track_material, _low_left_material]:
+		var mesh := PlaneMesh.new()
+		mesh.size = Vector2(LOW_DEPTH, LOW_WIDTH) + Vector2.ONE * 2.0 * EDGE_PAD
+		material.set_shader_parameter(&"far_brightness", 1.0)
+		var strip := MeshInstance3D.new()
+		strip.mesh = mesh
+		strip.material_override = material
+		strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		strip.position.y = RAIL_LIFT
+		strip.rotation.y = PI / 2.0
+		_low.add_child(strip)
+		_low_left = strip
+	_low_left_material.render_priority = 1
+	_set_up_bolt(_low_icon, LOW_ICON_SIZE)
+	_low_icon.render_priority = 2
+	_low_icon.position = Vector3(-LOW_WIDTH / 2.0 - LOW_ICON_SIZE / 2.0, RAIL_LIFT + LOW_ICON_LIFT, 0.0)
+	_low.add_child(_low_icon)
+	_low.visible = false
+
+## Makes `icon` the bolt that stands for Energy, `size` metres wide and facing the player.
+static func _set_up_bolt(icon: Sprite3D, size: float) -> void:
+	icon.texture = preload("res://game/ui/bolt.svg")
+	icon.pixel_size = size / icon.texture.get_width()
+	icon.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	icon.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 ## The full colour while health is high, turning into the song's danger colour as it runs out.
 func _health_color(how_full: float) -> Color:
