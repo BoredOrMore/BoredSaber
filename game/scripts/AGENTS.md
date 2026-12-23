@@ -55,7 +55,7 @@ Autoloads (`project.godot` `[autoload]`): `Utils`, `MixedReality`, `Highscores`,
   All rays hit from inside (`hit_from_inside`); `from_inside` is true when a ray started in the area (no normal), and
   `LightSaber._handle_area_collided` keeps those only for its own notes and chain links, while the tip moves `INSIDE_HIT_MIN_SPEED` or faster (2026-11-18: rays starting in a
   note's 1 m deep box, the hand or the blade's lower part, were skipped by Godot, so visible hits didn't count).
-- `SongUploader/` - `SongUploader` HTTP server (`prompt.html`, `style.css` are served as-is).
+- `SongUploader/song_uploader.gd` - `SongUploader` HTTP server (`prompt.html`, `style.css` are served as-is).
 - `webxr/webxr_initializer.*` - "Enter VR" button for the Web export.
 - `BackgroundImgLoader.gd` - threaded cover loader (`load_texture`), max 10 threads by default. Requests with a list row
   wait in `_waiting_rows` and start nearest `focus` first (`_next_request`); ones without a row go first, in order.
@@ -75,7 +75,8 @@ Autoloads (`project.godot` `[autoload]`): `Utils`, `MixedReality`, `Highscores`,
 - `BeepSaber_Game.gd:503-545` (`_on_song_ended`) calls `PlayCount.increment_play_count` and `Highscores.*`;
   `HighscorePanel.gd`, `BeepSaberMainMenu.gd` read them.
 - `Map.gd` loads difficulty files on threads via `Utils.custom_thread_call` (e.g. `Map.gd:539-551`).
-- `SongUploader` node lives in `BeepSaber_Game.tscn:336`; the menu shows `get_server_url()` (`BeepSaberMainMenu.gd:472-474`).
+- `SongUploader` node lives in `BeepSaber_Game.tscn`; `MainMenu.update_uploader` opens it (`set_open`) and shows
+  `get_server_url()` only while the More tab is on show, so nothing listens or polls during a song.
 - `webxr_initializer.tscn` is instanced only on Web by `OQ_Toolkit/vr_autoload.gd:189-192`.
 - `MixedReality.set_mixed_reality` is called from `OQ_Toolkit/vr_autoload.gd:217` and `game/ui/settings_Panel.gd:205`.
 
@@ -118,9 +119,9 @@ Autoloads (`project.godot` `[autoload]`): `Utils`, `MixedReality`, `Highscores`,
 - Pools: `presize` works once (`ScenePool.gd:24-26`); `acquire` grows the pool when empty (`:32-37`). Return nodes
   with `PooledNode3D.release()` (double release only warns, `PooledNode3D.gd:14-20`). Never `queue_free` a pooled
   node; pooled scenes must have a `PooledNode3D` root.
-- `SongUploader` listens on port 45800 (`song_uploader.gd:7,24`) and serves each connection synchronously in
-  `_process` with busy-wait loops (`:53-60,78-80`): an upload stalls frames, and the header loop has no disconnect
-  check. Uploads are saved by magic bytes to `APPDATA_PATH` `Songs/*.zip` or `Backgrounds/*.jpg|png` (`:170-180`).
+- `SongUploader` listens on port 45800 while open and moves each connection on a part per frame (`_serve`), dropping
+  one quiet for `QUIET_SECONDS`. Never wait in a loop for the other side: a connection that sent nothing froze the
+  game (2026-12-23). Uploads are saved by magic bytes to `APPDATA_PATH` `Songs/*.zip` or `Backgrounds/*.jpg|png` (`handle_post`).
 - `MixedReality` reaches nodes by absolute `/root/BeepSaber/...` paths (`MixedReality.gd:19-35`); renaming those
   nodes in `BeepSaber_Game.tscn` breaks it at runtime.
 - `HTTPRequestPool` re-issues a queued request through `request()`, which assigns a new token (`HTTPRequestPool.gd:55-58`).

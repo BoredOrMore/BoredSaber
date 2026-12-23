@@ -23,6 +23,8 @@ signal play_ready_changed()
 ## (BeepSaber_Game.start_practice, which waits at the start with the practice panel).
 signal start_practice(info: MapInfo, difficulty: DifficultyInfo, start: float, speed: int)
 
+## the More tab's note on adding songs over Wi-Fi, with the address to open (update_uploader)
+const UPLOAD_TEXT := "Add songs from a computer, keeping this tab open:\n%s"
 const FAVORITE_MASK := 0x4000000000000000
 const STAR_ICON := preload("res://game/ui/icons/star.svg")
 const STAR_FILLED_ICON := preload("res://game/ui/icons/star-filled.svg")
@@ -817,11 +819,6 @@ func _ready() -> void:
 	playlist_selector.select(1)
 	playlist_selector.item_selected.emit(1)
 	
-	if song_uploader_ref and song_uploader_ref.active:
-		$MorePanel/upload_url.text = "Add songs from a computer:\n%s" % song_uploader_ref.get_server_url()
-	else:
-		$MorePanel/upload_url.text = ""
-	
 	$MorePanel/version.text = beepsaber_game.version
 	if OS.get_name() == &"Web":
 		$MorePanel/Exit_Button.hide()
@@ -957,6 +954,14 @@ func _show_tab(tab: int) -> void:
 	$EnvironmentPanel.hide()
 	for i in $Tabs.get_child_count():
 		($Tabs.get_child(i) as Button).set_pressed_no_signal(i == tab)
+	update_uploader()
+
+## Takes songs from a computer only while the More tab is on show, with the address to open there.
+func update_uploader() -> void:
+	if song_uploader_ref == null:
+		return
+	song_uploader_ref.set_open($MorePanel.visible and beepsaber_game.main_menu.visible)
+	($MorePanel/upload_url as Label).text = UPLOAD_TEXT % song_uploader_ref.get_server_url() if song_uploader_ref.is_open() else ""
 
 ## Asks the game to open the BeatSaver page.
 func _on_get_songs_pressed() -> void:

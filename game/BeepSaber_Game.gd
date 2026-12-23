@@ -928,6 +928,7 @@ func _ready() -> void:
 	slash_block.sabers = [left_saber, right_saber]
 	highscore_keyboard.visibility_changed.connect(_update_slash_block)
 	main_menu.visibility_changed.connect(_update_slash_block)
+	main_menu.visibility_changed.connect(menu.update_uploader)
 	UI_AudioEngine.attach_children(online_search_keyboard)
 	beatsaver_canvas.visibility_changed.connect(_on_beatsaver_visibility_changed)
 	# from Settings: back to the song menu, which is what it measures
