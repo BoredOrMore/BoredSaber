@@ -23,6 +23,7 @@ HORIZON_SHARPNESS = 7.0
 HAZE_AMOUNT = 0.9  # how much the drifting haze brightens the sky where it is thick
 LAMPS = 26
 LAMP_RADIUS = 0.006  # in UV
+LANE_CLEAR = 0.03  # no lamp this close (in u) to straight ahead: one there sat in Classic's tunnel end, where the notes appear
 LAMP_COLORS = [(0.55, 0.50, 0.42), (0.42, 0.46, 0.55), (0.50, 0.50, 0.50)]  # warm, cool, neutral, all dim
 
 
@@ -49,6 +50,7 @@ def main() -> None:
     rng = random.Random(9)
     lamps = [(rng.random(), 0.5 - rng.uniform(0.004, 0.03), rng.choice(LAMP_COLORS), rng.uniform(0.4, 1.0))
              for _ in range(LAMPS)]
+    lamps = [lamp for lamp in lamps if abs(lamp[0] - 0.5) > LANE_CLEAR]
     rows = []
     for y in range(HEIGHT):
         v = (y + 0.5) / HEIGHT
