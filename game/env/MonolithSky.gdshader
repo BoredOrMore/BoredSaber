@@ -22,14 +22,11 @@ const float RIDGE_GLOW = 0.12;
 const float RIDGE_FALLOFF = 3.0;
 
 varying vec3 haze_v;
-// the lit air round the stage's lights seen this way (fog_light.gdshaderinc air_sky), per vertex like the haze
-varying vec3 air_v;
 varying vec3 dir;
 void vertex() {
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	dir = world - CAMERA_POSITION_WORLD;
 	haze_v = fog_lit(env_haze.rgb, dir);
-	air_v = air_sky(dir, CAMERA_POSITION_WORLD);
 }
 
 void fragment() {
@@ -37,5 +34,5 @@ void fragment() {
 	float facing = clamp(dot(normalize(d.xz), SLAB_DIR) * 0.5 + 0.5, 0.0, 1.0);
 	float glow = HORIZON_GLOW * exp(-abs(d.y) * GLOW_FALLOFF) * pow(facing, GLOW_WIDTH);
 	vec3 ridge = vec3(RIDGE_GLOW * exp(-abs(d.y) * RIDGE_FALLOFF));
-	ALBEDO = (debug_view & 16) != 0 ? vec3(0.0) : fog_dither(fog_result(ridge + haze_v * (SKY_HAZE + glow) + air_v, VERTEX), FRAGCOORD.xy);
+	ALBEDO = (debug_view & 16) != 0 ? vec3(0.0) : fog_dither(fog_result(ridge + haze_v * (SKY_HAZE + glow), VERTEX), FRAGCOORD.xy);
 }

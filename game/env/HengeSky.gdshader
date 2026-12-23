@@ -16,18 +16,15 @@ const float HORIZON_GLOW = 1.5;
 const float GLOW_FALLOFF = 8.0;
 
 varying vec3 haze_v;
-// the lit air round the stage's lights seen this way (fog_light.gdshaderinc air_sky), per vertex like the haze
-varying vec3 air_v;
 varying vec3 dir;
 void vertex() {
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	dir = world - CAMERA_POSITION_WORLD;
 	haze_v = fog_lit(env_haze.rgb, dir);
-	air_v = air_sky(dir, CAMERA_POSITION_WORLD);
 }
 
 void fragment() {
 	float up = normalize(dir).y;
 	float glow = HORIZON_GLOW * exp(-abs(up) * GLOW_FALLOFF);
-	ALBEDO = (debug_view & 16) != 0 ? vec3(0.0) : fog_dither(fog_result(haze_v * (SKY_HAZE + glow) + air_v, VERTEX), FRAGCOORD.xy);
+	ALBEDO = (debug_view & 16) != 0 ? vec3(0.0) : fog_dither(fog_result(haze_v * (SKY_HAZE + glow), VERTEX), FRAGCOORD.xy);
 }

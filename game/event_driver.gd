@@ -11,21 +11,6 @@ const HAZE_LIGHT_WEIGHT := 0.08
 ## How far the air's colour leans to grey of the same brightness: haze reveals light, it doesn't paint the scene
 ## (AGENTS.md "Light", rule 6). Untuned.
 const HAZE_NEUTRAL := 0.5
-## Light in the air (fog_light.gdshaderinc air_glow; doc plan phase 1, owner 2026-12-22: "areas of light, not lines"):
-## how bright the air glows round each light group's beams, as a share of the group's light colour; how far the glow
-## reaches round the beams' middle (their spread from it plus AIR_LENGTH_SHARE of a beam's half length, kept within
-## AIR_REACH_MIN..AIR_REACH_MAX m); and how many beams make a group glow fully. Untuned: desktop captures only.
-const AIR_GAIN := 0.35
-const AIR_LENGTH_SHARE := 0.5
-const AIR_REACH_MIN := 3.0
-const AIR_REACH_MAX := 60.0
-const AIR_FULL_BEAMS := 4
-## how many stand-in lights the shaders take (air_light_0..5 in project.godot)
-const AIR_SLOTS := 6
-const _AIR_LIGHT_PARAMS: Array[StringName] = [&"air_light_0", &"air_light_1", &"air_light_2", &"air_light_3",
-	&"air_light_4", &"air_light_5"]
-const _AIR_COLOR_PARAMS: Array[StringName] = [&"air_color_0", &"air_color_1", &"air_color_2", &"air_color_3",
-	&"air_color_4", &"air_color_5"]
 ## A combo milestone (ComboHud) brightens the air for a moment: the haze jumps by this part of itself and fades
 ## out over COMBO_PULSE_SECONDS. Below the map's own flashes (FLASH_BOOST), so it reads as a bonus, not an event. Untuned.
 const COMBO_PULSE := 0.8
@@ -155,8 +140,6 @@ var _combo_pulse := 0.0
 var _dust := Dust.new()
 ## the moving heads the lasers leave from
 var _fixtures := LaserFixtures.new()
-## The light groups whose beams light the air: [beam material, its bars (MeshInstance3D)], set in _ready.
-var _air_groups: Array[Array] = []
 ## A good cut sends a ring of the saber's light out from the player along the scene's lights
 ## (player_light.gdshaderinc): how far each saber's ring has gone in metres, negative when there is none.
 var _cut_waves := Vector2(-1.0, -1.0)
@@ -337,9 +320,6 @@ func _ready() -> void:
 	# each group's bars in one draw call (LaserBatch)
 	for holder: Node3D in [diagonal_lasers_holder, square_lasers_holder, left_waving_lasers_holder, right_waving_lasers_holder]:
 		LaserBatch.make(holder, $Level)
-	for pair: Array in [[diagonal_lasers_holder, diagonal_lasers_material], [square_lasers_holder, square_lasers_material],
-			[left_waving_lasers_holder, left_waving_lasers_material], [right_waving_lasers_holder, right_waving_lasers_material]]:
-		_air_groups.append([pair[1], (pair[0] as Node3D).find_children("*", "MeshInstance3D", true, false)])
 	_rig.classic_places[square_lasers_holder] = square_lasers_holder.transform
 	for bar in _rig.square_bars():
 		_rig.classic_places[bar] = bar.global_transform
@@ -711,48 +691,6 @@ func _update_haze() -> void:
 	RenderingServer.global_shader_parameter_set(&"env_light", light)
 	RenderingServer.global_shader_parameter_set(&"combo_glow", COMBO_LASER_BOOST * _combo_level + COMBO_PULSE_LASER * pulse
 			- QUIET_DIM * _quiet)
-	_update_air(level * (EERIE_HAZE_DIM if eerie else 1.0))
-
-## Places the stand-in lights of the lit air (fog_light.gdshaderinc air_glow): each group's shining beams split into
-## those left and right of the track's middle (x < 0, x >= 0), one light at each half's middle, so a pair of mirrored
-## rigs doesn't put its glow over the notes; `level` dims them as it dims the haze.
-func _update_air(level: float) -> void:
-	var slot := 0
-	if not Settings.mixed_reality and DebugView.flags & DebugView.NO_AIR == 0:
-		for group: Array in _air_groups:
-			var color := (group[0] as ShaderMaterial).get_shader_parameter(&"light_color") as Color
-			if color.r + color.g + color.b <= 0.0:
-				continue
-			# per side: beams, the sum of their middles, of their middles' squared lengths, of their squared half lengths
-			var count := [0, 0]
-			var sum := [Vector3.ZERO, Vector3.ZERO]
-			var sum_sq := [0.0, 0.0]
-			var half_sq := [0.0, 0.0]
-			for bar: Node3D in group[1]:
-				if not bar.is_visible_in_tree():
-					continue
-				var place := bar.global_transform
-				var side := 0 if place.origin.x < 0.0 else 1
-				count[side] += 1
-				sum[side] += place.origin
-				sum_sq[side] += place.origin.length_squared()
-				# the ribbon runs 16 m either way along its local z (NeonRibbon.gdshader), scaled by its laser
-				half_sq[side] += (place.basis.z * 16.0).length_squared()
-			for side in 2:
-				if count[side] == 0 or slot == AIR_SLOTS:
-					continue
-				var middle: Vector3 = sum[side] / count[side]
-				var spread_sq: float = maxf(sum_sq[side] / count[side] - middle.length_squared(), 0.0)
-				var reach := clampf(sqrt(spread_sq + AIR_LENGTH_SHARE * AIR_LENGTH_SHARE * half_sq[side] / count[side]),
-						AIR_REACH_MIN, AIR_REACH_MAX)
-				var gain := AIR_GAIN * level * minf(float(count[side]) / AIR_FULL_BEAMS, 1.0)
-				RenderingServer.global_shader_parameter_set(_AIR_LIGHT_PARAMS[slot], Vector4(middle.x, middle.y, middle.z, reach))
-				RenderingServer.global_shader_parameter_set(_AIR_COLOR_PARAMS[slot],
-						Vector4(color.r * gain, color.g * gain, color.b * gain, 1.0))
-				slot += 1
-	for unused in range(slot, AIR_SLOTS):
-		RenderingServer.global_shader_parameter_set(_AIR_COLOR_PARAMS[unused], Vector4.ZERO)
-	RenderingServer.global_shader_parameter_set(&"air_on", 1.0 if slot > 0 else 0.0)
 
 ## Sets how lit up the scene is for the combo multiplier (1, 2, 4 or 8).
 ## Eases the track toward where the map's lanes point at show_beat, and the turn cue toward where its rotation events

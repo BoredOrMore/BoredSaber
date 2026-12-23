@@ -40,8 +40,6 @@ const MR_SKY_NO_BAKED := 67108864
 ## Not read by shaders, benchmark only: the sky's windows drawn with its fragment cut short at compile time (a flat
 ## colour, same window and depth), since a uniform branch may still run what it skips (MRSpace.show_parts).
 const MR_SKY_FLAT := 134217728
-## Not read by shaders: EventDriver._update_air turns the lit air off (air_on 0, so the shaders skip its maths).
-const NO_AIR := 268435456
 const EXTRAS := HIDE_SABERS | HIDE_CUT_FLASH | GLOW_OFF | MSAA_OFF | GLOW_SOFT | MR_NO_SKY | MR_NO_SEA | MR_NO_DUST \
 	| MR_SKY_FLAT
 ## Not read by shaders: while on, a song steps through CYCLE_STEPS by itself (cycle_tick), so one run measures
@@ -55,7 +53,7 @@ const GLOW_DITHER := 4096
 const GLOW_BICUBIC := 8192
 const GLOW_NO_FOVEATION := 16384
 const CYCLE_STEPS: Array[int] = [0, WALLS, PLAIN_NOTES, LASERS, RINGS, FLAT_SCENERY, SKY, DUST, HIDE_SABERS, HIDE_CUT_FLASH,
-	GLOW_SOFT, GLOW_OFF, MSAA_OFF, NO_AIR]
+	GLOW_SOFT, GLOW_OFF, MSAA_OFF]
 ## The cycle's steps in mixed reality, where the stage is hidden: the world behind the portals part by part, then all of
 ## it, then the floor reflection, notes, walls and sabers; all on again last, to see any drift over the song.
 const MR_CYCLE_STEPS: Array[int] = [0, MR_NO_SKY, MR_NO_SEA, MR_NO_DUST, MR_NO_SKY | MR_NO_SEA | MR_NO_DUST, NO_REFLECTION,
@@ -69,7 +67,6 @@ const SWITCHES := [
 	["Hide rings and floor lines", RINGS],
 	["Plain black sky", SKY],
 	["Hide dust", DUST],
-	["Hide light in the air", NO_AIR],
 	["Flat-colour scenery", FLAT_SCENERY],
 	["Hide saber blades and trails", HIDE_SABERS],
 	["Hide cut flash and sparks", HIDE_CUT_FLASH],

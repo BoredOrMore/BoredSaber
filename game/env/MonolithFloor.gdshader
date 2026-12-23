@@ -33,12 +33,9 @@ const float RISER = 0.3;
 
 varying vec3 haze_v;
 varying vec3 world;
-// the lit air between the eye and this point (fog_light.gdshaderinc air_to), per vertex
-varying vec3 air_v;
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	haze_v = fog_lit(env_haze.rgb, world - CAMERA_POSITION_WORLD);
-	air_v = air_to(world, CAMERA_POSITION_WORLD);
 }
 
 void fragment() {
@@ -58,5 +55,5 @@ void fragment() {
 	// the surface's own slope, from the screen-space change of its position: flat per triangle, no normals needed
 	float flat_share = abs(normalize(cross(dFdx(world), dFdy(world))).y);
 	vec3 color = (vec3(BASE) + haze_v * (GROUND + glow)) * (1.0 - shadow) * mix(RISER, 1.0, flat_share);
-	ALBEDO = fog_dither(fog_result(under_cloud(color, haze_v, world) + air_v, VERTEX), FRAGCOORD.xy);
+	ALBEDO = fog_dither(fog_result(under_cloud(color, haze_v, world), VERTEX), FRAGCOORD.xy);
 }

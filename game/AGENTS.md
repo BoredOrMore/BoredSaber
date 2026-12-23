@@ -111,8 +111,7 @@ constraints apply here unchanged.
 - `DebugView.gd` (class `DebugView`) — Settings > Advanced switches that leave parts of the scene out to measure
   their GPU cost; bits of the `debug_view` shader global, never saved. In mixed reality the cycle (flag file
   `debug_cycle`) runs `MR_CYCLE_STEPS` instead: the world behind the portals' sky, cloud sea and dust one by one
-  (`MR_NO_*`, `MRSpace.show_parts`), then the reflection, notes, walls and sabers, 100 s in all. `NO_AIR` is read by
-  `EventDriver._update_air`, not by shaders (it zeroes `air_on`, so they skip the lit air's maths).
+  (`MR_NO_*`, `MRSpace.show_parts`), then the reflection, notes, walls and sabers, 100 s in all.
 - `event_driver.gd/.tscn` — lighting events and background; `floor.gd/.tscn` — floor and burn marks; on 90/360 maps
   `set_round` swaps its square border bars for a ring of lights on the round platform (`TrackDeck`).
 - `SpectatorWindow.gd/.tscn` — desktop spectator camera/HUD.

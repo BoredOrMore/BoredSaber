@@ -35,12 +35,9 @@ const float STRIP_BEHIND = 6.0;
 
 varying vec3 haze_v;
 varying vec3 world;
-// the lit air between the eye and this point (fog_light.gdshaderinc air_to), per vertex
-varying vec3 air_v;
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	haze_v = fog_lit(env_haze.rgb, world - CAMERA_POSITION_WORLD);
-	air_v = air_to(world, CAMERA_POSITION_WORLD);
 }
 
 // the slabs' edge strips' light on the ground here
@@ -56,5 +53,5 @@ vec3 strip_light() {
 void fragment() {
 	vec3 floor_light = haze_v * (GROUND + BAND * COLOR.r * (1.0 + FLOOD_GAIN * flood)) + vec3(FLOOD_LEVEL * COLOR.r * flood);
 	floor_light = min(floor_light + strip_light(), vec3(FLOOR_MAX));
-	ALBEDO = fog_dither(fog_result(floor_light + air_v, VERTEX), FRAGCOORD.xy);
+	ALBEDO = fog_dither(fog_result(floor_light, VERTEX), FRAGCOORD.xy);
 }

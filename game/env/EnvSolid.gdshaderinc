@@ -9,8 +9,6 @@
 //   5. haze: fades into the air's colour with distance and more so near the floor (Quilez, "Better fog", 2010).
 //      Rings take less of it, so they stay dark shapes against the sky instead of turning haze-grey (headset,
 //      2026-10-24: at 30 m the full haze left them flat grey and hid their lit edge)
-//   5c. lit air: the air in front of the face glows near the stage's light groups (fog_light.gdshaderinc air_to),
-//      added as light on top of the haze, per vertex. Not on the shells (layer 10)
 //   6. vents (Metal Factory's wall panels only): the louvers the model marks in vertex colour (green the upper row,
 //      blue the lower, tools/models/wall_kit.py) glow in their light group's colour, set each frame by the rig: the
 //      upper row in vent_upper_color, the lower in vent_left_color or vent_right_color by the panel's wall (which side
@@ -198,11 +196,6 @@ varying float ao;
 // 5. the haze lit from the stage's key light, seen from the eye, per vertex like the rest of the haze (per pixel it cost
 // Classic's song a share of the scenery's 0.5 ms shading, bench --only parts, 2026-11-04)
 varying vec3 haze_v;
-#ifndef SHELL
-// 5c. the lit air between the eye and this point (fog_light.gdshaderinc air_to), per vertex; not on the shells, which
-// would add it a second time over the solid behind them
-varying vec3 air_v;
-#endif
 #ifdef SHELL
 // 10. the eye and this point in the box's own axes from its centre, and the box's half size, in metres
 varying vec3 box_eye;
@@ -323,9 +316,6 @@ void vertex() {
 	// 5. haze
 	fog = fog_at(world, CAMERA_POSITION_WORLD, TIME);
 	haze_v = fog_lit(env_haze.rgb, world - CAMERA_POSITION_WORLD);
-#ifndef SHELL
-	air_v = air_to(world, CAMERA_POSITION_WORLD);
-#endif
 #ifdef CANYON
 #ifdef WINDOWS
 	window_far = smoothstep(WINDOW_FAR.x, WINDOW_FAR.y, length(world - CAMERA_POSITION_WORLD));
@@ -419,13 +409,7 @@ void fragment() {
 		float haze_amount = fog;
 		vec3 windows_on = vec3(0.0);
 #endif
-#ifdef SHELL
-		vec3 air = vec3(0.0);
-#else
-		vec3 air = air_v;
-#endif
-		ALBEDO = fog_dither(fog_result(mix(lit, haze, haze_amount) + light * (1.0 - haze_amount) + windows_on + air, VERTEX),
-			FRAGCOORD.xy);
+		ALBEDO = fog_dither(fog_result(mix(lit, haze, haze_amount) + light * (1.0 - haze_amount) + windows_on, VERTEX), FRAGCOORD.xy);
 	}
 #ifdef SHELL
 	// 10. opaque at the outline, gone a blur's width out

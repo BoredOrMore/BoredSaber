@@ -68,14 +68,11 @@ varying vec3 world;
 varying vec2 track;
 varying float fog;
 
-// the lit air between the eye and this point (fog_light.gdshaderinc air_to), per vertex
-varying vec3 air_v;
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	fog = (1.0 - exp(-FOG_DENSITY * length(world - CAMERA_POSITION_WORLD))) * DECK_HAZE;
 	track = track_xz(world);
 	fog = max(fog, smoothstep(fade_z.x, fade_z.y, -track.y));
-	air_v = air_to(world, CAMERA_POSITION_WORLD);
 }
 
 // 1 on a line every `spacing` metres through `origin` along `x`, `half_width` wide, antialiased; 0 elsewhere.
@@ -122,7 +119,7 @@ void fragment() {
 	}
 	vec3 lit = base * (1.0 - GROOVE_DARK * groove);
 	lit += light_color.rgb * LIGHT_TINT + sheen;
-	ALBEDO = fog_dither(fog_result(mix(lit, haze, fog) + air_v, VERTEX), FRAGCOORD.xy);
+	ALBEDO = fog_dither(fog_result(mix(lit, haze, fog), VERTEX), FRAGCOORD.xy);
 #ifdef PORTAL_MASK
 	// mixed reality: only beyond the room's walls, through a portal (Bored, 2026-11-03: in the room only the two light
 	// strips; portal_mask.gdshaderinc); last, after the derivatives
