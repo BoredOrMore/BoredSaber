@@ -308,7 +308,7 @@ Air
   `atmosphere_eerie`, `left/right_saber(_color)` must be declared in `project.godot [shader_globals]`; a new
   `global uniform` needs an entry there or the shader fails to compile.
 - `LaserFixtures`: yoke basis fixed per place (recomputed when its laser moves, or when its beam leaves the yoke's
-  plane by `YOKE_PAN_SLACK`, as in the build-up sweep), head tilts on one axis only.
+  plane by `YOKE_PAN_SLACK`, as in the build-up sweep), head tilts on one axis only. Not updated while hidden.
   Turning the yoke per frame flipped it when a waving laser swept through vertical. Unused kinds draw at zero scale.
 - Classic: scaffolds start hoisted (`_lift` 1), `start_show` flies them out (`set_built(0)`) and the show brings them
   down; their moving heads are hidden while `drop_at(z) != 0` (`_follow_frames`) and their light rooms fade in over the

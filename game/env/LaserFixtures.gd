@@ -109,6 +109,9 @@ func _add_part(mesh: Mesh, material: ShaderMaterial) -> MultiMesh:
 	return multimesh
 
 func _process(delta: float) -> void:
+	# hidden in Metal Factory, mixed reality and the simple background (EventDriver)
+	if not is_visible_in_tree():
+		return
 	for i in _lasers.size():
 		var laser := _lasers[i]
 		var at := laser.global_position
