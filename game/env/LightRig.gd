@@ -100,9 +100,8 @@ const FOG_KEYS := {
 ## Monolith's diagonal beams: how far they lean out from the slab's face as they rise (untuned)
 const MONOLITH_LEAN := -0.08
 
-## Pulse Void's beams: their width and brightness, parts of the beams' own (untuned)
-const VOID_BEAM_WIDTH := 0.5
-const VOID_BEAM_BRIGHTNESS := 0.55
+## the stages with quieter beams: their width and brightness, parts of the beams' own (untuned)
+const QUIET_BEAMS: Dictionary[String, Vector2] = {"pulse_void": Vector2(0.5, 0.55), "classic": Vector2(1.0, 0.35)}
 ## each beam material's own width and brightness, put back on the other stages
 var _beam_rest := {}
 
@@ -164,7 +163,8 @@ func apply(id: String) -> void:
 	var key_dir := Vector3(key.x, key.y, key.z).normalized()
 	RenderingServer.global_shader_parameter_set(&"fog_key", Vector4(key_dir.x, key_dir.y, key_dir.z, key.w))
 	# Pulse Void's beams narrower and dimmer, so the dish's lights lead and the notes stay brightest (Light rule 1; owner,
-	# 2026-10-25: too bright); the rest keep the beams' own width and brightness
+	# 2026-10-25: too bright), and Classic's dimmer, so its light rooms lead (owner, 2026-12-23: areas of light, not lines);
+	# the rest keep the beams' own width and brightness
 	for material: ShaderMaterial in [_d.diagonal_lasers_material, _d.left_waving_lasers_material, _d.right_waving_lasers_material]:
 		if not _beam_rest.has(material):
 			# a value the material doesn't set is the shader's own default
@@ -176,28 +176,23 @@ func apply(id: String) -> void:
 				return value if value != null else {&"width": 0.4, &"brightness": 3.5}[param]
 			_beam_rest[material] = [rest_of.call(&"width"), rest_of.call(&"brightness")]
 		var rest: Array = _beam_rest[material]
-		var void_stage := id == "pulse_void"
-		material.set_shader_parameter(&"width", rest[0] * VOID_BEAM_WIDTH if void_stage else rest[0])
-		material.set_shader_parameter(&"brightness", rest[1] * VOID_BEAM_BRIGHTNESS if void_stage else rest[1])
+		var quiet: Vector2 = QUIET_BEAMS.get(id, Vector2.ONE)
+		material.set_shader_parameter(&"width", rest[0] * quiet.x)
+		material.set_shader_parameter(&"brightness", rest[1] * quiet.y)
 	# Classic's waving lasers leave from follow spots, every other laser from a moving head (LaserFixtures)
 	for i in waving.size():
 		_d._fixtures.set_kind(_d.diagonal_lasers.size() + i, LaserFixtures.FOLLOW_SPOT if id == "classic" else LaserFixtures.MOVING_HEAD)
 	match id:
 		"classic":
 			# the giant test tunnel (ClassicRig): moving heads standing on the hanging scaffolds' decks, follow spots on the wall
-			# catwalks, the square bars under the scaffolds' decks (the vertical ones left out); all keep their Classic aim
+			# catwalks, the square bars' light in the rooms under the scaffolds' decks (LightRoom.gdshader), so the bars are
+			# left out; the lasers keep their Classic aim
 			for i in _d.diagonal_lasers.size():
 				_d.diagonal_lasers[i].global_position = ClassicRig.moving_head_spot(i, _d.diagonal_lasers.size())
 			for i in waving.size():
 				waving[i].global_position = ClassicRig.follow_spot(i, waving.size())
-			var bars: Array[Node3D] = []
 			for bar in square_bars():
-				if bar.get_parent() != _d.square_lasers_holder:
-					bar.visible = false
-				else:
-					bars.append(bar)
-			for i in bars.size():
-				bars[i].global_transform = ClassicRig.scaffold_bar(i, bars.size())
+				bar.visible = false
 		"neon_grid":
 			# the diagonal lasers: floodlights at B's footing (left) and C's (right), fanning up and away from the sun
 			var per_side := _d.diagonal_lasers.size() >> 1

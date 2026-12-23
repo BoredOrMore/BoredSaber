@@ -7,14 +7,17 @@ class_name ClassicRig
 ## bottom. The crew flies six hanging scaffolds in from the ceiling as the song builds (the old frames' build-up, far
 ## ones first; owner, 2026-10-27: suspended scaffolds instead of wall-to-wall trusses); on the
 ## drop the tunnel's own test lights run along its ribs from far to near (rib strips, EventDriver).
-## Lights on things that belong there (AGENTS.md "Light", rule 5): the square bars under the scaffolds' decks and the
-## rib strips, the moving heads standing on the decks, the waving lasers' follow spots on the wall catwalks.
+## The key light is an area, not lines (owner, 2026-12-23): rooms of lit fog under every other scaffold, from a wide soft
+## panel flush under its deck, in the square bars' light, between dark scaffolds and dark walls (LightRoom.gdshader).
+## Lights on things that belong there (AGENTS.md "Light", rule 5): those panels and the rib strips, the moving heads
+## standing on the decks, the waving lasers' follow spots on the wall catwalks.
 ## Main elements (bore, scaffolds, catwalks) symmetric; the props near the track and the scaffolds' tool boxes are not.
 ## Dark boxes in one MultiMesh with the scenery's shader; the rib strips in their own (ArchStrip.gdshader). A tool
 ## script, so the tunnel shows in the editor too (built, not saved: no owner). Sizes in metres, blockout, untuned.
 
-const ENV_SOLID := preload("res://game/env/EnvSolid.gdshader")
+const ENV_SOLID := preload("res://game/env/EnvSolidRooms.gdshader")
 const ARCH_STRIP := preload("res://game/env/ArchStrip.gdshader")
+const LIGHT_ROOM := preload("res://game/env/LightRoom.gdshader")
 ## the hanging scaffold (doc/assets/hanging_scaffold/spec.md): deck, tubes and rails; origin at the deck's top centre
 const HANGING_SCAFFOLD := preload("res://game/models/hanging_scaffold.glb")
 ## a rib segment and a lining panel (doc/assets/tunnel_parts/spec.md), each at its box's centre and in metres, placed
@@ -72,7 +75,24 @@ const LAST_FRAME_AT := 0.8
 ## cables (four)
 const BOXES_PER_SCAFFOLD := 4
 
+## the light rooms: the scaffolds (FRAME_Z places) that have one, the room's size (across, along the track; its height is
+## the deck's underside to the floor), and the share of the scaffold's way down after which its light comes up
+const LIGHT_ROOMS: Array[int] = [1, 3, 5]
+const LIGHT_ROOM_SIZE := Vector2(42.0, 9.0)
+const LIGHT_ROOM_FROM := 0.8
+## how far over the decks the block of lit air reaches for the tunnel's walls (EnvSolid.gdshaderinc, layer 12), so the
+## scaffolds inside it stay dark
+const ROOM_BLOCK_OVER := 2.0
+## the grids its light is worked out on: the air's cells across and up, the panel's and the pool's cells along the track
+const LIGHT_ROOM_CELLS := Vector4i(28, 16, 8, 8)
+## the tunnel's metal and its share of the lights' colour, darker than the scenery's own so the rooms' light stands out
+const TUNNEL_ALBEDO := Color(0.035, 0.035, 0.035)
+const TUNNEL_SPILL := 0.4
+
 var rib_strip_material: ShaderMaterial
+var light_room_material: ShaderMaterial
+var _light_rooms: MultiMesh
+var _solid_material: ShaderMaterial
 var _multimesh: MultiMesh
 var _scaffolds: MultiMesh
 var _tool_boxes: MultiMesh
@@ -101,6 +121,13 @@ func _ready() -> void:
 	_target = _lift.duplicate()
 	var material := ShaderMaterial.new()
 	material.shader = ENV_SOLID
+	material.set_shader_parameter(&"albedo", TUNNEL_ALBEDO)
+	material.set_shader_parameter(&"light_spill", TUNNEL_SPILL)
+	var first: float = FRAME_Z[LIGHT_ROOMS[0]]
+	var last: float = FRAME_Z[LIGHT_ROOMS[-1]]
+	material.set_shader_parameter(&"room_block", Vector4(LIGHT_ROOM_SIZE.x * 0.5, SCAFFOLD_Y + ROOM_BLOCK_OVER,
+			(first + last) * 0.5, (first - last) * 0.5))
+	_solid_material = material
 	var instance := MultiMeshInstance3D.new()
 	instance.multimesh = multimesh
 	instance.material_override = material
@@ -118,6 +145,7 @@ func _ready() -> void:
 	_add_model(TUNNEL_LINING, _lining(), material)
 	_add_model(WALL_CATWALK, _catwalks(), material)
 	_add_rib_strips()
+	_add_light_rooms()
 
 ## One MultiMesh of a model at these places, with the scenery's material.
 func _add_model(model: PackedScene, places: Array[Transform3D], material: Material) -> MultiMesh:
@@ -256,6 +284,48 @@ func _add_rib_strips() -> void:
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(instance)
 
+## The light rooms' MultiMesh: a block of lit air under each scaffold in LIGHT_ROOMS (LightRoom.gdshader).
+func _add_light_rooms() -> void:
+	var top := SCAFFOLD_Y - SCAFFOLD.y - 0.05
+	var half := Vector3(LIGHT_ROOM_SIZE.x, top - FLOOR_Y, LIGHT_ROOM_SIZE.y) * 0.5
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_custom_data = true
+	multimesh.mesh = _light_room_mesh(half)
+	multimesh.instance_count = LIGHT_ROOMS.size()
+	for i in LIGHT_ROOMS.size():
+		multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(0.0, FLOOR_Y + half.y, FRAME_Z[LIGHT_ROOMS[i]])))
+		multimesh.set_instance_custom_data(i, Color(1.0, 0.0, 0.0, 0.0))
+	_light_rooms = multimesh
+	light_room_material = ShaderMaterial.new()
+	light_room_material.shader = LIGHT_ROOM
+	light_room_material.set_shader_parameter(&"half_size", half)
+	var instance := MultiMeshInstance3D.new()
+	instance.multimesh = multimesh
+	instance.material_override = light_room_material
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(instance)
+
+## A light room's mesh, `half` its size, about its centre: the grids the shader lights, UV.x telling them apart: the
+## air's near face (0), the panel under the deck (1) and the pool just over the floor (2).
+static func _light_room_mesh(half: Vector3) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cells := LIGHT_ROOM_CELLS
+	_add_grid(st, 0.0, Vector3(-half.x, -half.y, half.z), Vector3(half.x * 2.0, 0.0, 0.0), Vector3(0.0, half.y * 2.0, 0.0), cells.x, cells.y)
+	_add_grid(st, 1.0, Vector3(-half.x, half.y, -SCAFFOLD.z * 0.5), Vector3(half.x * 2.0, 0.0, 0.0), Vector3(0.0, 0.0, SCAFFOLD.z), cells.x, cells.z)
+	_add_grid(st, 2.0, Vector3(-half.x, 0.01 - half.y, -half.z), Vector3(half.x * 2.0, 0.0, 0.0), Vector3(0.0, 0.0, half.z * 2.0), cells.x, cells.w)
+	st.index()
+	return st.commit()
+
+## Adds a flat grid of `across` by `up` cells from a corner along two edges, its UV.x set to `layer`.
+static func _add_grid(st: SurfaceTool, layer: float, corner: Vector3, edge_u: Vector3, edge_v: Vector3, across: int, up: int) -> void:
+	st.set_uv(Vector2(layer, 0.0))
+	for v in up:
+		for u in across:
+			for c: Vector2i in [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0)]:
+				st.add_vertex(corner + edge_u * (float(u + c.x) / across) + edge_v * (float(v + c.y) / up))
+
 ## Where moving head i of `count` stands: on a scaffold's deck, pairs either side of the track.
 static func moving_head_spot(i: int, count: int) -> Vector3:
 	@warning_ignore("integer_division")
@@ -273,16 +343,6 @@ static func follow_spot(i: int, count: int) -> Vector3:
 	var j := i % per_side
 	var x := side * catwalk_x()
 	return Vector3(x, CATWALK.x + FOLLOW_SPOT_PIVOT, lerpf(CATWALK.z - 6.0, CATWALK.w + 10.0, float(j) / maxf(per_side - 1, 1)))
-
-## Where square bar i of `count` hangs: under a scaffold's deck, along it, beside the track.
-static func scaffold_bar(i: int, count: int) -> Transform3D:
-	var scaffold := i % FRAME_Z.size()
-	@warning_ignore("integer_division")
-	var side := -1.0 if (i / FRAME_Z.size()) % 2 == 0 else 1.0
-	# a bar is 32 m along its z; laid along the deck (x), 0.4 of it
-	var basis := Basis(Vector3(0.0, 1.0, 0.0), PI * 0.5) * Basis.from_scale(Vector3(1.0, 1.0, 0.4))
-	var x := side * 14.0 if count > FRAME_Z.size() else 0.0
-	return Transform3D(basis, Vector3(x, SCAFFOLD_Y - SCAFFOLD.y - 0.3, FRAME_Z[scaffold]))
 
 ## How much of the show has been built, 0 to 1: scaffolds whose share is reached go up, the rest down.
 func set_built(built: float) -> void:
@@ -303,6 +363,9 @@ func _process(delta: float) -> void:
 			_multimesh.set_instance_transform(i * BOXES_PER_SCAFFOLD + b, Transform3D(box.basis, box.origin + Vector3.UP * up))
 		_scaffolds.set_instance_transform(i, _scaffold_place(i, up))
 		_tool_boxes.set_instance_transform(i, _tool_box_place(i, up))
+		var room := LIGHT_ROOMS.find(i)
+		if room >= 0:
+			_light_rooms.set_instance_custom_data(room, Color(smoothstep(LIGHT_ROOM_FROM, 1.0, _lift[i]), 0.0, 0.0, 0.0))
 
 ## Where scaffold i's tool box stands, `up` metres above its place: a different spot along the deck on each.
 static func _tool_box_place(i: int, up: float) -> Transform3D:
@@ -319,6 +382,14 @@ func drop_at(z: float) -> float:
 		if absf(FRAME_Z[i] - z) < 1.0:
 			return FLY * (1.0 - smoothstep(0.0, 1.0, _lift[i]))
 	return 0.0
+
+## Gives the light rooms, and the tunnel round them, this light.
+func set_room_light(color: Color) -> void:
+	light_room_material.set_shader_parameter(&"light_color", color)
+	var lit := 0.0
+	for i in LIGHT_ROOMS:
+		lit += smoothstep(LIGHT_ROOM_FROM, 1.0, _lift[i]) / LIGHT_ROOMS.size()
+	_solid_material.set_shader_parameter(&"room_light", color * lit)
 
 ## True while every scaffold is hoisted.
 func standing() -> bool:

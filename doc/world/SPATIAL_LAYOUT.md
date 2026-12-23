@@ -42,8 +42,14 @@ suite (`.claude/skills/rhythm-world-design/`).
   lining; the crew's props (`classic_props.glb`) near the track and a ladder up to the right one.
 - Light carriers: moving heads (`laser_fixture.glb`, the diagonal lasers) stand in pairs on the scaffold decks, tilt
   axis 0.84 m above the deck (`FIXTURE_ABOVE`); the waving lasers' follow spots stand on the catwalks (tilt axis
-  1.5 m above the deck, `FOLLOW_SPOT_PIVOT`); the square bars hang under the decks beside the track; rib strips
+  1.5 m above the deck, `FOLLOW_SPOT_PIVOT`); the square bars' light is the light rooms (below); rib strips
   (`ArchStrip.gdshader`) on the ribs' inner faces in the upper part of the ring run from far to near on the drop.
+- Light rooms (`LightRoom.gdshader`, 2026-12-23; the key light): a block of lit fog 42 x 9 m (`LIGHT_ROOM_SIZE`) from the
+  deck's underside to the floor under every other scaffold (`LIGHT_ROOMS`: z -20, -40, -60), from a soft panel flush
+  under the whole deck, with its pool on the floor; the scaffolds between stay dark. A dark arch over the track (nothing
+  lit within 3 m of its middle, full from 7 m; it turns with the track on 90/360 maps) keeps the note corridor clear.
+  A room lights over the last fifth of its scaffold's way down. The tunnel is darker than other scenery
+  (`TUNNEL_ALBEDO`, `TUNNEL_SPILL`) and lit round the rooms only (`EnvSolid.gdshaderinc` layer 12).
 - The old Classic's square rings are retired (2026-10-27): `EventDriver.rings_enabled` is false, their node stays hidden.
 
 ## Environment layout (Metal Factory, blockout 2026-10-25)

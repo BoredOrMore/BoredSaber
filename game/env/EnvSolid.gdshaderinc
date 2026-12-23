@@ -49,11 +49,14 @@
 //   11. portal mask (PORTAL_MASK: the track's pieces, TrackDeck, the only scenery mixed reality shows): drops what the
 //      room's walls hide (portal_mask.gdshaderinc). Only there, as the discard it needs stops the GPU's early depth test
 //      for the whole material
+//   12. room light (ROOMS: Classic's tunnel): the light of the rooms of lit air under the scaffolds (LightRoom.gdshader)
+//      landing on the walls, ribs and floor round them, from the nearest point of the block of air they fill, so the
+//      tunnel is lit where the light is and dark elsewhere
 // The scene has no real lights (AGENTS.md "Light", rule 10), so layers 2-4 are faked here. Everything but the edge's
 // falloff is worked out per vertex: the faces are flat, so per pixel would give the same picture. Values untuned.
 // Each stage's shader (EnvSolid*.gdshader) defines only the layers it uses, so the GPU runs none of the others: one
 // shader with them all cost Night City ~4 ms and Metal Factory ~3 ms a frame (bench, 2026-10-26). RING: 4;
-// VENTS: 6; METAL: 8; CANYON: 2b and 5b, with WINDOWS 9; SHELL: 10; PORTAL_MASK: 11. A layer left out is the same as its uniforms at their off values.
+// VENTS: 6; METAL: 8; CANYON: 2b and 5b, with WINDOWS 9; SHELL: 10; PORTAL_MASK: 11; ROOMS: 12. A layer left out is the same as its uniforms at their off values.
 
 global uniform vec4 env_haze;
 global uniform vec4 env_light;
@@ -103,6 +106,16 @@ uniform vec4 vent_right_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 const float VENT_GLOW = 0.9;
 const float VENT_CORE_WHITE = 0.6;
 const float VENT_CORE_SHARPNESS = 2.0;
+#endif
+
+#ifdef ROOMS
+// 12. room light: the rooms' light (their colour, times how many of them are lit), the block of air they fill (half its
+// width and its top, and the middle and half length of its run along the track, metres), how far the light carries
+// and how bright it lands. What stands inside the block (the unlit scaffolds) stays a dark shape in front of the light
+uniform vec4 room_light = vec4(0.0, 0.0, 0.0, 1.0);
+uniform vec4 room_block = vec4(0.0);
+const float ROOM_CARRY = 14.0;
+const float ROOM_WASH = 0.3;
 #endif
 
 // 7. ambient occlusion: how much of the baked occlusion shows (0 none, 1 all)
@@ -193,6 +206,10 @@ varying vec3 vent;
 #endif
 // 7. how lit this vertex is after its baked occlusion
 varying float ao;
+#ifdef ROOMS
+// 12. how much of the rooms' light lands on this vertex
+varying float wash;
+#endif
 // 5. the haze lit from the stage's key light, seen from the eye, per vertex like the rest of the haze (per pixel it cost
 // Classic's song a share of the scenery's 0.5 ms shading, bench --only parts, 2026-11-04)
 varying vec3 haze_v;
@@ -322,6 +339,15 @@ void vertex() {
 #endif
 #endif
 
+#ifdef ROOMS
+	// 12. room light: from the nearest point of the lit air, less with distance, most on faces turned toward it
+	vec3 to_room = vec3(clamp(world.x, -room_block.x, room_block.x), clamp(world.y, 0.0, room_block.y),
+			clamp(world.z, room_block.z - room_block.w, room_block.z + room_block.w)) - world;
+	float room_dist = length(to_room);
+	float toward = room_dist > 1e-3 ? dot(normal, to_room / room_dist) * 0.5 + 0.5 : 0.0;
+	wash = toward * toward / (1.0 + room_dist * room_dist / (ROOM_CARRY * ROOM_CARRY)) * ROOM_WASH;
+#endif
+
 	// 7. ambient occlusion
 	ao = mix(1.0, COLOR.r, AO_STRENGTH);
 #ifdef CANYON
@@ -383,6 +409,9 @@ void fragment() {
 		light += env_light.rgb * (pow(edge, EDGE_TIGHTNESS) * EDGE_LIGHT);
 #endif
 		vec3 lit = (albedo.rgb * form + env_light.rgb * spill * form) * ao;
+#ifdef ROOMS
+		lit += room_light.rgb * (wash * ao);
+#endif
 #ifdef METAL
 		if (metal > 0.0) {
 			// view-space normal to the matcap's picture: x right, y up (the picture's rows run down)

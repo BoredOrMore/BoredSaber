@@ -8,7 +8,7 @@ set -e
 GODOT=${GODOT:-godot}
 cd "$(dirname "$0")/../.."
 # id  yaw pitch fov  extra: the camera on the signature element (degrees: yaw left +, pitch up +, vertical fov of the card)
-FRAMES="classic        0  6 26
+FRAMES="classic        0 17 60
 neon_grid      0  6 30
 night_city   -32 16 44
 pulse_void     0  6 44

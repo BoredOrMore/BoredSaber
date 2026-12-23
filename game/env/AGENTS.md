@@ -30,10 +30,10 @@ Read the root `AGENTS.md` first ("Light", "Colour rules", "Pico 4 constraints").
   `SKY_TEXTURES`; Classic keeps the scene's sky), copies the `bg_<type>_tint/intensity` params over, sets the
   Stinger bus reverb, `_rig.apply(id)` (`LightRig.gd`), `track_deck.set_stage(id)`, visibility, `set_background()`.
 - `LightRig.apply(id)` (`LightRig.gd`, made by EventDriver as `_rig`): resets every laser/bar to its Classic transform (`classic_places`),
-  then re-places them on the stage's carriers via the rig's static helpers (`ClassicRig.moving_head_spot/follow_spot/
-  scaffold_bar`, `NeonGridRig.floodlight_bases/crane_lights/SURVEY_MASTS`,
+  then re-places them on the stage's carriers via the rig's static helpers (`ClassicRig.moving_head_spot/
+  follow_spot`, `NeonGridRig.floodlight_bases/crane_lights/SURVEY_MASTS`,
   `LightRig._hang_canyon`, `PulseVoid.leg_floodlight/rim_beacon`, `MetalFactoryRig.RAIL_X/RAIL_TOP`). Also sets sky scale
-  (`NEON_SKY_SCALE`/`CANYON_SKY_SCALE`), `fog_key` (`FOG_KEYS`), Pulse Void's narrower beams, fixture kind per laser.
+  (`NEON_SKY_SCALE`/`CANYON_SKY_SCALE`), `fog_key` (`FOG_KEYS`), Pulse Void's and Classic's quieter beams (`QUIET_BEAMS`), fixture kind per laser.
 - Light events: `Playing.gd:73-75` sets `show_beat` and calls `process_event(EventInfo)` (no look-ahead). Types 0-4
   -> `turn_light_on/off`, `flash_*`, `fade_*` set each group's `light_color` on its beam material and the sky's
   `bg_<type>_tint/intensity`; flashes capped at `MAX_FLASHES_PER_SECOND` per group. Types 8/9 rings, 12/13 waving
@@ -61,6 +61,11 @@ Classic (the giant test tunnel)
 - `ClassicRig.gd` (tool, `ClassicRig`): 120 m bore to `RIB_FAR` -600, ribs/lining/catwalks/props as MultiMeshes of
   glb models, six hanging scaffolds at `FRAME_Z`. `set_built` flies scaffolds in far-first; `_process` moves them;
   `drop_at`/`standing` let EventDriver hide lights on scaffolds not yet down. Rib strips use `ArchStrip.gdshader`.
+  `LIGHT_ROOMS`: the key light, blocks of lit fog under every other scaffold; `set_room_light` (from EventDriver
+  `_update_rib_strips`, the square bars' colour eased over `ROOM_EASE_SECONDS` so a large area never flashes).
+- `LightRoom.gdshader`: a light room's soft panel, lit fog and floor pool, summed per vertex on `_light_room_mesh`'s
+  grids; keep the work out of `fragment()` (per pixel it was 5x the cost). `DebugView.LIGHT_ROOMS` hides them.
+- `EnvSolidRooms.gdshader`: EnvSolid with `ROOMS` (layer 12), the rooms' light landing on the tunnel.
 
 Neon Grid
 - `NeonGridRig.gd` (tool): three megastructure arches (`ARCH_A/B/C`), crane on C, survey masts, site props; arch
@@ -205,8 +210,8 @@ Metal Factory (underground power plant)
 Shared scenery
 - `EnvSolid.gdshaderinc`: the scenery shader body, layers 1-9 documented in its header (base, form, light spill
   `env_light`, ring edge, haze, vents, vertex-colour AO in red, matcap sheen, canyon shading/fog, windows), switched
-  by `#define RING/VENTS/METAL/CANYON/WINDOWS`. `debug_view` bits flatten parts for GPU measurement.
-- `EnvSolid.gdshader`: plain variant (Classic, Neon Grid, Pulse Void, scene meshes). `EnvSolidRing.gdshader`: `RING`
+  by `#define RING/VENTS/METAL/CANYON/WINDOWS/ROOMS`. `debug_view` bits flatten parts for GPU measurement.
+- `EnvSolid.gdshader`: plain variant (Neon Grid, Pulse Void, scene meshes). `EnvSolidRing.gdshader`: `RING`
   lit edge, only on the old `rings` (retired: `rings_enabled = false`).
 - `height_fog.gdshaderinc`: analytic exponential height fog per vertex, coloured by `env_haze`.
 - `fog_light.gdshaderinc`: haze in-scattering toward the stage key light (`fog_key`) plus 8-bit dither
@@ -236,7 +241,7 @@ Light carriers
 - `NeonRibbon.gdshader`: the beam/bar ribbon (1 x 32 PlaneMesh) that turns to face the eye, `min_pixels` floor;
   material of every laser group in `event_driver.tscn`.
 - `LightRig.gd` (class `LightRig`, `EventDriver._rig`): where each stage hangs the five light groups (`apply(id)`: fixture
-  places, square bars, sky scale, `FOG_KEYS`, Pulse Void's beam width), the lasers' Classic places (`classic_places`), and
+  places, square bars, sky scale, `FOG_KEYS`, quieter beams), the lasers' Classic places (`classic_places`), and
   `waving_lasers()`/`square_bars()`/`aim()` the driver uses too. Moved out of `event_driver.gd` (2026-10-27).
 - `LaserBatch.gd` (`LaserBatch`): `make(holder, parent)` strips each bar's mesh and redraws the group as one
   MultiMesh, copying bar transforms each frame (hidden bar = no instance). Bars stay the nodes you animate.
@@ -284,8 +289,8 @@ Air
   plane by `YOKE_PAN_SLACK`, as in the build-up sweep), head tilts on one axis only.
   Turning the yoke per frame flipped it when a waving laser swept through vertical. Unused kinds draw at zero scale.
 - Classic: scaffolds start hoisted (`_lift` 1), `start_show` flies them out (`set_built(0)`) and the show brings them
-  down; their square bars and moving heads are hidden while `drop_at(z) != 0` (`_follow_frames`), as lowered bars
-  once shone up through the track. `_follow_frames` skips work once all stand.
+  down; their moving heads are hidden while `drop_at(z) != 0` (`_follow_frames`) and their light rooms fade in over the
+  last fifth of the way. `_follow_frames` skips work once all stand.
 - EnvSolid layer 6 vents use vertex colour, not MultiMesh custom data (enabling custom data lost vertex colours in
   Compatibility). AO lives in vertex colour red; meshes without colours read white.
 - Canyon fog is per vertex: `NightCityRig` cuts boxes at `FOG_CUTS` heights so faces have vertices where fog changes.

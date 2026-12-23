@@ -20,7 +20,7 @@
 - Light carriers (AGENTS.md "Light", rule 5):
   | Group | Carrier |
   |---|---|
-  | Square bars (Beat Saber's ring lights) | strips under the scaffolds' decks; and the tunnel's test-light strips along its ribs (ClassicRig rib strips, ArchStrip.gdshader) |
+  | Square bars (Beat Saber's ring lights) | light rooms under every other scaffold (LightRoom.gdshader, 2026-12-23; before, strips under the decks); and the tunnel's test-light strips along its ribs (ClassicRig rib strips, ArchStrip.gdshader) |
   | Diagonal lasers (moving heads) | standing on the scaffolds' decks (see below) |
   | Waving lasers | follow spots on the wall catwalks |
   | Floor lights | the walkway's edge lights (the track deck) |

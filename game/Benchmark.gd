@@ -65,7 +65,7 @@ const STAGES := "stages"
 const PARTS_MODE := "parts"
 const PARTS_SONG_SECONDS := 15.0
 const PARTS := [["walls", DebugView.WALLS], ["plain_notes", DebugView.PLAIN_NOTES], ["lasers", DebugView.LASERS],
-	["rings", DebugView.RINGS], ["flat_scenery", DebugView.FLAT_SCENERY], ["sky", DebugView.SKY], ["dust", DebugView.DUST],
+	["light_rooms", DebugView.LIGHT_ROOMS], ["rings", DebugView.RINGS], ["flat_scenery", DebugView.FLAT_SCENERY], ["sky", DebugView.SKY], ["dust", DebugView.DUST],
 	["sabers", DebugView.HIDE_SABERS], ["reflection", DebugView.NO_REFLECTION], ["glow", DebugView.GLOW_OFF],
 	["msaa", DebugView.MSAA_OFF]]
 ## The flag file's mode for mixed reality's parts (tools/bench.sh --only mr): mixed reality turned on for the whole run

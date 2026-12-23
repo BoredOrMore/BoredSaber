@@ -239,8 +239,8 @@ var _sweep_phase := 0.0
 var _sweep_rest := {}
 ## the highest the smoothed intensity has been this song: what the crew has built so far (it never comes down)
 var _built := 0.0
-## whether the square bars were last left lowered with Classic's frames
-var _bars_lowered := false
+## whether the moving heads were last left hidden with Classic's hoisted scaffolds
+var _heads_hoisted := false
 
 @onready var ring_holder := $Level/rings as Node3D
 @onready var diagonal_lasers_holder := $Level/DiagonalLasers as Node3D
@@ -457,6 +457,14 @@ var _strip_last := Color.BLACK
 const RIB_QUIET := 0.2
 const RIB_SWEEP_SECONDS := 1.2
 const RIB_FADE_SECONDS := 4.0
+## Classic's light rooms fill much of the view, so their light glides to the square bars' instead of jumping: over this
+## time a light blinking 3 times a second moves them by about a seventh of its swing, and they are dim to begin with, so
+## it stays short of a flash (WCAG 2.3.1: a change of a tenth of full white or more, over a quarter of the central view);
+## untuned.
+const ROOM_EASE_SECONDS := 0.6
+## how much brighter than the menus' dim house light the rooms are there, so the tunnel shows (untuned)
+const ROOM_MENU_GAIN := 2.5
+var _room_color := Color.BLACK
 var _rib_sweep := 0.0
 
 ## the canyon's windows: how many the menu shows lit and how bright, and how bright they stay in a song's quiet parts
@@ -475,8 +483,9 @@ func _update_strips(material: ShaderMaterial) -> void:
 		color = Color(last.r * STRIP_QUIET, last.g * STRIP_QUIET, last.b * STRIP_QUIET)
 	material.set_shader_parameter(&"light_color", color)
 
-## Classic's rib strips, the tunnel's test lights: in the square bars' light, never dark (as Neon Grid's strips); a few
-## far ribs lit through the song, and on the drop they run from far to near (RIB_SWEEP_SECONDS), back on a lull.
+## Classic's light rooms and rib strips, the tunnel's test lights: in the square bars' light, never dark (as Neon Grid's
+## strips); a few far ribs lit through the song, and on the drop they run from far to near (RIB_SWEEP_SECONDS), back on a lull. The
+## rooms go dark for the result moment, whose air has its own colour.
 func _update_rib_strips(delta: float) -> void:
 	var material := classic_rig.rib_strip_material
 	var drop := not menu_focus and _intensity > STRIP_DROP
@@ -490,6 +499,9 @@ func _update_rib_strips(delta: float) -> void:
 		var last := _strip_last if _strip_last.get_luminance() > 0.01 else left_color
 		color = Color(last.r * STRIP_QUIET, last.g * STRIP_QUIET, last.b * STRIP_QUIET)
 	material.set_shader_parameter(&"light_color", color)
+	var gain := ROOM_MENU_GAIN if menu_focus else 1.0
+	_room_color = _room_color.lerp(color * gain * (1.0 - _result_weight()), 1.0 - exp(-delta / ROOM_EASE_SECONDS))
+	classic_rig.set_room_light(_room_color)
 
 ## Shows the environment's own scenery (Neon Grid's floor, Pulse Void's rings, the smoke) except in mixed reality,
 ## where opaque scenery would cover the player's room: there only the track, notes and the track's light strips are drawn
@@ -708,6 +720,7 @@ func _apply_track_turn() -> void:
 	track_turn.transform = TrackDeck.turned(track_angle)
 	track_deck.turn(track_angle)
 	track_lights_material.set_shader_parameter(&"track_angle", track_angle)
+	classic_rig.light_room_material.set_shader_parameter(&"track_angle", track_angle)
 	track_turned.emit(track_angle)
 
 func set_combo_multiplier(multiplier: int) -> void:
@@ -921,19 +934,14 @@ func _update_sweep(delta: float) -> void:
 		var toward := (SWEEP_TARGET + Vector3(pan, 0.0, 0.0) - rest.origin).normalized()
 		LightRig.aim(laser, rest.origin, (-rest.basis.z.normalized()).slerp(toward, turn))
 
-## In Classic the square light bars hang on the tunnel's frames: a frame that isn't standing yet has no lights on it
-## (the crew hangs them once it is up), so its bars are hidden until it stands. Lowered bars used to shine up through
-## the note track (the player saw it on the headset, 2026-10-24).
+## In Classic the moving heads stand on the hanging scaffolds: a scaffold that isn't in place yet has no lights on it, so
+## its heads are hidden until it is.
 func _follow_frames() -> void:
-	if environment != "classic" or (classic_rig.standing() and not _bars_lowered):
+	if environment != "classic" or (classic_rig.standing() and not _heads_hoisted):
 		return
-	for bar in _rig.square_bars():
-		if bar.get_parent() == square_lasers_holder:
-			bar.visible = classic_rig.drop_at(bar.global_position.z) == 0.0
-	# the moving heads stand on the scaffolds too
 	for laser: Node3D in diagonal_lasers:
 		laser.visible = classic_rig.drop_at(laser.global_position.z) == 0.0
-	_bars_lowered = not classic_rig.standing()
+	_heads_hoisted = not classic_rig.standing()
 
 ## The intensity, 0 to 1, every INTENSITY_STEP beats from the song's start to its last light event (see
 ## INTENSITY_WINDOW_SECONDS). Empty when the map has no light events.
