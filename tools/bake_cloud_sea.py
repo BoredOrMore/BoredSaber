@@ -33,8 +33,8 @@ SWELL_SMOOTH = 4.0
 HEAD_RADIUS = ((5.0, 1.35), (2.5, 0.55))
 HEAD_SPACING = 1.12
 HEAD_SIZES = (0.75, 0.9, 1.0, 1.15)
-HEAD_HEIGHT = (0.75, 0.4)
-HEAD_MELT = 0.12
+HEAD_HEIGHT = (0.85, 0.3)
+HEAD_MELT = 0.05
 # the heads are sunk by this share of their radius, so the sea keeps its level
 HEAD_SINK = 0.75
 # nothing above CLEAR_TOP within CLEAR_RADIUS (the notes' 300 m fly-in, owner's rule), nor above SEA_TOP anywhere; the
@@ -55,6 +55,11 @@ WRAP = 0.15
 TOP_LIGHT = 0.2
 TOP_SIZE = 12.0
 CONTRAST = 1.5
+# this share of the light comes from how high a point stands on its own head (over RISE_SIZE metres), so a head keeps a
+# light top and a dark foot in the shadows too (stylized, owner 2026-12-23)
+RISE_LIGHT = 0.12
+RISE_SIZE = 14.0
+RISE_MIDDLE = 0.45
 # gaps darken by the depth below the sea around them: (metres averaged over, share per metre)
 GAPS = ((6.0, 0.045), (16.0, 0.03), (45.0, 0.016))
 GAP_DARKEST = 0.15
@@ -139,7 +144,9 @@ def light_share(height, large):
     gap = np.ones_like(height)
     for metres, share in GAPS:
         gap *= np.clip(1 + share * (height - blur(height, metres)), GAP_DARKEST, 1.25)
-    return np.clip(light, 0, 1) ** CONTRAST * np.clip(gap / 1.25, 0, 1)
+    rise = np.clip(RISE_MIDDLE + (height - blur(height, RISE_SIZE)) / (0.5 * large), 0, 1) ** 1.5
+    light = (1 - RISE_LIGHT) * np.clip(light, 0, 1) + RISE_LIGHT * rise
+    return light ** CONTRAST * np.clip(gap / 1.25, 0, 1)
 
 
 def write_model(path, height, light):

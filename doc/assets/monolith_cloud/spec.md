@@ -8,6 +8,9 @@
   sizes, bigger farther out.
 - Light: one low light from the side past the slab, with shadows between the heads, brighter tops and darker gaps,
   baked into the vertex colours and the height map's alpha. Lit parts take the air's colour, shadows go near black.
+- Style (owner, 2026-12-23: "a little stylized"): heads with clear round edges, over half of the light in three soft flat
+  tones, a lighter outline round each head. Tried and dropped: fully flat tones (the form in the shadows is lost) and a
+  strong light-top gradient per head (reads as pebbles).
 - Limits: nothing above y -10.5 within 325 m (the notes' fly-in), nothing above y +66 anywhere (the old sheet's rim, which
   mixed reality's portals rely on, `MRSpace.SEA_DROP`).
 - Budget: 90k triangles (scene budget 250k, owner 2026-11-02), one draw call, no lighting per pixel. Estimated GPU cost

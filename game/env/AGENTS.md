@@ -137,7 +137,8 @@ the Auto pool; BLOCKOUT 2026-10-31; cloud sea and hills from GPT, owner 2026-11-
   updates it when the sea moves (translation and yaw only). The map is a data texture, the one exception to the
   stage's vertex-colour-only models (owner's pick, 2026-11-01).
 - `monolith_cloud_sea.gdshaderinc`: the sea's tones (from `SHADE_TONE`, near black, to `LIT_TONE`, the air's colour, by
-  the baked light share: vertex colour on the sea, the height map's alpha for the rest; paler toward the haze with
+  the baked light share: vertex colour on the sea, the height map's alpha for the rest; stylized with soft flat tones
+  `BANDS` and a lighter outline `RIM_LIGHT`, owner 2026-12-23; paler toward the haze with
   distance) and `under_cloud(color, haze, world)`, used by the slab, the valley,
   the pillar and the hills: below the sea's surface (read from the height map) a surface takes the sea's tone, so
   nothing pokes hard through a cloud or shows beneath one (owner, 2026-10-31). Its tones are linear and
