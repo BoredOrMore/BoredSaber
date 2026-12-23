@@ -46,7 +46,8 @@ The Web branch (`vr_autoload.gd:189-193`) loads `res://game/scripts/webxr/webxr_
 
 - Hidden canvases must not render: `_hide()` sets `render_target_update_mode = UPDATE_DISABLED` then hides
   (`OQ_UI2DCanvas.gd:51-53`); `_show()` restores it (`:55-61`). Plain `hide()/show()` skips this; use the underscore
-  versions. Collision follows visibility every frame (`:107-111`) so the ray can't hit hidden UI.
+  versions. A canvas starts drawing every frame (`UPDATE_WHEN_PARENT_VISIBLE` follows the parent viewport, not the
+  node), so hiding a node above it needs `_hide()` on the canvas too (`OQ_UI2DKeyboard._draw_when_shown`). Collision follows visibility every frame (`:107-111`) so the ray can't hit hidden UI.
 - `update_only_on_input` (default `true` in the scene) redraws only for 3 frames after input via
   `UpdateViewport.update_once` (`update_viewport_once.gd`). Anything animating without input must call
   `_input_update()` or set `UPDATE_ONCE` itself, or the texture freezes.
