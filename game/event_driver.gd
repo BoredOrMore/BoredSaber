@@ -11,6 +11,10 @@ const HAZE_LIGHT_WEIGHT := 0.08
 ## How far the air's colour leans to grey of the same brightness: haze reveals light, it doesn't paint the scene
 ## (AGENTS.md "Light", rule 6). Untuned.
 const HAZE_NEUTRAL := 0.5
+## Classic's air is an area of light in a song, coloured as Beat Saber's (owner, 2026-12-23; the other stages wait for his
+## verdict): how much each lit group brightens it, and how far it leans to grey. Untuned.
+const AIR_LIGHT_WEIGHT := 0.11
+const AIR_NEUTRAL := 0.1
 ## A combo milestone (ComboHud) brightens the air for a moment: the haze jumps by this part of itself and fades
 ## out over COMBO_PULSE_SECONDS. Below the map's own flashes (FLASH_BOOST), so it reads as a bonus, not an event. Untuned.
 const COMBO_PULSE := 0.8
@@ -462,9 +466,17 @@ const RIB_FADE_SECONDS := 4.0
 ## lamps narrow, so it stays short of a flash (WCAG 2.3.1: a change of a tenth of full white or more, over a quarter of the central view);
 ## untuned.
 const ROOM_EASE_SECONDS := 0.6
+## Faster when the map turns every light off, so the dark before a drop reads as dark. Untuned.
+const ROOM_DARK_SECONDS := 0.15
+## To another hue they dip at that pace to this part of the new light, take its hue there and rise: eased straight across,
+## red to blue passes through purple. Hues whose directions agree by less than ROOM_SAME_HUE are another hue. Untuned.
+const ROOM_SWAP_AT := 0.35
+const ROOM_SAME_HUE := 0.9
 ## how much brighter than the menus' dim house light the rooms are there, so the tunnel shows (untuned)
 const ROOM_MENU_GAIN := 2.5
 var _room_color := Color.BLACK
+## what the lights add to the air
+var _air_color := Color.BLACK
 var _rib_sweep := 0.0
 
 ## the canyon's windows: how many the menu shows lit and how bright, and how bright they stay in a song's quiet parts
@@ -500,8 +512,43 @@ func _update_rib_strips(delta: float) -> void:
 		color = Color(last.r * STRIP_QUIET, last.g * STRIP_QUIET, last.b * STRIP_QUIET)
 	material.set_shader_parameter(&"light_color", color)
 	var gain := ROOM_MENU_GAIN if menu_focus else 1.0
-	_room_color = _room_color.lerp(color * gain * (1.0 - _result_weight()), 1.0 - exp(-delta / ROOM_EASE_SECONDS))
+	_room_color = _glide(_room_color, color * gain * (1.0 - _result_weight()), delta)
 	classic_rig.set_room_light(_room_color)
+
+## The light of Classic's rooms or air a frame on from `now`, on its way to `to` without a jump or a mixed hue.
+func _glide(now: Color, to: Color, delta: float) -> Color:
+	var from := Vector3(now.r, now.g, now.b)
+	var goal := Vector3(to.r, to.g, to.b)
+	if from.length() > 0.001 and goal.length() > 0.001 and from.normalized().dot(goal.normalized()) < ROOM_SAME_HUE:
+		if from.length() > goal.length() * ROOM_SWAP_AT:
+			return now.lerp(Color.BLACK, 1.0 - exp(-delta / ROOM_DARK_SECONDS))
+		now = to * (from.length() / goal.length())
+	var dark := true
+	for color in _group_lights():
+		dark = dark and color.get_luminance() < 0.01
+	return now.lerp(to, 1.0 - exp(-delta / (ROOM_DARK_SECONDS if dark else ROOM_EASE_SECONDS)))
+
+## The light of each of the map's groups now (black when off), the square bars' (Classic's rooms) first.
+func _group_lights() -> Array[Color]:
+	var lights: Array[Color] = []
+	for m: ShaderMaterial in [square_lasers_material, diagonal_lasers_material, left_waving_lasers_material, right_waving_lasers_material]:
+		lights.append(m.get_shader_parameter(&"light_color"))
+	if track_lights_holder.visible:
+		lights.append(floor_material.albedo_color)
+	return lights
+
+## What the lit groups add to Classic's air: their brightness together, in one hue, that of the first lit group (the
+## rooms' lamps before the lasers). Both note colours together, lit a quarter of the time in 211 top BeatSaver maps,
+## would mix to a purple that means nothing.
+func _one_hue_air(lights: Array[Color]) -> Color:
+	var amount := 0.0
+	var hue := Color.BLACK
+	for color in lights:
+		var peak := maxf(color.r, maxf(color.g, color.b))
+		if peak > 0.01 and hue == Color.BLACK:
+			hue = Color(color.r / peak, color.g / peak, color.b / peak)
+		amount += peak
+	return hue * amount * AIR_LIGHT_WEIGHT
 
 ## Shows the environment's own scenery (Neon Grid's floor, Pulse Void's rings, the smoke) except in mixed reality,
 ## where opaque scenery would cover the player's room: there only the track, notes and the track's light strips are drawn
@@ -629,7 +676,7 @@ func _process(delta: float) -> void:
 	_since_event += delta
 	var quiet := not menu_focus and Settings.atmosphere == "Eerie" and _since_event > QUIET_AFTER_SECONDS
 	_quiet = move_toward(_quiet, 1.0 if quiet else 0.0, delta / (QUIET_FADE_SECONDS if quiet else QUIET_RISE_SECONDS))
-	_update_haze()
+	_update_haze(delta)
 	_turn_track(delta)
 	if track_deck.visible:
 		track_deck.deck_material.set_shader_parameter(&"light_color", floor_material.albedo_color)
@@ -672,26 +719,31 @@ func _process(delta: float) -> void:
 			metal_factory_rig.spin_rings(delta, -ring_rot_speed if ring_rot_inv_dir else ring_rot_speed)
 
 ## Tints the shared haze with the light groups that are on, so a flash lights up the air around the track.
-func _update_haze() -> void:
+## Classic's air glides to its light like its rooms, since it fills the view.
+func _update_haze(delta: float) -> void:
 	var haze := HAZE_BASE
 	# the lights' own colour, which the scenery takes on (env_light, EnvSolid.gdshader)
 	var light := Color.BLACK
-	for m: ShaderMaterial in [diagonal_lasers_material, square_lasers_material, left_waving_lasers_material, right_waving_lasers_material]:
-		light += m.get_shader_parameter(&"light_color") as Color
-	if track_lights_holder.visible:
-		light += floor_material.albedo_color
-	haze += light * HAZE_LIGHT_WEIGHT
+	var lights := _group_lights()
+	for color in lights:
+		light += color
+	var eerie := Settings.atmosphere == "Eerie"
+	var coloured := environment == "classic" and not menu_focus and not eerie and not Settings.mixed_reality
+	if coloured:
+		_air_color = _glide(_air_color, _one_hue_air(lights), delta)
+	else:
+		_air_color = light * HAZE_LIGHT_WEIGHT
+	haze += _air_color
 	var pulse := _combo_pulse * _combo_pulse
 	var level := (1.0 + COMBO_HAZE_BOOST * _combo_level + COMBO_PULSE * pulse) * (1.0 - MISTAKE_DIP * _mistake_dip) \
 			* (1.0 - QUIET_DIM * _quiet)
 	haze *= level
 	light *= level
-	var eerie := Settings.atmosphere == "Eerie"
 	if eerie:
 		haze *= EERIE_HAZE_DIM
 		light *= EERIE_HAZE_DIM
 	var grey := haze.r * 0.299 + haze.g * 0.587 + haze.b * 0.114
-	haze = haze.lerp(Color(grey, grey, grey), EERIE_HAZE_NEUTRAL if eerie else HAZE_NEUTRAL)
+	haze = haze.lerp(Color(grey, grey, grey), EERIE_HAZE_NEUTRAL if eerie else AIR_NEUTRAL if coloured else HAZE_NEUTRAL)
 	if eerie:
 		haze *= Constants.EERIE_HAZE_TINT
 	haze.a = 1.0

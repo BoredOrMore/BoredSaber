@@ -62,7 +62,10 @@ Classic (the giant test tunnel)
   glb models, six hanging scaffolds at `FRAME_Z`. `set_built` flies scaffolds in far-first; `_process` moves them;
   `drop_at`/`standing` let EventDriver hide lights on scaffolds not yet down. Rib strips use `ArchStrip.gdshader`.
   `LIGHT_ROOMS`: the key light, blocks of lit fog under every other scaffold; `set_room_light` (from EventDriver
-  `_update_rib_strips`, the square bars' colour eased over `ROOM_EASE_SECONDS` so a large area never flashes).
+  `_update_rib_strips`, the square bars' colour through `_glide`: eased over `ROOM_EASE_SECONDS` so a large area never flashes, faster to
+  dark, and to another hue by way of a dip so red to blue never shows purple).
+- Classic's air in a song (`EventDriver._update_haze`): coloured, in the first lit group's hue (`_one_hue_air`), through
+  the same `_glide`. Menus, Eerie, mixed reality and the other stages keep the neutral haze.
 - `LightRoom.gdshader`: a light room's crisp lamps (their edges are geometry, `_add_lamp`), soft lit fog and floor pool, summed per vertex on `_light_room_mesh`'s
   grids; keep the work out of `fragment()` (per pixel it cost over 3x). `DebugView.LIGHT_ROOMS` hides them.
 - `EnvSolidRooms.gdshader`: EnvSolid with `ROOMS` (layer 12), the rooms' light landing on the tunnel.
@@ -271,7 +274,7 @@ Air
 - Brightness order: notes/sabers > walls/bombs > fixtures > beams in haze > scenery > sky. Scenery stays dark and
   desaturated (`LIGHT_SPILL` 0.3 on Night City/Metal Factory for this), shadows black, no colour toning.
 - Colours: note colours, danger, neutrals only; scenery takes light colour from `env_light`/group colours, never a
-  new hard-coded `Color`. Haze mostly neutral (`HAZE_NEUTRAL`, `HAZE_LIGHT_WEIGHT`).
+  new hard-coded `Color`. Haze mostly neutral (`HAZE_NEUTRAL`, `HAZE_LIGHT_WEIGHT`), but Classic's.
 - Every light has a carrier that belongs to the stage's world (no light-only poles); nothing floats; beams turn
   around their fixture (animate the pivot node, the ribbon is offset half its length). Structure to the sides and
   below the horizon; signature view clear.
@@ -313,7 +316,7 @@ Air
   (windows) soft only inside its own cell (`tools/bake_night_city_sky.py`: blurring across cells showed as squares).
 - New light carrier: place lights from a static helper on the rig, hang them in `LightRig.apply`; prefer the cheapest
   option in `doc/world/VISUAL_STYLE.md` "Light carriers" (vertex-mask vent < `LightStrip` < fixture < beam).
-- Haze amount/tint: `HAZE_BASE`, `HAZE_LIGHT_WEIGHT`, `HAZE_NEUTRAL`;
+- Haze amount/tint: `HAZE_BASE`, `HAZE_LIGHT_WEIGHT`, `HAZE_NEUTRAL` (Classic in a song: `AIR_LIGHT_WEIGHT`, `AIR_NEUTRAL`);
   height fog in `height_fog.gdshaderinc`; key-light scattering `LightRig.FOG_KEYS`; smoke in `StageSmoke.gd` consts.
 - A rig's layout: the `const` block at the top of its rig script (e.g. `ClassicRig.FRAME_Z`, `NeonGridRig.ARCH_B`,
   `NightCityRig.LEFT/RIGHT`, `PulseVoid` dish consts); then update `doc/world/SPATIAL_LAYOUT.md`.
