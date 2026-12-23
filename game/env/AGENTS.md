@@ -130,15 +130,14 @@ the Auto pool; BLOCKOUT 2026-10-31; cloud sea and hills from GPT, owner 2026-11-
   and `up_face(lean)` place the lasers (`LightRig` "monolith": diagonal beams up the face from its ledge
   `LEDGE_HEIGHT` up, above the clouds (owner, 2026-10-31), waving lasers between; no square bars).
 - `MonolithCloudSea.gd` (tool, `MonolithCloudSea`): loads `game/models/monolith_cloud/cloud.glb` (one sheet, r 980 m,
-  90k triangles, the baked light share in its vertex colours) with `MonolithCloudSea.gdshader` (or `body_shader` at `body_priority`, set
+  59k triangles, the baked light share in its vertex colours) with `MonolithCloudSea.gdshader` (or `body_shader` at `body_priority`, set
   before it enters the tree: MRSpace's), and its height map `heightfield.bin`
   (512x512 RGBA8, described by `heightfield.json`; listed in the Pico 4 export preset's `include_filter`, since Godot
   doesn't export a `.bin` on its own). `bind_material(material)` gives a material the map and where the sea lies, and
   updates it when the sea moves (translation and yaw only). The map is a data texture, the one exception to the
   stage's vertex-colour-only models (owner's pick, 2026-11-01).
 - `monolith_cloud_sea.gdshaderinc`: the sea's tones (from `SHADE_TONE`, near black, to `LIT_TONE`, the air's colour, by
-  the baked light share: vertex colour on the sea, the height map's alpha for the rest; stylized with soft flat tones
-  `BANDS` and a lighter outline `RIM_LIGHT`, owner 2026-12-23; paler toward the haze with
+  the baked light share: vertex colour on the sea, the height map's alpha for the rest; paler toward the haze with
   distance) and `under_cloud(color, haze, world)`, used by the slab, the valley,
   the pillar and the hills: below the sea's surface (read from the height map) a surface takes the sea's tone, so
   nothing pokes hard through a cloud or shows beneath one (owner, 2026-10-31). Its tones are linear and

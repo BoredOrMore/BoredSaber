@@ -2,7 +2,7 @@
 """Bakes Monolith's cloud sea: the sheet's model, and the height map everything that sinks into it reads.
 
 The swells are the owner's pick (GPT's sheet, 2026-11-01), kept as doc/assets/monolith_cloud/base_height.npz. On them this
-script heaps round cloud heads in two sizes, bigger farther out, and works out how much light each point gets: one low
+script heaps large round cloud heads, bigger farther out, and works out how much light each point gets: one low
 light from the side past the slab, with the shadows the heads throw on each other, brighter tops and darker gaps
 between them. That light share is stored in the model's vertex colours and in the height map's alpha, so the headset
 works out no lighting at all (monolith_cloud_sea.gdshaderinc). Values untuned.
@@ -27,14 +27,14 @@ MAP_SIZE = 512
 SEED = 7
 # the swells are smoothed over this many metres, so the old sheet's facets don't show
 SWELL_SMOOTH = 4.0
-# the cloud heads, (large, small): a head's radius is x + y * sqrt(metres from the player), their centres stand
-# HEAD_SPACING radii apart, sizes vary by HEAD_SIZES, and they stand up by HEAD_HEIGHT of a half ball; two that meet
-# melt together over HEAD_MELT of a radius
-HEAD_RADIUS = ((5.0, 1.35), (2.5, 0.55))
+# the cloud heads: a head's radius is x + y * sqrt(metres from the player), their centres stand HEAD_SPACING radii apart,
+# sizes vary by HEAD_SIZES, and they stand up by HEAD_HEIGHT of a half ball; two that meet melt together over HEAD_MELT of
+# a radius. One size of large, smooth heads: with small ones on top the owner found the shape too busy (2026-12-23)
+HEAD_RADIUS = (8.0, 2.1)
 HEAD_SPACING = 1.12
 HEAD_SIZES = (0.75, 0.9, 1.0, 1.15)
-HEAD_HEIGHT = (0.85, 0.3)
-HEAD_MELT = 0.05
+HEAD_HEIGHT = 0.7
+HEAD_MELT = 0.14
 # the heads are sunk by this share of their radius, so the sea keeps its level
 HEAD_SINK = 0.75
 # nothing above CLEAR_TOP within CLEAR_RADIUS (the notes' 300 m fly-in, owner's rule), nor above SEA_TOP anywhere; the
@@ -43,7 +43,7 @@ CLEAR_RADIUS = 325.0
 CLEAR_RAMP = 60.0
 CLEAR_TOP = -10.5
 SEA_TOP = 66.0
-ROOM = 9.0
+ROOM = 11.0
 CAP_SOFT = 3.0
 # the light: degrees left of straight ahead (the slab stands at 30) and above the horizon, and how soft its shadows are
 LIGHT_YAW = 60.0
@@ -53,21 +53,16 @@ SHADOW_STEPS = np.r_[np.arange(4, 60, 4), np.arange(60, 260, 12)]
 # light wraps this far round a head; tops get up to TOP_LIGHT on top; the share is raised to CONTRAST
 WRAP = 0.15
 TOP_LIGHT = 0.2
-TOP_SIZE = 12.0
+TOP_SIZE = 17.0
 CONTRAST = 1.5
-# this share of the light comes from how high a point stands on its own head (over RISE_SIZE metres), so a head keeps a
-# light top and a dark foot in the shadows too (stylized, owner 2026-12-23)
-RISE_LIGHT = 0.12
-RISE_SIZE = 14.0
-RISE_MIDDLE = 0.45
 # gaps darken by the depth below the sea around them: (metres averaged over, share per metre)
 GAPS = ((6.0, 0.045), (16.0, 0.03), (45.0, 0.016))
 GAP_DARKEST = 0.15
 # the model: points round each ring, a ring's distance from the last (share of its radius, at least RING_MIN metres),
 # the innermost ring (inside the player's pillar) and how far the rim hangs down
-SEGMENTS = 320
-RING_STEP = 0.026
-RING_MIN = 1.6
+SEGMENTS = 256
+RING_STEP = 0.032
+RING_MIN = 2.0
 RING_FIRST = 9.0
 RIM_Y = -120.0
 
@@ -97,8 +92,9 @@ def blur(grid, metres):
     return grid
 
 
-def heads(rng, grid_x, grid_z, first, growth):
-    """The height of a layer of round heads over the grid, and the radius a head has at each cell."""
+def heads(rng, grid_x, grid_z):
+    """The height of the round heads over the grid, and the radius a head has at each cell."""
+    first, growth = HEAD_RADIUS
     tries = rng.uniform(-RADIUS - 40, RADIUS + 40, (150000, 2))
     size = first + growth * np.sqrt(np.hypot(tries[:, 0], tries[:, 1]))
     bucket = HEAD_SPACING * size.max()
@@ -126,7 +122,7 @@ def heads(rng, grid_x, grid_z, first, growth):
     return np.log(total) * melt, around
 
 
-def light_share(height, large):
+def light_share(height, around):
     """How much light each cell gets, 0 to 1: the low light, its shadows, the bright tops and the dark gaps."""
     yaw, up = np.radians(LIGHT_YAW), np.radians(LIGHT_HEIGHT)
     way_x, way_z = -np.sin(yaw), -np.cos(yaw)
@@ -139,14 +135,12 @@ def light_share(height, large):
     slope_z, slope_x = np.gradient(height, CELL)
     facing = (-slope_x * way_x * np.cos(up) + np.sin(up) - slope_z * way_z * np.cos(up)) / np.sqrt(1 + slope_x**2 + slope_z**2)
     light = seen * np.clip((facing + WRAP) / (1 + WRAP), 0, 1)
-    top = np.clip((height - blur(height, TOP_SIZE)) / (0.22 * large), 0, 1) ** 1.5
+    top = np.clip((height - blur(height, TOP_SIZE)) / (0.22 * around), 0, 1) ** 1.5
     light = blur(light + TOP_LIGHT * top * (1 - light), CELL)
     gap = np.ones_like(height)
     for metres, share in GAPS:
         gap *= np.clip(1 + share * (height - blur(height, metres)), GAP_DARKEST, 1.25)
-    rise = np.clip(RISE_MIDDLE + (height - blur(height, RISE_SIZE)) / (0.5 * large), 0, 1) ** 1.5
-    light = (1 - RISE_LIGHT) * np.clip(light, 0, 1) + RISE_LIGHT * rise
-    return light ** CONTRAST * np.clip(gap / 1.25, 0, 1)
+    return np.clip(light, 0, 1) ** CONTRAST * np.clip(gap / 1.25, 0, 1)
 
 
 def write_model(path, height, light):
@@ -240,14 +234,10 @@ def main():
         return -CAP_SOFT * np.logaddexp(-height / CAP_SOFT, -top / CAP_SOFT)
 
     height = under(swells, cap - ROOM)
-    large = None
-    for (first, growth), tall in zip(HEAD_RADIUS, HEAD_HEIGHT):
-        layer, around = heads(rng, grid_x, grid_z, first, growth)
-        height = height + tall * (layer - HEAD_SINK * around)
-        large = around if large is None else large
-    height = under(height, cap)
+    layer, around = heads(rng, grid_x, grid_z)
+    height = under(height + HEAD_HEIGHT * (layer - HEAD_SINK * around), cap)
     print(f"highest within the notes' fly-in (320 m): {height[away < 320].max():.1f} m, anywhere {height[away < RADIUS].max():.1f} m")
-    light = light_share(height, large)
+    light = light_share(height, around)
     write_model(OUT / "cloud.glb", height, light)
     write_map(height, light)
 
