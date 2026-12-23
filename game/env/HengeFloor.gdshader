@@ -34,10 +34,13 @@ const float STRIP_REACH = 25.0;
 const float STRIP_BEHIND = 6.0;
 
 varying vec3 haze_v;
+// where it is from the lane's way (lane_air_place)
+varying vec3 lane_at;
 varying vec3 world;
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	haze_v = fog_lit(env_haze.rgb, world - CAMERA_POSITION_WORLD);
+	lane_at = lane_air_place(world - CAMERA_POSITION_WORLD);
 }
 
 // the slabs' edge strips' light on the ground here
@@ -51,7 +54,7 @@ vec3 strip_light() {
 }
 
 void fragment() {
-	vec3 floor_light = haze_v * (GROUND + BAND * COLOR.r * (1.0 + FLOOD_GAIN * flood)) + vec3(FLOOD_LEVEL * COLOR.r * flood);
+	vec3 floor_light = lane_air_lit(haze_v, lane_at) * (GROUND + BAND * COLOR.r * (1.0 + FLOOD_GAIN * flood)) + vec3(FLOOD_LEVEL * COLOR.r * flood);
 	floor_light = min(floor_light + strip_light(), vec3(FLOOR_MAX));
 	ALBEDO = fog_dither(fog_result(floor_light, VERTEX), FRAGCOORD.xy);
 }

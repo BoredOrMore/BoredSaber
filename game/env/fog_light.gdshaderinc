@@ -10,6 +10,15 @@ global uniform vec4 fog_key;
 // The result moment's air (root AGENTS.md, Colour rules' exception; EventDriver.result_mood): rgb its colour, w how
 // thick (per metre; 0 off). Scenery and skies go into it the farther away they are, so near things keep their colour.
 global uniform vec4 result_air;
+// The air is lit from the sides in a song (owner, 2026-12-23; EventDriver.LANE_AIR): it thins out toward where the lane
+// runs, where the player looks for the next notes, so no note comes out of air of its own colour. Only the haze thins:
+// the sun, the lamps and the structure there keep their own light. xy: the lane's way (world x and z, unit length), z how
+// much of the air's light is gone right ahead (0 off).
+global uniform vec4 lane_air;
+// how far to each side and up or down the air has a good third of its light missing (tangents of the angle), and the
+// middle's height over eye level: the notes above the horizon need it most, the black deck is behind the lower ones
+const vec2 LANE_AIR_REACH = vec2(0.45, 0.32);
+const float LANE_AIR_RISE = 0.04;
 // the dither on (1) or off (0); the benchmark's fog mode turns it off to measure it (Benchmark.gd)
 global uniform float fog_dither_on;
 // how much the scatter leans forward (0 even, toward 1 a tight glow round the light)
@@ -36,6 +45,23 @@ vec3 fog_result(vec3 color, vec3 view) {
 		return color;
 	}
 	return mix(color, result_air.rgb, 1.0 - exp(-length(view) * result_air.w));
+}
+
+// Where a point is from the lane's way, from its way from the eye `dir` (world, any length): worked out per vertex and
+// passed on as a varying, since it is linear in the point's place.
+vec3 lane_air_place(vec3 dir) {
+	float ahead = dot(dir.xz, lane_air.xy);
+	float across = dot(dir.xz, vec2(-lane_air.y, lane_air.x));
+	return vec3(across / LANE_AIR_REACH.x, (dir.y - ahead * LANE_AIR_RISE) / LANE_AIR_REACH.y, ahead);
+}
+
+// The haze's colour `haze` at `place` (lane_air_place), lit from the sides.
+vec3 lane_air_lit(vec3 haze, vec3 place) {
+	if (lane_air.z <= 0.0 || place.z <= 0.0) {
+		return haze;
+	}
+	vec2 p = place.xy / place.z;
+	return haze * (1.0 - lane_air.z * exp(-dot(p, p)));
 }
 
 // `color` with a dither under one 8-bit step, by the pixel's place on screen.

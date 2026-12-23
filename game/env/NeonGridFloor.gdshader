@@ -80,7 +80,8 @@ void vertex() {
 
 void fragment() {
 	// the haze lit from the stage's key light, seen this way (fog_light.gdshaderinc)
-	vec3 haze = fog_lit(env_haze.rgb, (INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz);
+	vec3 from_eye = (INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz;
+	vec3 haze = lane_air_lit(fog_lit(env_haze.rgb, from_eye), lane_air_place(from_eye));
 	// metres to the nearest line along each axis
 	mediump vec2 to_line = abs(fract(world.xz / SPACING + 0.5) - 0.5) * SPACING;
 	vec2 px = fwidth(world.xz);

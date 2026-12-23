@@ -16,15 +16,18 @@ const float HORIZON_GLOW = 1.5;
 const float GLOW_FALLOFF = 8.0;
 
 varying vec3 haze_v;
+// where it is from the lane's way (lane_air_place)
+varying vec3 lane_at;
 varying vec3 dir;
 void vertex() {
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	dir = world - CAMERA_POSITION_WORLD;
 	haze_v = fog_lit(env_haze.rgb, dir);
+	lane_at = lane_air_place(dir);
 }
 
 void fragment() {
 	float up = normalize(dir).y;
 	float glow = HORIZON_GLOW * exp(-abs(up) * GLOW_FALLOFF);
-	ALBEDO = (debug_view & 16) != 0 ? vec3(0.0) : fog_dither(fog_result(haze_v * (SKY_HAZE + glow), VERTEX), FRAGCOORD.xy);
+	ALBEDO = (debug_view & 16) != 0 ? vec3(0.0) : fog_dither(fog_result(lane_air_lit(haze_v, lane_at) * (SKY_HAZE + glow), VERTEX), FRAGCOORD.xy);
 }

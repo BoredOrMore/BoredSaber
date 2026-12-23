@@ -250,6 +250,8 @@ varying float wash;
 // 5. the haze lit from the stage's key light, seen from the eye, per vertex like the rest of the haze (per pixel it cost
 // Classic's song a share of the scenery's 0.5 ms shading, bench --only parts, 2026-11-04)
 varying vec3 haze_v;
+// where it is from the lane's way (lane_air_place)
+varying vec3 lane_at;
 #ifdef SHELL
 // 10. the eye and this point in the box's own axes from its centre, and the box's half size, in metres
 varying vec3 box_eye;
@@ -370,6 +372,7 @@ void vertex() {
 	// 5. haze
 	fog = fog_at(world, CAMERA_POSITION_WORLD, TIME);
 	haze_v = fog_lit(env_haze.rgb, world - CAMERA_POSITION_WORLD);
+	lane_at = lane_air_place(world - CAMERA_POSITION_WORLD);
 #ifdef CANYON
 #ifdef WINDOWS
 	window_far = smoothstep(WINDOW_FAR.x, WINDOW_FAR.y, length(world - CAMERA_POSITION_WORLD));
@@ -451,7 +454,7 @@ void fragment() {
 		ALBEDO = albedo.rgb;
 	} else {
 		// the haze lit from the stage's key light, seen this way (fog_light.gdshaderinc)
-		vec3 haze = haze_v;
+		vec3 haze = lane_air_lit(haze_v, lane_at);
 		// light on top of the haze, which only dims it: the ring's lit edge and the vents
 		vec3 light = vec3(0.0);
 #ifdef RING

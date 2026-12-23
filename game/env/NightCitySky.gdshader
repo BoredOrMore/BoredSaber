@@ -43,13 +43,17 @@ const float WINDOW_PERIOD = 6.0;
 // the haze lit from the key light, per vertex: the sky and the cloud sea are fine enough meshes that it looks the same
 // as per pixel, for less work (fog benchmark, 2026-10-25)
 varying vec3 haze_v;
+// where it is from the lane's way (lane_air_place)
+varying vec3 lane_at;
 void vertex() {
-	haze_v = fog_lit(env_haze.rgb, (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD);
+	vec3 from_eye = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD;
+	haze_v = fog_lit(env_haze.rgb, from_eye);
+	lane_at = lane_air_place(from_eye);
 }
 
 void fragment() {
 	// the haze lit from the stage's key light, seen this way (fog_light.gdshaderinc)
-	vec3 haze = haze_v;
+	vec3 haze = lane_air_lit(haze_v, lane_at);
 	if ((debug_view & 16) != 0) {
 		ALBEDO = vec3(0.0);
 	} else {

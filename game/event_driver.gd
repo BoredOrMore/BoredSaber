@@ -27,6 +27,18 @@ const AIR_LIGHT: Dictionary[String, float] = {
 ## maps, and overshoot on flashes: the air stays level through both), and how far it leans to grey. Untuned.
 const AIR_FILL := 1.5
 const AIR_NEUTRAL := 0.1
+## How much of the air's light is gone right where the lane runs (owner, 2026-12-23: notes must stand out, without a dark
+## sheet behind them; fog_light.gdshaderinc lane_air): the air is lit from the sides. None in Monolith, whose air is dark
+## already, nor in the menus and mixed reality; it comes and goes over LANE_AIR_SECONDS. Untuned.
+const LANE_AIR: Dictionary[String, float] = {
+	"classic": 0.9,
+	"neon_grid": 0.9,
+	"night_city": 0.9,
+	"pulse_void": 0.9,
+	"metal_factory": 0.9,
+	"henge": 0.8,
+}
+const LANE_AIR_SECONDS := 1.0
 ## A combo milestone (ComboHud) brightens the air for a moment: the haze jumps by this part of itself and fades
 ## out over COMBO_PULSE_SECONDS. Below the map's own flashes (FLASH_BOOST), so it reads as a bonus, not an event. Untuned.
 const COMBO_PULSE := 0.8
@@ -489,6 +501,8 @@ const ROOM_MENU_GAIN := 2.5
 var _room_color := Color.BLACK
 ## what the lights add to the air
 var _air_color := Color.BLACK
+## how much of it is gone where the lane runs now (LANE_AIR)
+var _lane_air := 0.0
 var _rib_sweep := 0.0
 
 ## the canyon's windows: how many the menu shows lit and how bright, and how bright they stay in a song's quiet parts
@@ -689,6 +703,7 @@ func _process(delta: float) -> void:
 	var quiet := not menu_focus and Settings.atmosphere == "Eerie" and _since_event > QUIET_AFTER_SECONDS
 	_quiet = move_toward(_quiet, 1.0 if quiet else 0.0, delta / (QUIET_FADE_SECONDS if quiet else QUIET_RISE_SECONDS))
 	_update_haze(delta)
+	_update_lane_air(delta)
 	_turn_track(delta)
 	if track_deck.visible:
 		track_deck.deck_material.set_shader_parameter(&"light_color", floor_material.albedo_color)
@@ -730,6 +745,13 @@ func _process(delta: float) -> void:
 				(ring as Node3D).rotate_z((rot * delta) * (float(ring.get_index()+1)/5))
 		if environment == "metal_factory":
 			metal_factory_rig.spin_rings(delta, -ring_rot_speed if ring_rot_inv_dir else ring_rot_speed)
+
+## Thins the air's light out where the lane runs now, in a song.
+func _update_lane_air(delta: float) -> void:
+	var goal: float = 0.0 if menu_focus or Settings.mixed_reality else LANE_AIR.get(environment, 0.0)
+	_lane_air = move_toward(_lane_air, goal, delta / LANE_AIR_SECONDS)
+	var ahead := -TrackDeck.turned(track_angle).basis.z
+	RenderingServer.global_shader_parameter_set(&"lane_air", Vector4(ahead.x, ahead.z, _lane_air, 0.0))
 
 ## Tints the shared haze with the light groups that are on, so a flash lights up the air around the track.
 ## In a song the air glides to its light like Classic's rooms, since it fills the view.
