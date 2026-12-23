@@ -237,7 +237,7 @@ channel), so brightness comes from contrast and the size of bright areas, not fr
    pole or box that is there only to hold a light.
 6. Haze reveals, it doesn't paint: the air stays mostly neutral and is tinted only a little by nearby
    lights (`EventDriver.HAZE_LIGHT_WEIGHT`). Classic in a song is the exception (owner, 2026-12-23): its air is the area
-   of light, as in Beat Saber, in one light group's hue at a time, never two mixed (`EventDriver.AIR_LIGHT_WEIGHT`), and
+   of light, as in Beat Saber, in one light group's hue at a time, never two mixed (`EventDriver.AIR_LIGHT`), and
    it glides, never flashes. The other stages follow once the owner has seen Classic.
 7. Fixtures move like machines: pan and tilt around the fixture with ease in and out at plausible
    speeds; colour changes fade, except deliberate flashes.

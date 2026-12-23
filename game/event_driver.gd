@@ -12,8 +12,11 @@ const HAZE_LIGHT_WEIGHT := 0.08
 ## (AGENTS.md "Light", rule 6). Untuned.
 const HAZE_NEUTRAL := 0.5
 ## Classic's air is an area of light in a song, coloured as Beat Saber's (owner, 2026-12-23; the other stages wait for his
-## verdict): how much each lit group brightens it, and how far it leans to grey. Untuned.
-const AIR_LIGHT_WEIGHT := 0.11
+## verdict): its light with every group lit, how many lit groups fill it to about two thirds (songs light about 3 of
+## the 5 at once, median of 211 top BeatSaver maps, and overshoot on flashes: the air stays level through both), and how
+## far it leans to grey. Untuned.
+const AIR_LIGHT := 0.7
+const AIR_FILL := 1.5
 const AIR_NEUTRAL := 0.1
 ## A combo milestone (ComboHud) brightens the air for a moment: the haze jumps by this part of itself and fades
 ## out over COMBO_PULSE_SECONDS. Below the map's own flashes (FLASH_BOOST), so it reads as a bonus, not an event. Untuned.
@@ -548,7 +551,7 @@ func _one_hue_air(lights: Array[Color]) -> Color:
 		if peak > 0.01 and hue == Color.BLACK:
 			hue = Color(color.r / peak, color.g / peak, color.b / peak)
 		amount += peak
-	return hue * amount * AIR_LIGHT_WEIGHT
+	return hue * AIR_LIGHT * (1.0 - exp(-amount / AIR_FILL))
 
 ## Shows the environment's own scenery (Neon Grid's floor, Pulse Void's rings, the smoke) except in mixed reality,
 ## where opaque scenery would cover the player's room: there only the track, notes and the track's light strips are drawn
