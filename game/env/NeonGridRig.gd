@@ -9,8 +9,9 @@ class_name NeonGridRig
 ## survey masts makes the arches read as enormous. The arches don't mirror across the track (owner's exception); the
 ## site gates in the middle ground do (the symmetry rule for new main elements, owner, 2026-10-27).
 ## The lights hang on things that belong to the site (AGENTS.md "Light", rule 5: the carrier belongs to the world):
-## the diagonal lasers are floodlights at B's and C's footings, fanning up and away from the sun; the left waving
-## lasers are survey beacons on masts along the grid; the right ones the crane's work lights along its jib; the square
+## the diagonal lasers are floodlights at B's and C's footings, fanning up and away from the sun, and washing every
+## arch up from its feet; the left waving lasers are survey beacons on masts along the grid; the right ones the crane's
+## work lights along its jib, washing arch C (flood_material: their beams are too far off to be seen); the square
 ## bars' light runs in strips along the arches' inner edges (_add_strips). The sun and horizon stay clear.
 ## Dark boxes in one MultiMesh with the scenery's shader. Positions shared with EventDriver's Neon Grid rig.
 ## Sizes in metres, blockout, untuned. A tool script, so the arches show in the editor too (built, not saved: no owner).
@@ -18,6 +19,8 @@ class_name NeonGridRig
 const ENV_SOLID := preload("res://game/env/EnvSolid.gdshader")
 ## a see-through copy of the arches' boxes that softens their outlines against the sky (EnvSolid layer 10)
 const ENV_SOLID_SHELL := preload("res://game/env/EnvSolidShell.gdshader")
+## the arches and the crane, lit by the site's floodlights (EnvSolid layer 14)
+const ENV_SOLID_FLOODS := preload("res://game/env/EnvSolidFloods.gdshader")
 const ARCH_STRIP := preload("res://game/env/ArchStrip.gdshader")
 ## The arches' light strips (ArchStrip.gdshader): a segment on each of an arch's boxes, along the underside of its curve
 ## (its inner face; owner, 2026-10-27: on the side facing the player they read as beside the arch), this wide (part of
@@ -25,6 +28,9 @@ const ARCH_STRIP := preload("res://game/env/ArchStrip.gdshader")
 const STRIP_WIDTH := 0.3
 const STRIP_THICK := 0.6
 var strip_material: ShaderMaterial
+## the arches' and the crane's material: the diagonal lasers' light from the footings up, the right ones' from the crane
+## down (footing_light, crane_light, set each frame by EventDriver)
+var flood_material: ShaderMaterial
 ## An arch: [centre of its span on the ground (x, z), radius, the span's direction (degrees from +x toward +z: 0 across
 ## the track, 90 along it), lean (degrees, turned about its span's line), how much of the half circle is built (1 all),
 ## section (width, depth)]. B and C are turned partly toward the player (owner, 2026-10-27: they sat too far out of
@@ -98,7 +104,10 @@ func _ready() -> void:
 	mast_instance.material_override = material
 	mast_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mast_instance)
-	_add_arches(material)
+	flood_material = material.duplicate() as ShaderMaterial
+	flood_material.shader = ENV_SOLID_FLOODS
+	flood_material.set_shader_parameter(&"crane_at", crane_top())
+	_add_arches(flood_material)
 	var props := MeshInstance3D.new()
 	props.mesh = LaserFixtures._model_mesh(SITE_PROPS)
 	props.material_override = material
@@ -107,7 +116,7 @@ func _ready() -> void:
 	var crane := MeshInstance3D.new()
 	crane.mesh = LaserFixtures._model_mesh(TOWER_CRANE)
 	crane.position = arch_point(ARCH_C, PI * float(ARCH_C[4])).origin
-	crane.material_override = material
+	crane.material_override = flood_material
 	crane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(crane)
 	_add_strips()

@@ -7,7 +7,8 @@ extends Node3D
 ## does. Light only on the shapes (AGENTS.md "Light", rule 5): a strip up each slab's two inner vertical edges, lit in
 ## the map's left lasers' colour on the slabs left of where the track points and the right lasers' on the right
 ## (HengeStrip.gdshader, by the track's turn); a ring strip on the floor in the floor lights' colour; beams up from the
-## slab tops (the diagonal lasers, LightRig). Bands of light from the gaps between the slabs rake across the floor
+## slab tops (the diagonal lasers, LightRig), which also wash the slabs' faces from a lamp at their feet; the square
+## bars' light comes through the gaps onto the floor. Bands of light from the gaps between the slabs rake across the floor
 ## toward the player, the slabs' shadows between, drawn in the floor's vertex colour (HengeFloor.gdshader), not per pixel.
 ## Slabs and strips are split into QUADRANTS MultiMeshes so the ones behind the player are culled. The build-up (edges
 ## lighting one by one from straight ahead out to both sides) and the drop (every gap floods) are EventDriver._update_henge's.
@@ -54,6 +55,7 @@ func _ready() -> void:
 	slab_material = ShaderMaterial.new()
 	slab_material.shader = STRIP_SHADER
 	slab_material.set_shader_parameter(&"slab_width", SLAB.x)
+	slab_material.set_shader_parameter(&"slab_height", SLAB.y)
 	var shell_material := ShaderMaterial.new()
 	shell_material.shader = SHELL_SHADER
 	shell_material.set_shader_parameter(&"shell_color", Color.BLACK)

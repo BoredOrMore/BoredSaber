@@ -78,6 +78,9 @@ Neon Grid
 - `NeonGridSky.gdshader`: sunset sky from baked masks `neon_grid_sky_sharp/soft.png` (`tools/bake_neon_grid_sky.py`;
   per-pixel version cost ~4.5 ms GPU). `sun()`: the disc keeps its light's own colour and darkens toward its foot, where
   the notes come out of it; never brighter than the light itself (owner, 2026-12-23), never out (`SUN_FLOOR`).
+- `EnvSolidFloods.gdshader`: EnvSolid with `FLOODS` (layer 14), the arches, scaffold and crane (`flood_material`): the
+  diagonal lasers' light up from every footing, the right waving lasers' down arch C from the crane. Their beams start
+  540-780 m out, too far to see, so the light is on the structure (`EventDriver._wash`, eased, for all such areas).
 
 Night City (canyon)
 - `NightCityRig.gd` (tool): canyon (tower wall on `WALL_SIDE`, low roofs opposite, far city, landmark);
@@ -101,7 +104,8 @@ Pulse Void (the giant receiving dish)
 - `PulseVoid.gd` (tool, `PulseVoid`): dish panels, feed cabin, four legs, rim girder and masts, props (glb models); seam strips (`seam_material`,
   `ArchStrip.gdshader`) lit rim-inward; `drop_beam` shown on the drop; `leg_floodlight`/`rim_beacon` place lasers.
 - `EnvSolidSeams.gdshader`: EnvSolid with `SEAMS` (layer 13), the dish panels (`panel_material`): the seam strips' light on
-  the panels either side, given the same `light_color`, `level` and `drop` as the strips (`EventDriver._update_strips`).
+  the panels either side, given the same `light_color`, `level` and `drop` as the strips (`EventDriver._update_strips`); and `BEACONS`
+  (layer 15): the left and right waving lasers' light in from the rim, each on its half of the dish (`EventDriver._wash`).
 - `PulseVoidSky.gdshader`: dark space with a glow down the track, computed from view direction (no texture).
 
 Henge (24 monoliths round the player, for 90/360 maps; BLOCKOUT 2026-10-29)
@@ -114,8 +118,9 @@ Henge (24 monoliths round the player, for 90/360 maps; BLOCKOUT 2026-10-29)
   slabs one by one from straight ahead out to both sides alike, meeting behind (`EventDriver._update_henge`: `_built` x `HENGE_BUILT_SHARE`,
   all the way over a drop's run-up, `build_up`). Drops come from the show intensity with a hold (`henge_drop`:
   past `STRIP_DROP`, held `HENGE_DROP_HOLD_SECONDS`, released under `HENGE_DROP_RELEASE`); no light events, dark.
+  On the slabs, `foot_light`: the diagonal lasers' lamp along each slab's foot and its wash up the face (`EventDriver._wash`).
 - `HengeFloor.gdshader`: dark ground plus vertex-colour bands of the haze's colour; `flood` (the drop, eased) brightens
-  the bands and adds `FLOOD_LEVEL` grey, capped at `FLOOR_MAX` below the notes. `HengeSky.gdshader`: dark with a
+  the bands and adds `FLOOD_LEVEL` grey, capped at `FLOOR_MAX` below the notes; `gap_light`: the square bars' light on the bands (`EventDriver._wash`). `HengeSky.gdshader`: dark with a
   neutral horizon glow (no `bg_<type>`). Picked only in the menu or for 90/360 maps; never by Follow map.
 
 Monolith (one colossal slab down a valley filled by a cloud sea between hills, seen from a tall pillar, abstract; in
@@ -152,7 +157,8 @@ the Auto pool; BLOCKOUT 2026-10-31; cloud sea and hills from GPT, owner 2026-11-
   line at least `MIN_PIXELS` wide: edges in the left/right lasers' colours, `SEAMS` seams in the square bars' lit from
   the foot by `lit`, a slit up the middle open to `slit` in the floor lights' colour (no strip on the ledge: owner, 2026-10-31)
   (`EventDriver._update_monolith`: `_built` x `MONOLITH_BUILT_SHARE`, a drop by Henge's `henge_drop` rule opens the
-  slit, it closes to `MONOLITH_SLIT_REST`). Soft far edges not on yet: planned for the slab's outline, never its lines.
+  slit, it closes to `MONOLITH_SLIT_REST`); `ledge_sheet`: the diagonal lasers' light as a sheet up the face from the
+  ledge (`EventDriver._wash`). Soft far edges not on yet: planned for the slab's outline, never its lines.
 - `MonolithFloor.gdshader`: the valley and pillar: dark ground with a neutral `BASE`, the horizon's glow on the far
   ground toward the slab, steep faces darker than treads (slope from screen derivatives, no normals), the slab's shadow
   falling toward the player as a widening wedge. `MonolithSky.gdshader`:

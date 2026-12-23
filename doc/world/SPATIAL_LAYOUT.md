@@ -94,7 +94,9 @@ Plain boxes in `HengeRig.gd`, every size a named constant there; for 90 and 360 
 - Floor: a disc 200 m out at y -0.4 (under the platform's base), dark, with the gaps' bands of light in vertex colour
   (brightest at the slab ring, nothing at the player or the floor's edge); a ring strip on it 140 m out (0.6 m wide)
   in the floor lights' colour.
-- Beams: the diagonal lasers straight up from slab tops round the circle, the waving lasers on the slabs between.
+- Beams: the diagonal lasers straight up from slab tops round the circle, the waving lasers on the slabs between. They
+  start 38 degrees up, so the diagonal lasers also light a lamp along each slab's foot (0.8 m tall, 0.7 of its width)
+  that washes its face, fading over about 22 m.
 - Sky: dark, a neutral glow along the horizon behind the slabs; the sky sphere at 950 m.
 - Note corridor: nothing stands within 140 m in any direction. Notes fly in from up to about 300 m
   (`Cuttable.FLY_DISTANCE`), so their fly-in crosses the slab ring; not yet checked on the headset.

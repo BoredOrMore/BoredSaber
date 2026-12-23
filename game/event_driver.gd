@@ -554,6 +554,15 @@ func _glide(now: Color, to: Color, delta: float) -> Color:
 		dark = dark and color.get_luminance() < 0.01
 	return now.lerp(to, 1.0 - exp(-delta / (ROOM_DARK_SECONDS if dark else ROOM_EASE_SECONDS)))
 
+## Per light group, its light as the scenery it washes shows it now (_wash).
+var _washes: Array[Color] = [Color.BLACK, Color.BLACK, Color.BLACK, Color.BLACK, Color.BLACK]
+
+## A light group's light for the wide areas it washes where its beams are too far off to be seen (Neon Grid's arches,
+## Pulse Void's dish, Henge's slabs and gaps, Monolith's face): eased, as a large area must never flash, and out for the result moment.
+func _wash(type: int, delta: float) -> Color:
+	_washes[type] = _glide(_washes[type], _current_color(type) * (1.0 - _result_weight()), delta)
+	return _washes[type]
+
 ## The light of each of the map's groups now (black when off), the square bars' (Classic's rooms) first.
 func _group_lights() -> Array[Color]:
 	var lights: Array[Color] = []
@@ -728,9 +737,13 @@ func _process(delta: float) -> void:
 				square_lasers_material.get_shader_parameter(&"light_color"))
 	if environment == "neon_grid" and neon_grid_rig.strip_material:
 		_update_strips(neon_grid_rig.strip_material)
+		neon_grid_rig.flood_material.set_shader_parameter(&"footing_light", _wash(EventInfo.TYPE_DIAGONAL_LASERS, delta))
+		neon_grid_rig.flood_material.set_shader_parameter(&"crane_light", _wash(EventInfo.TYPE_RIGHT_WAVING_LASERS, delta))
 	if environment == "pulse_void" and pulse_void.seam_material:
 		_update_strips(pulse_void.seam_material)
 		_update_strips(pulse_void.panel_material)
+		pulse_void.panel_material.set_shader_parameter(&"beacon_left", _wash(EventInfo.TYPE_LEFT_WAVING_LASERS, delta))
+		pulse_void.panel_material.set_shader_parameter(&"beacon_right", _wash(EventInfo.TYPE_RIGHT_WAVING_LASERS, delta))
 		pulse_void.drop_beam.visible = not menu_focus and _intensity > STRIP_DROP
 	if environment == "classic" and classic_rig.rib_strip_material:
 		_update_rib_strips(delta)
@@ -942,6 +955,8 @@ func _update_henge(delta: float) -> void:
 		material.set_shader_parameter(&"track_angle", track_angle)
 		material.set_shader_parameter(&"lit", lit)
 	henge_rig.floor_material.set_shader_parameter(&"flood", _henge_flood)
+	henge_rig.floor_material.set_shader_parameter(&"gap_light", _wash(EventInfo.TYPE_SQUARE_LASERS, delta))
+	henge_rig.slab_material.set_shader_parameter(&"foot_light", _wash(EventInfo.TYPE_DIAGONAL_LASERS, delta))
 	henge_rig.ring_material.set_shader_parameter(&"light_color", track_lights_material.get_shader_parameter(&"light_color"))
 
 ## Whether Henge's drop is on: it starts when `intensity` passes STRIP_DROP and, once on (`was`), holds until the
@@ -980,6 +995,7 @@ func _update_monolith(delta: float) -> void:
 	face.set_shader_parameter(&"right_color", right_waving_lasers_material.get_shader_parameter(&"light_color"))
 	face.set_shader_parameter(&"bar_color", square_lasers_material.get_shader_parameter(&"light_color"))
 	face.set_shader_parameter(&"floor_color", track_lights_material.get_shader_parameter(&"light_color"))
+	face.set_shader_parameter(&"ledge_light", _wash(EventInfo.TYPE_DIAGONAL_LASERS, delta))
 	face.set_shader_parameter(&"lit", lit)
 	face.set_shader_parameter(&"slit", _monolith_slit)
 

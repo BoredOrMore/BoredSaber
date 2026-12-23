@@ -17,15 +17,28 @@ uniform float lit = 1.0;
 const float SIDE_SLABS = 12.0;
 // on a slab: its width in metres; 0 on the strips
 uniform float slab_width = 0.0;
+// the slabs' faces washed from a lamp along their feet, in the diagonal lasers' light (eased: EventDriver._wash): the
+// slab's height and the lamp's, in metres, the lamp's share of the slab's width, how far up its light carries and how
+// bright it lands, and how much of it is left at the slab's edges, which the strips light
+uniform vec4 foot_light = vec4(0.0, 0.0, 0.0, 1.0);
+uniform float slab_height = 120.0;
+const float LAMP_HEIGHT = 0.8;
+const float LAMP_WIDTH = 0.7;
+const float FOOT_CARRY = 22.0;
+const float FOOT_WASH = 0.5;
+const float FOOT_EDGE = 0.35;
 // how far a strip's bright light carries on the slab, in metres
 const float GLOW_REACH = 0.8;
 
 varying vec3 color;
 varying float across;
 varying float inner_face;
+// metres up the slab
+varying float height;
 
 void vertex() {
 	across = VERTEX.x * 2.0;
+	height = (VERTEX.y + 0.5) * slab_height;
 	inner_face = step(0.5, NORMAL.z);
 	// the strip's middle, in the unturned track's space: left of the track's line or right of it; on a slab, each side's
 	// own strip
@@ -39,7 +52,10 @@ void vertex() {
 
 void fragment() {
 	if (slab_width > 0.0) {
-		ALBEDO = strip_glow(color, (1.0 - abs(across)) * slab_width * 0.5, GLOW_REACH) * inner_face;
+		vec3 wash = foot_light.rgb * (exp(-height / FOOT_CARRY) * FOOT_WASH * mix(1.0, FOOT_EDGE, across * across));
+		vec3 lamp = strip_light(foot_light.rgb, height / LAMP_HEIGHT * 2.0 - 1.0);
+		wash = height < LAMP_HEIGHT && abs(across) < LAMP_WIDTH ? lamp : wash;
+		ALBEDO = (strip_glow(color, (1.0 - abs(across)) * slab_width * 0.5, GLOW_REACH) + wash) * inner_face;
 	} else {
 		ALBEDO = strip_light(color, across);
 	}

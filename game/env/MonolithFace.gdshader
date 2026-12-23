@@ -18,6 +18,8 @@ uniform vec4 left_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform vec4 right_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform vec4 bar_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform vec4 floor_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+// the lamps on the ledge, in the diagonal lasers' light (eased: EventDriver._wash): a sheet of light up the face
+uniform vec4 ledge_light = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float lit = 1.0;
 uniform float slit = 0.0;
 // widths in metres: the edge strips, the seams, and the slit; the seams' count up the face
@@ -31,6 +33,13 @@ const float CORE = 0.45;
 const float EDGE_REACH = 5.0;
 const float SEAM_REACH = 3.0;
 const float SLIT_REACH = 4.0;
+// the ledge's height up the face (MonolithRig.LEDGE_HEIGHT) and its lamps' count, how far up their light carries and
+// how soon neighbours' light runs together, in metres, and how bright it lands
+const float LEDGE_HEIGHT = 150.0;
+const float LAMPS = 8.0;
+const float SHEET_CARRY = 90.0;
+const float SHEET_MERGE = 35.0;
+const float SHEET_LIGHT = 0.8;
 
 varying vec3 local;
 varying float front;
@@ -59,6 +68,14 @@ vec3 lit_line(vec3 color, float d, float width, float reach) {
 			+ strip_glow(color, d - width * 0.5, reach) * (1.0 - body);
 }
 
+// The sheet of light the ledge's lamps throw up the face (no light on the ledge itself: owner, 2026-10-31), `x` metres from its middle, `up` metres over the ledge.
+vec3 ledge_sheet(float x, float up) {
+	float above = smoothstep(-fwidth(up), fwidth(up), up);
+	float beside = sin(x / size.x * LAMPS * PI);
+	float sheet = mix(beside * beside, 0.5, 1.0 - exp(-up / SHEET_MERGE)) * exp(-up / SHEET_CARRY);
+	return ledge_light.rgb * (sheet * SHEET_LIGHT * above);
+}
+
 void fragment() {
 	float x = local.x;
 	float y = local.y + size.y * 0.5;
@@ -70,6 +87,7 @@ void fragment() {
 	color += lit_line(bar_color.rgb, abs(y - seam * step_height), SEAM_WIDTH, SEAM_REACH) * seam_on;
 	float slit_on = 1.0 - smoothstep(slit * size.y - 4.0, slit * size.y, y);
 	color += lit_line(floor_color.rgb, abs(x), SLIT_WIDTH, SLIT_REACH) * slit_on;
+	color += ledge_sheet(x, y - LEDGE_HEIGHT);
 	color *= front;
 	// its foot sinks into the clouds (monolith_cloud_sea.gdshaderinc)
 	ALBEDO = fog_result(under_cloud(color, haze_v, world), VERTEX);

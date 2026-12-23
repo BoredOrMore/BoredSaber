@@ -54,11 +54,13 @@
 //      tunnel is lit where the light is and dark elsewhere
 //   13. seam light (SEAMS: Pulse Void's dish panels): the seam strips' light (ArchStrip.gdshader) on the panel each one
 //      sits on and on the next panel out, lit and dark with its strip (level, drop)
+//   14. floodlights (FLOODS: Neon Grid's arches and crane): a wash up from every footing, and one down from the crane
+//   15. beacons (BEACONS: Pulse Void's dish panels): the rim masts' light on the dish, a colour for each side of the track
 // The scene has no real lights (AGENTS.md "Light", rule 10), so layers 2-4 are faked here. Everything but the edge's
 // falloff is worked out per vertex: the faces are flat, so per pixel would give the same picture. Values untuned.
 // Each stage's shader (EnvSolid*.gdshader) defines only the layers it uses, so the GPU runs none of the others: one
 // shader with them all cost Night City ~4 ms and Metal Factory ~3 ms a frame (bench, 2026-10-26). RING: 4;
-// VENTS: 6; METAL: 8; CANYON: 2b and 5b, with WINDOWS 9; SHELL: 10; PORTAL_MASK: 11; ROOMS: 12; SEAMS: 13. A layer left out is the same as its uniforms at their off values.
+// VENTS: 6; METAL: 8; CANYON: 2b and 5b, with WINDOWS 9; SHELL: 10; PORTAL_MASK: 11; ROOMS: 12; SEAMS: 13; FLOODS: 14; BEACONS: 15. A layer left out is the same as its uniforms at their off values.
 
 global uniform vec4 env_haze;
 global uniform vec4 env_light;
@@ -143,6 +145,31 @@ uniform vec4 room_light = vec4(0.0, 0.0, 0.0, 1.0);
 uniform vec4 room_block = vec4(0.0);
 const float ROOM_CARRY = 14.0;
 const float ROOM_WASH = 0.3;
+#endif
+#ifdef FLOODS
+// 14. floodlights: the footings' light and the crane's (their colours, eased: EventDriver._wash) and where the crane's
+// hang; how far each carries, metres up from the ground and metres from the crane, how bright they land, and what of
+// them the faces turned away from the track's start still get
+uniform vec4 footing_light = vec4(0.0, 0.0, 0.0, 1.0);
+uniform vec4 crane_light = vec4(0.0, 0.0, 0.0, 1.0);
+uniform vec3 crane_at = vec3(0.0);
+const float FOOTING_CARRY = 45.0;
+const float CRANE_CARRY = 170.0;
+const float FLOOD_WASH = 1.3;
+const float FLOOD_AWAY = 0.25;
+#endif
+#ifdef BEACONS
+// 15. beacons: the left masts' light and the right ones' (eased: EventDriver._wash); how far it carries in from the rim,
+// metres, and how bright it lands; the masts' angles from straight ahead, radians (the first, and the step between:
+// PulseVoid.MAST_FROM_DEG, MAST_TO_DEG), where the last one's light ends, and how much dimmer the dish is between two
+uniform vec4 beacon_left = vec4(0.0, 0.0, 0.0, 1.0);
+uniform vec4 beacon_right = vec4(0.0, 0.0, 0.0, 1.0);
+const float BEACON_CARRY = 70.0;
+const float BEACON_WASH = 2.2;
+const float BEACON_FIRST = 0.349;
+const float BEACON_STEP = 0.436;
+const vec2 BEACON_END = vec2(1.3, 1.8);
+const float BEACON_DIP = 0.6;
 #endif
 
 // 7. ambient occlusion: how much of the baked occlusion shows (0 none, 1 all)
@@ -246,6 +273,10 @@ varying vec2 seam_lit;
 #ifdef ROOMS
 // 12. how much of the rooms' light lands on this vertex
 varying float wash;
+#endif
+#if defined(FLOODS) || defined(BEACONS)
+// 14, 15: the floodlights' and beacons' light landing here
+varying vec3 flood_v;
 #endif
 // 5. the haze lit from the stage's key light, seen from the eye, per vertex like the rest of the haze (per pixel it cost
 // Classic's song a share of the scenery's 0.5 ms shading, bench --only parts, 2026-11-04)
@@ -396,6 +427,24 @@ void vertex() {
 	wash = toward * toward / (1.0 + room_dist * room_dist / (ROOM_CARRY * ROOM_CARRY)) * ROOM_WASH;
 #endif
 
+#ifdef FLOODS
+	// 14. floodlights: standing on the player's side of the arches, so the faces turned that way take most
+	float flood_facing = mix(FLOOD_AWAY, 1.0, clamp(normal.z, 0.0, 1.0));
+	float crane_near = length(world - crane_at) / CRANE_CARRY;
+	flood_v = (footing_light.rgb * exp(-max(world.y, 0.0) / FOOTING_CARRY) + crane_light.rgb * exp(-crane_near * crane_near))
+			* (flood_facing * FLOOD_WASH);
+#endif
+
+#ifdef BEACONS
+	// 15. beacons: by the panel's side of the track, so none is lit by both; brightest under each mast; on its
+	// face only, or the edges between the panels draw as bright lines
+	float beacon_angle = atan(abs(world.x), -world.z);
+	float beacon_off = max(beacon_angle - BEACON_FIRST, -0.5 * BEACON_STEP) / BEACON_STEP;
+	flood_v = (MODEL_MATRIX[3].x < 0.0 ? beacon_left.rgb : beacon_right.rgb) * (exp(-max(seam_dish.x - length(world.xz), 0.0) / BEACON_CARRY)
+			* (1.0 - BEACON_DIP * (0.5 - 0.5 * cos(TAU * beacon_off))) * (1.0 - smoothstep(BEACON_END.x, BEACON_END.y, beacon_angle)) * BEACON_WASH
+			* step(0.5, NORMAL.y));
+#endif
+
 	// 7. ambient occlusion
 	ao = mix(1.0, COLOR.r, AO_STRENGTH);
 #ifdef CANYON
@@ -464,6 +513,9 @@ void fragment() {
 		vec3 lit = (albedo.rgb * form + env_light.rgb * spill * form) * ao;
 #ifdef ROOMS
 		lit += room_light.rgb * (wash * ao);
+#endif
+#if defined(FLOODS) || defined(BEACONS)
+		light += flood_v * ao;
 #endif
 #ifdef METAL
 		if (metal > 0.0) {

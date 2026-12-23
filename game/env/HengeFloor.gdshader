@@ -27,6 +27,11 @@ uniform float flood = 0.0;
 uniform vec4 left_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform vec4 right_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float lit = 1.0;
+// the square bars' light through the gaps, on their bands (eased: EventDriver._wash): how bright, and how far it
+// reaches in toward the player (lower = farther)
+uniform vec4 gap_light = vec4(0.0, 0.0, 0.0, 1.0);
+const float GAP_LIGHT = 0.4;
+const float GAP_FALLOFF = 0.7;
 const float RING_RADIUS = 150.0;
 const float SIDE_SLABS = 12.0;
 const float STRIP_LIGHT = 0.2;
@@ -55,6 +60,9 @@ vec3 strip_light() {
 
 void fragment() {
 	vec3 floor_light = lane_air_lit(haze_v, lane_at) * (GROUND + BAND * COLOR.r * (1.0 + FLOOD_GAIN * flood)) + vec3(FLOOD_LEVEL * COLOR.r * flood);
-	floor_light = min(floor_light + strip_light(), vec3(FLOOR_MAX));
+	floor_light += gap_light.rgb * (pow(COLOR.r, GAP_FALLOFF) * GAP_LIGHT);
+	floor_light += strip_light();
+	// dimmed as a whole past FLOOR_MAX: clipping each channel by itself turned bright blue green
+	floor_light *= min(1.0, FLOOR_MAX / max(max(floor_light.r, max(floor_light.g, floor_light.b)), 1e-3));
 	ALBEDO = fog_dither(fog_result(floor_light, VERTEX), FRAGCOORD.xy);
 }
