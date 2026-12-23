@@ -35,21 +35,34 @@ const float SUN_SCALE = 2.0;
 const float RING_SCALE = 1.5;
 const float BAND_SCALE = 0.25;
 const float SIDE_SCALE = 0.25;
-// The horizon line and mountain rims (ring lights) and the sun (centre lights) are the shapes these lights trace:
-// where a mask is strongest (the middle of a line, the sun's body) the light burns toward white, its colour stays
-// in the falloff (AGENTS.md "Light", rule 2). RING_GAIN and SUN_GAIN make them read as neon outlines and a sun
-// that clearly beats with its lights, now that Neon Grid keeps the view clear of other fixtures. Untuned.
+// The horizon line and mountain rims are the shapes the ring lights trace:
+// where a mask is strongest (the middle of a line) the light burns toward white, its colour stays
+// in the falloff (AGENTS.md "Light", rule 2). RING_GAIN makes them read as neon outlines. Untuned.
 const float RING_GAIN = 1.6;
-const float SUN_GAIN = 1.4;
 const float CORE_WHITE = 0.7;
+// The sun keeps its light's own colour (owner, 2026-12-23): at 2.8 times the mask it clipped to white and cyan and was
+// 6 to 20 times as bright as the notes, which come out of its lower half (rule 1). So its top burns at most at the
+// light's own brightness, SUN_WHITE of the way to white, and it darkens to SUN_FOOT of that behind the notes. The
+// disc's mask runs from SUN_MASK.x at its foot to SUN_MASK.y at its top (tools/bake_neon_grid_sky.py). Untuned.
+const float SUN_GAIN = 0.6;
+const float SUN_WHITE = 0.2;
+const float SUN_FOOT = 0.5;
+const vec2 SUN_MASK = vec2(0.55, 0.8);
 // The sun never goes out (the player wants it kept as the scene's focal point): with the centre lights off it
 // stays at SUN_FLOOR of full brightness in their last colour, and rises from there as they turn on or flash.
-const float SUN_FLOOR = 0.4;
+const float SUN_FLOOR = 0.5;
 
 // A light's colour where it traces a shape: toward white where the mask (0..1) is strongest.
 vec3 traced(vec3 tint, float mask) {
 	float peak = max(tint.r, max(tint.g, tint.b));
 	return mix(tint, vec3(peak), CORE_WHITE * smoothstep(0.5, 1.0, mask));
+}
+
+// The sun's light where its mask is `mask`: the disc from its foot to its top, and the glow round it.
+vec3 sun(vec3 tint, float level, float mask) {
+	float up = smoothstep(SUN_MASK.x, SUN_MASK.y, mask);
+	float peak = max(tint.r, max(tint.g, tint.b));
+	return mix(tint, vec3(peak), SUN_WHITE * up) * (level * mask * SUN_SCALE * SUN_GAIN * mix(SUN_FOOT, 1.0, up));
 }
 
 // the haze lit from the key light, per vertex: the sky and the cloud sea are fine enough meshes that it looks the same
@@ -75,7 +88,7 @@ void fragment() {
 		mediump vec2 soft = texture(soft_masks, band_uv).rg;
 		mediump vec3 side_light = mix(bg_3_tint.rgb * bg_3_intensity, bg_2_tint.rgb * bg_2_intensity, step(0.5, UV.x));
 		ALBEDO = haze * (sharp.r * HAZE_SCALE)
-				+ traced(bg_4_tint.rgb, sharp.g) * (mix(SUN_FLOOR, 1.0, bg_4_intensity) * sharp.g * SUN_SCALE * SUN_GAIN)
+				+ sun(bg_4_tint.rgb, mix(SUN_FLOOR, 1.0, bg_4_intensity), sharp.g)
 				+ traced(bg_1_tint.rgb, sharp.b) * (bg_1_intensity * sharp.b * RING_SCALE * RING_GAIN)
 				+ bg_0_tint.rgb * (bg_0_intensity * soft.r * BAND_SCALE)
 				+ side_light * (soft.g * SIDE_SCALE);

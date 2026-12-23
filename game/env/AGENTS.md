@@ -76,7 +76,8 @@ Neon Grid
   raised per vertex past a flat valley along the track (`flat_spots` from `NeonGridRig.ground_spots`, set by EventDriver);
   on the scene's `NeonGrid` node.
 - `NeonGridSky.gdshader`: sunset sky from baked masks `neon_grid_sky_sharp/soft.png` (`tools/bake_neon_grid_sky.py`;
-  per-pixel version cost ~4.5 ms GPU).
+  per-pixel version cost ~4.5 ms GPU). `sun()`: the disc keeps its light's own colour and darkens toward its foot, where
+  the notes come out of it; never brighter than the light itself (owner, 2026-12-23), never out (`SUN_FLOOR`).
 
 Night City (canyon)
 - `NightCityRig.gd` (tool): canyon (tower wall on `WALL_SIDE`, low roofs opposite, far city, landmark);
