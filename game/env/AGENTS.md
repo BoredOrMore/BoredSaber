@@ -64,7 +64,7 @@ Classic (the giant test tunnel)
   `LIGHT_ROOMS`: the key light, blocks of lit fog under every other scaffold; `set_room_light` (from EventDriver
   `_update_rib_strips`, the square bars' colour eased over `ROOM_EASE_SECONDS` so a large area never flashes).
 - `LightRoom.gdshader`: a light room's soft panel, lit fog and floor pool, summed per vertex on `_light_room_mesh`'s
-  grids; keep the work out of `fragment()` (per pixel it was 5x the cost). `DebugView.LIGHT_ROOMS` hides them.
+  grids; keep the work out of `fragment()` (per pixel it cost over 3x). `DebugView.LIGHT_ROOMS` hides them.
 - `EnvSolidRooms.gdshader`: EnvSolid with `ROOMS` (layer 12), the rooms' light landing on the tunnel.
 
 Neon Grid

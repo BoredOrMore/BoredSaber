@@ -14,7 +14,7 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shado
 //   4. pool (POOL): the light that lands on the floor
 // The notes' corridor stays clear: a dark arch is left in the light round the track, and the arch turns with the track on
 // 90/360 maps (track_turn.gdshaderinc). Everything is worked out per vertex; a pixel only fades and dithers it: per pixel
-// it came to 488 instructions over most of the view (Adreno compiler, 2026-12-23), 5 times this. Values untuned on the
+// it came to 488 instructions over most of the view (Adreno compiler, 2026-12-23), over 3 times the cost. Values untuned on the
 // headset.
 #include "res://game/env/fog_light.gdshaderinc"
 #include "res://game/env/track_turn.gdshaderinc"
