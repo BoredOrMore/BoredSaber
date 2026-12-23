@@ -235,10 +235,10 @@ channel), so brightness comes from contrast and the size of bright areas, not fr
    The carrier belongs to the world (owner, 2026-10-26): every light is on something that would exist in that place
    and fits its story (fixtures built into the structure, signal lights on a tower, work lights on a crane), never a
    pole or box that is there only to hold a light.
-6. Haze reveals, it doesn't paint: the air stays mostly neutral and is tinted only a little by nearby
-   lights (`EventDriver.HAZE_LIGHT_WEIGHT`). Classic in a song is the exception (owner, 2026-12-23): its air is the area
-   of light, as in Beat Saber, in one light group's hue at a time, never two mixed (`EventDriver.AIR_LIGHT`), and
-   it glides, never flashes. The other stages follow once the owner has seen Classic.
+6. In a song the air is the area of light, as in Beat Saber (owner, 2026-12-23): coloured in one light group's hue at a
+   time, never two mixed, gliding, never flashing (`EventDriver.AIR_LIGHT` per stage). This is the exception to rule 3's
+   low saturation for haze. In the menus, the Eerie atmosphere and mixed reality haze reveals, it doesn't paint: mostly
+   neutral, tinted only a little by nearby lights (`EventDriver.HAZE_LIGHT_WEIGHT`).
 7. Fixtures move like machines: pan and tilt around the fixture with ease in and out at plausible
    speeds; colour changes fade, except deliberate flashes.
 8. Flashes are short and rare: fewer than 3 a second, never large saturated red flashes, moderate

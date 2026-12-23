@@ -11,11 +11,20 @@ const HAZE_LIGHT_WEIGHT := 0.08
 ## How far the air's colour leans to grey of the same brightness: haze reveals light, it doesn't paint the scene
 ## (AGENTS.md "Light", rule 6). Untuned.
 const HAZE_NEUTRAL := 0.5
-## Classic's air is an area of light in a song, coloured as Beat Saber's (owner, 2026-12-23; the other stages wait for his
-## verdict): its light with every group lit, how many lit groups fill it to about two thirds (songs light about 3 of
-## the 5 at once, median of 211 top BeatSaver maps, and overshoot on flashes: the air stays level through both), and how
-## far it leans to grey. Untuned.
-const AIR_LIGHT := 0.7
+## In a song the air is an area of light, coloured as Beat Saber's (owner, 2026-12-23): each stage's air with every light
+## group lit (lower where it falls on a wide floor, which would outshine the stage: Neon Grid's plain, Pulse Void's dish,
+## and Monolith's cloud sea, kept no brighter than the owner's pick of 2026-11-01). Untuned.
+const AIR_LIGHT: Dictionary[String, float] = {
+	"classic": 0.7,
+	"neon_grid": 0.45,
+	"night_city": 0.8,
+	"pulse_void": 0.5,
+	"metal_factory": 0.7,
+	"henge": 0.8,
+	"monolith": 0.3,
+}
+## how many lit groups fill it to about two thirds (songs light about 3 of the 5 at once, median of 211 top BeatSaver
+## maps, and overshoot on flashes: the air stays level through both), and how far it leans to grey. Untuned.
 const AIR_FILL := 1.5
 const AIR_NEUTRAL := 0.1
 ## A combo milestone (ComboHud) brightens the air for a moment: the haze jumps by this part of itself and fades
@@ -518,7 +527,7 @@ func _update_rib_strips(delta: float) -> void:
 	_room_color = _glide(_room_color, color * gain * (1.0 - _result_weight()), delta)
 	classic_rig.set_room_light(_room_color)
 
-## The light of Classic's rooms or air a frame on from `now`, on its way to `to` without a jump or a mixed hue.
+## The light of the air or Classic's rooms a frame on from `now`, on its way to `to` without a jump or a mixed hue.
 func _glide(now: Color, to: Color, delta: float) -> Color:
 	var from := Vector3(now.r, now.g, now.b)
 	var goal := Vector3(to.r, to.g, to.b)
@@ -540,8 +549,8 @@ func _group_lights() -> Array[Color]:
 		lights.append(floor_material.albedo_color)
 	return lights
 
-## What the lit groups add to Classic's air: their brightness together, in one hue, that of the first lit group (the
-## rooms' lamps before the lasers). Both note colours together, lit a quarter of the time in 211 top BeatSaver maps,
+## What the lit groups add to the air in a song: their brightness together, in one hue, that of the first lit group (the
+## square bars', the stage's built-in strips and lamps, before the lasers). Both note colours together, lit a quarter of the time in 211 top BeatSaver maps,
 ## would mix to a purple that means nothing.
 func _one_hue_air(lights: Array[Color]) -> Color:
 	var amount := 0.0
@@ -551,7 +560,7 @@ func _one_hue_air(lights: Array[Color]) -> Color:
 		if peak > 0.01 and hue == Color.BLACK:
 			hue = Color(color.r / peak, color.g / peak, color.b / peak)
 		amount += peak
-	return hue * AIR_LIGHT * (1.0 - exp(-amount / AIR_FILL))
+	return hue * AIR_LIGHT[environment] * (1.0 - exp(-amount / AIR_FILL))
 
 ## Shows the environment's own scenery (Neon Grid's floor, Pulse Void's rings, the smoke) except in mixed reality,
 ## where opaque scenery would cover the player's room: there only the track, notes and the track's light strips are drawn
@@ -722,7 +731,7 @@ func _process(delta: float) -> void:
 			metal_factory_rig.spin_rings(delta, -ring_rot_speed if ring_rot_inv_dir else ring_rot_speed)
 
 ## Tints the shared haze with the light groups that are on, so a flash lights up the air around the track.
-## Classic's air glides to its light like its rooms, since it fills the view.
+## In a song the air glides to its light like Classic's rooms, since it fills the view.
 func _update_haze(delta: float) -> void:
 	var haze := HAZE_BASE
 	# the lights' own colour, which the scenery takes on (env_light, EnvSolid.gdshader)
@@ -731,7 +740,7 @@ func _update_haze(delta: float) -> void:
 	for color in lights:
 		light += color
 	var eerie := Settings.atmosphere == "Eerie"
-	var coloured := environment == "classic" and not menu_focus and not eerie and not Settings.mixed_reality
+	var coloured := not menu_focus and not eerie and not Settings.mixed_reality
 	if coloured:
 		_air_color = _glide(_air_color, _one_hue_air(lights), delta)
 	else:

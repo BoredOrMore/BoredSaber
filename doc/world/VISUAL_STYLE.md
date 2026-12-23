@@ -27,7 +27,7 @@ Classic Style Frame": target look, look spec, materials).
 | Note colour A/B | from the preset or the map | "cut this": notes, sabers, the lights | Nothing else uses them |
 | Danger | `DANGER_COLOR` (ff3030) or the map's wall colour | "dodge": walls, bombs | Never decoration |
 | House light | `EventDriver.HOUSE_COLOR` | menus, before the show | Near neutral |
-| Haze | `env_haze`, mostly neutral | air | Tinted only a little by the lights; Classic in a song: fully, in one hue at a time |
+| Haze | `env_haze` | air | In a song: coloured, one light group's hue at a time; menus, Eerie and mixed reality: tinted only a little by the lights |
 
 ## Materials and light
 - Everything is unshaded and fakes its lighting in its own shader (no real lights, shadows, bloom or screen reads).

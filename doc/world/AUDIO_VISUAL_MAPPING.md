@@ -15,7 +15,8 @@ never depends on any of this.
 |---|---|---|---|---|
 | Light on / colour | the group's beams, fixture lenses and glows, `env_light` on the scenery | colour changes fade | note colours only | — |
 | Light on / colour (Metal Factory) | no beams or heads: diagonal → upper vent louvers on both walls, left/right waving → lower louvers on that wall (`EnvSolid` layer 6, `MetalFactoryRig.set_vent_colors` each frame); square bars → rail strips; centre/floor unchanged | follows the group's fades and flashes | note colours only | same flash limits |
-| Light on / colour (Classic) | square bars → the light rooms and the tunnel round them, no bars; every group → the brightness of the air, in the first lit group's hue (square bars first) | glides over 0.6 s (`ROOM_EASE_SECONDS`), 0.15 s to dark when all lights go off; another hue by way of a dip; rooms dim but never dark | note colours only | large area, so it never flashes (WCAG 2.3.1) |
+| Light on / colour (the air, every stage in a song) | every lit group → the air's brightness (`AIR_LIGHT` per stage), in the first lit group's hue, square bars first | glides over 0.6 s (`ROOM_EASE_SECONDS`), 0.15 s to dark when all lights go off; another hue by way of a dip | one note colour at a time, never mixed | large area, so it never flashes (WCAG 2.3.1) |
+| Light on / colour (Classic) | square bars → the light rooms and the tunnel round them, no bars | glides over 0.6 s (`ROOM_EASE_SECONDS`), 0.15 s to dark when all lights go off; another hue by way of a dip; rooms dim but never dark | note colours only | large area, so it never flashes (WCAG 2.3.1) |
 | Flash | overshoot of the base colour (`FLASH_BOOST` 1.6) | short | fewer than 3 a second, no large red flashes (Light rule 8) | WCAG 2.3.1 |
 | Light off | beams and glows go dark; fixtures stay | instant | — | fixtures are objects, not light |
 | Good cut | a ring of the saber's colour runs out along the lights (`cut_waves`) | 30 m/s, to 80 m | — | — |
