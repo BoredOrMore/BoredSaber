@@ -47,6 +47,8 @@ arrangement (owner, 2026-10-27).
   panel behind it): every text, the multiplier in the ring too, gets `OUTLINE_COPIES` black copies sharing its
   `TextMesh` (so they follow its text and size), `OUTLINE_WIDTH` of its letter height round it and `OUTLINE_BEHIND`
   behind (`_add_outline`, placed and shown by `_place_outlines` at each `place`); they fade with the HUD. Untuned.
+  Each text's copies are one `MultiMesh` (one draw call, not eight); a MultiMesh keeps the bounds of the text it
+  started with, so the outline's own `custom_aabb` (`OUTLINE_REACH`) must hold the longest text.
 - `ComboHud.gd` (class `ComboHud`, on `Multiplier_Label`): combo count, the multiplier ring (`ring`, reparented onto
   the right panel by `Hud`), raise flash, broken-combo shake and tint, `milestone_reached` (50, then every 100).
   `rest_at(at)` sets where the shake returns; `set_multiplier_height(h)` sizes the multiplier in the ring.

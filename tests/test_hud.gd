@@ -152,15 +152,31 @@ func check_outlines() -> void:
 		Settings.mixed_reality = on
 		hud.place()
 		for label in labels:
-			var copies := label.get_children().filter(func(n: Node) -> bool: return n.name.begins_with("Outline"))
-			var around := Vector2.ZERO
-			var ok := copies.size() == Hud.OUTLINE_COPIES
-			for copy: MeshInstance3D in copies:
-				ok = ok and copy.visible == on and copy.mesh == label.mesh and copy.position.z < 0.0 \
-						and (copy.material_override as BaseMaterial3D).albedo_color == Color.BLACK
-				around += Vector2(copy.position.x, copy.position.y)
-			check(ok and around.length() < 0.0001, "%s: %d black copies of its text behind it, around it, %s" % [
-					label.name, copies.size(), "shown in mixed reality" if on else "hidden outside it"])
+			var outline := label.get_node(^"Outline") as MultiMeshInstance3D
+			var copies := outline.multimesh
+			var around := Vector3.ZERO
+			for i in copies.instance_count:
+				around += copies.get_instance_transform(i).origin
+			check(outline.visible == on and copies.mesh == label.mesh and copies.instance_count == Hud.OUTLINE_COPIES
+					and outline.position.z < 0.0 and around.length() < 0.0001
+					and (outline.material_override as BaseMaterial3D).albedo_color == Color.BLACK,
+					"%s: %d black copies of its text behind it, around it, %s" % [
+					label.name, copies.instance_count, "shown in mixed reality" if on else "hidden outside it"])
+	# a longer text than the outline started with stays inside its bounds, so it isn't culled at the edge of the view
+	(point_label.mesh as TextMesh).text = "9,999,999"
+	(hud._time_label.mesh as TextMesh).text = "59:59 / 59:59"
+	for label: MeshInstance3D in [point_label, hud._time_label]:
+		var bounds := (label.get_node(^"Outline") as MultiMeshInstance3D).custom_aabb
+		var text := label.mesh.get_aabb()
+		check(bounds.position.x < text.position.x and bounds.end.x > text.end.x and bounds.position.y < text.position.y
+				and bounds.end.y > text.end.y, "%s: its outline's bounds hold its longest text" % label.name)
+	# the fade takes the outline with the text (it is not a MeshInstance3D)
+	Settings.mixed_reality = true
+	hud.place()
+	point_label.visible = true
+	var materials := {}
+	hud._collect_shown(point_label, materials, {}, {})
+	check(materials.has(hud._outline_material), "the fade takes the outline with its text")
 	Settings.mixed_reality = mixed
 	hud.queue_free()
 	for node: Node in [point_label, combo, percent]:

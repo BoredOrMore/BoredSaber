@@ -120,6 +120,9 @@ const HUD_TIME := Vector3(0.0, -0.3, 0.11)
 const OUTLINE_COPIES := 8
 const OUTLINE_WIDTH := 0.06
 const OUTLINE_BEHIND := 0.02
+## how far from its centre a text may reach, in letter heights: the outline's bounds, since a MultiMesh keeps the bounds
+## of the text it started with and would be culled at the edge of the view as the text grows
+const OUTLINE_REACH := 10.0
 
 # the score and the combo keep their nodes in BeepSaber_Game.tscn (other scripts find them by path)
 var _point_label: MeshInstance3D
@@ -152,7 +155,7 @@ var _grade_size := 1.0
 var _rumble_wait := 0.0
 var _rumble_boost := 0.0
 var _time_label: MeshInstance3D
-## the black outline's material, shared by every copy (_add_outline)
+## the black outline's material, shared by every text's outline (_add_outline)
 var _outline_material := StandardMaterial3D.new()
 
 func _init(point_label: MeshInstance3D, combo: ComboHud, percent_indicator: PercentIndicator) -> void:
@@ -396,8 +399,8 @@ func _collect_shown(node: Node, materials: Dictionary, rings: Dictionary, labels
 		return
 	if node is Label3D:
 		labels[node] = Vector2((node as Label3D).modulate.a, (node as Label3D).outline_modulate.a)
-	elif node is MeshInstance3D:
-		var material := (node as MeshInstance3D).material_override
+	elif node is MeshInstance3D or node is MultiMeshInstance3D:
+		var material := (node as GeometryInstance3D).material_override
 		if material is BaseMaterial3D:
 			materials[material] = [(material as BaseMaterial3D).albedo_color.a, (material as BaseMaterial3D).transparency]
 		elif material is ShaderMaterial and (material as ShaderMaterial).shader == MULTIPLIER_RING_SHADER:
@@ -527,16 +530,18 @@ static func _clock(seconds: int) -> String:
 	return "%d:%02d" % [seconds / 60, seconds % 60]
 
 ## Gives `label` its outline: OUTLINE_COPIES black copies sharing its text mesh (so they follow its text and size),
-## hidden until _place_outlines.
+## drawn in one call, hidden until _place_outlines.
 func _add_outline(label: MeshInstance3D) -> void:
-	for i in OUTLINE_COPIES:
-		var copy := MeshInstance3D.new()
-		copy.name = "Outline%d" % i
-		copy.mesh = label.mesh
-		copy.material_override = _outline_material
-		copy.layers = _point_label.layers
-		copy.visible = false
-		label.add_child(copy)
+	var outline := MultiMeshInstance3D.new()
+	outline.name = "Outline"
+	outline.multimesh = MultiMesh.new()
+	outline.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	outline.multimesh.mesh = label.mesh
+	outline.multimesh.instance_count = OUTLINE_COPIES
+	outline.material_override = _outline_material
+	outline.layers = _point_label.layers
+	outline.visible = false
+	label.add_child(outline)
 
 ## Shows the outlines in mixed reality, each copy OUTLINE_WIDTH of its text's letter height out round it and
 ## OUTLINE_BEHIND behind.
@@ -545,15 +550,16 @@ func _place_outlines() -> void:
 			_combo.multiplier_label]:
 		var mesh := label.mesh as TextMesh
 		var letters := mesh.pixel_size * mesh.font_size
-		var i := 0
-		for copy in label.get_children():
-			if not copy.name.begins_with("Outline"):
-				continue
+		var outline := label.get_node(^"Outline") as MultiMeshInstance3D
+		outline.position.z = -OUTLINE_BEHIND * letters
+		outline.visible = Settings.mixed_reality
+		# the bounds' middle lies behind the text, so a fading outline is always sorted behind it
+		outline.custom_aabb = AABB(Vector3(-OUTLINE_REACH, -OUTLINE_REACH, -1.0) * letters,
+				Vector3(OUTLINE_REACH, OUTLINE_REACH, 0.5) * 2.0 * letters)
+		for i in OUTLINE_COPIES:
 			var angle := TAU * i / OUTLINE_COPIES
-			(copy as MeshInstance3D).position = Vector3(cos(angle) * OUTLINE_WIDTH * letters,
-					sin(angle) * OUTLINE_WIDTH * letters, -OUTLINE_BEHIND * letters)
-			(copy as MeshInstance3D).visible = Settings.mixed_reality
-			i += 1
+			outline.multimesh.set_instance_transform(i, Transform3D(Basis(),
+					Vector3(cos(angle), sin(angle), 0.0) * OUTLINE_WIDTH * letters))
 
 ## A one-line label of letters height metres, centred on its spot.
 func _label(panel: Node3D, spot: Vector3, material: BaseMaterial3D) -> MeshInstance3D:
