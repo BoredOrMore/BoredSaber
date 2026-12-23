@@ -49,7 +49,9 @@ void vertex() {
 	float side_len = length(side);
 	side = side_len > 1e-4 ? side / side_len : vec3(1.0, 0.0, 0.0);
 	float dist = length(to_cam);
-	float pixel = 2.0 * dist / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+	// abs: the renderer draws every image but the headset's own upside down, where this is negative; without it far bars
+	// lost their least width and broke into dots there (the glow image, desktop captures)
+	float pixel = 2.0 * dist / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	glow_pass = CAMERA_VISIBLE_LAYERS == GLOW_LAYER ? 1.0 : 0.0;
 	float w = (debug_view & 4) != 0 ? 0.0 : max(width, (glow_pass > 0.5 ? GLOW_MIN_PIXELS : min_pixels) * pixel * 4.0);
 	vec3 world = center + side * VERTEX.x * w;

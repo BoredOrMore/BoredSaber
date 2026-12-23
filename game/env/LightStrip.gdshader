@@ -32,7 +32,7 @@ void vertex() {
 	float half_width = abs(VERTEX.x) * length(MODEL_MATRIX[0].xyz);
 	if (min_pixels > 0.0 && half_width > 0.0) {
 		float dist = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
-		float pixel = 2.0 * dist / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+		float pixel = 2.0 * dist / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 		widened = max(1.0, 0.5 * min_pixels * pixel / half_width);
 		VERTEX.x *= widened;
 	}
