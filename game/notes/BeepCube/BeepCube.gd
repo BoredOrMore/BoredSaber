@@ -145,7 +145,7 @@ func make_chain_head() -> void:
 	chain_head = true
 
 func on_miss() -> void:
-	Scoreboard.bad_cut(global_transform.origin+Vector3(0,0,-3.5), lane_rotation, "miss")
+	Scoreboard.bad_cut(miss_place(), lane_rotation, "miss")
 	hide_cube()
 	release()
 

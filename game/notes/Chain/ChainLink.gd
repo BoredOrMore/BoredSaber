@@ -156,7 +156,7 @@ func cut(saber: LightSaber, _cut_speed: Vector3, cut_plane: Plane, _controller: 
 	return quality
 
 func on_miss() -> void:
-	Scoreboard.bad_cut(transform.origin, lane_rotation, "miss", Scoreboard.chain_link_best_score())
+	Scoreboard.bad_cut(miss_place(), lane_rotation, "miss", Scoreboard.chain_link_best_score())
 	hide_cube()
 	release()
 

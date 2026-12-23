@@ -46,6 +46,17 @@ func _ready() -> void:
 			"a short approach doesn't sound perfect")
 	check(near.call(Scoreboard.cut_quality(Constants.TARGET_PRESWING_ANGLE * 2.0, 1.0), 1.0),
 			"a longer approach than full gives no more")
+	# where a MISS shows: 3.5 m back up the note's own lane, whichever way it is turned
+	for angle: float in [0.0, PI / 2.0, -PI / 4.0]:
+		var note := Cuttable.new()
+		add_child(note)
+		note.transform.origin = Vector3(0.6, 1.0, Constants.MISS_Z - Constants.HIT_PLANE_Z)
+		var before := note.lane_z()
+		note.add_lane_rotation(angle)
+		note.transform.origin = note.miss_place()
+		check(near.call(note.lane_z(), before - Cuttable.MISS_BACK),
+				"a lane turned %d degrees shows its MISS ahead of the player (at %.2f m)" % [roundi(rad_to_deg(angle)), note.lane_z()])
+		note.free()
 	var off45 := BeepCube.angle_accuracy(up, Vector3(1, -1, 0), false)
 	check(near.call(off45, (sqrt(0.5) - BeepCube.GOOD_CUT_DOT) / (1.0 - BeepCube.GOOD_CUT_DOT)),
 			"45 degrees off counts in part (got %.3f)" % off45)

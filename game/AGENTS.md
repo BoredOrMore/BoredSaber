@@ -42,7 +42,7 @@ constraints apply here unchanged.
   quality (`Scoreboard.cut_quality`: approach and centre, known at once), which picks its sound (`DefaultSaber.hit`)
   and, for notes, its vibration (`BeepCube.*_RUMBLE*`); a mistake (0) plays only its own sound.
 - Miss: `Cuttable._physics_process` calls `on_miss()` past `Constants.MISS_Z`; cubes/links report
-  `bad_cut("miss")`, bombs just release.
+  `bad_cut("miss")` at `miss_place()` (back up their own lane, so 90/360 lanes and links show it ahead), bombs just release.
 - Walls: `PlayerHead` `area_entered/exited` (group `wall`) -> `_in_wall`, `Scoreboard.enter_wall()`
   / `exit_wall()`; `_check_and_update_saber()` keeps calling `enter_wall()` while walled.
 - Stage switch: a pick in the song menu (`Settings.environment`) goes through `_switch_stage_in_black` (fade down
