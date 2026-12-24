@@ -17,7 +17,33 @@ Autoloads (`project.godot` `[autoload]`): `Utils`, `MixedReality`, `Highscores`,
   pick an environment by genre offline (`EventDriver.map_environment`), and the song menu can filter by them; it holds
   the `STYLES` / `GENRES` both filter panels offer. An AI-made map (BeatSaver's `automapper`) keeps `AI_TAG` with its
   tags (`tags_from`, also on download), so both song lists put `AI_MARK` "AI · " before its name and the song menu " (AI)" after its mapper (`is_ai`).
-- `MixedReality.gd` (autoload) - `set_mixed_reality(mr)`: passthrough on/off plus floor/HUD material tweaks.
+- `MixedReality.gd` (autoload) - `set_mixed_reality(mr)`: passthrough on/off plus floor/HUD material tweaks. Turning
+  mixed reality on opens a portal floating `MRPortal.FLOATING_PORTAL_DISTANCE` (10 m) ahead along the track, put back
+  by `play_space_moved` each time `BeepSaber_Game.recenter` moves the origin (at start, from Settings and on the
+  headset's recenter; placed once, its rim rode the origin away and its mask stayed behind: Bored saw it at 6 m,
+  2026-11-03). The room scan (PICO's room API through a native plugin, a room setup panel and the room's outline) was
+  dropped (Bored, 2026-11-19); it is in the history before that date. Each portal (`_show_portals`): a
+  `PortalRim.gdshader` quad under `XROrigin3D`, the mask globals of `game/env/portal_mask.gdshaderinc`, and `MRSpace`
+  under `/root/BeepSaber`; closing them sets the mask count to 0. The rim draws first among see-through things
+  (`RENDER_PRIORITY_MIN`), so the HUD stays over its glow. The rim's colour (right note colour) is UNTUNED. In mixed
+  reality the platform's floor and border bars (`StandingGround/Node3D`) are hidden (Bored, 2026-11-03: keep the
+  player's room free; only the track's two light strips show in it).
+  On a 90/360 map (Bored, 2026-11-03, plan https://claude.ai/artifact/GqhUBQWfZBUYyL2yDMg7ag) `follow_map`, called each
+  frame from `GameStatePlaying._process_map`, opens a floating portal toward each direction objects are coming from
+  (`MRPortal.map_turns` timeline, from the spawn look-ahead plus `PORTAL_OPEN_SECONDS` until the last object passes
+  the player), directions within `MRPortal.PORTAL_TURN_MERGE` (30°) sharing one widened portal, at most
+  `MAX_PORTALS`; `_process` grows and shrinks each from its centre over `PORTAL_OPEN_SECONDS` and glides its edges to
+  the lanes it takes over `PORTAL_GLIDE_SECONDS` (both UNTUNED; Bored: shrink smoothly), so the room
+  stays clear where nothing comes. `BeepSaber_Game._transition_game_state` calls `stop_following_map` when the map is
+  no longer on (not Playing, Paused or PracticeHold), which puts the one portal ahead back. Maps whose lanes don't turn
+  keep the one portal.
+- `MRPortal.gd` (class `MRPortal`, all static) - where the portals stand: `floating_portal` stands one ahead, from the
+  floor `FLOATING_PORTAL_HEIGHT` up and across the curbs (never narrower than the notes' corridor of four lanes and
+  three rows plus `PORTAL_NOTE_REACH`), so walls, arcs and bombs come in through it (Bored, 2026-11-03), grown at each
+  song start in mixed reality to take every object of the map (`map_extent`, via `MixedReality.fit_portal_to_map` from
+  `BeepSaber_Game._start_map`; skipped outside mixed reality); `map_turns` and `turn_portals` (tested in
+  `tests/test_mr_portal.gd`) give a 90/360 map's directions and the portals that take them; `portal_mask_transform`
+  gives the portal mask's world-to-hole transform. Size constants UNTUNED.
 - `PlayCountTable.gd` (autoload `PlayCount`) - play counts, favourite flag, last difficulty per map.
 - `HighscoreTable/HighscoreTable.gd` (autoload `Highscores`) - top-10 records per map + modifier set.
   Tested by `tests/test_highscores.gd`.
@@ -25,7 +51,10 @@ Autoloads (`project.godot` `[autoload]`): `Utils`, `MixedReality`, `Highscores`,
 - `CollisionLayerConstants.gd` - `*_bit` / `*_mask` physics layer constants.
 - `ScenePool/` - `ScenePool` (`presize`, `acquire`, signal `new_scene_instanced`) and `PooledNode3D` (`release`).
 - `UIRaycast/` - `UIRaycast` laser pointer, `UIRaycastTarget.gd` (Area3D base), `UIRaycastButton` (3D button, `pressed`/`released`).
-- `SwingableRayCast/` - `SwingableRayCast`: saber ray plus swept sub-rays, signal `area_collided`.
+- `SwingableRayCast/` - `SwingableRayCast`: saber ray plus swept sub-rays, signal `area_collided(area, from_inside)`.
+  All rays hit from inside (`hit_from_inside`); `from_inside` is true when a ray started in the area (no normal), and
+  `LightSaber._handle_area_collided` keeps those only for its own notes and chain links, while the tip moves `INSIDE_HIT_MIN_SPEED` or faster (2026-11-18: rays starting in a
+  note's 1 m deep box, the hand or the blade's lower part, were skipped by Godot, so visible hits didn't count).
 - `SongUploader/` - `SongUploader` HTTP server (`prompt.html`, `style.css` are served as-is).
 - `webxr/webxr_initializer.*` - "Enter VR" button for the Web export.
 - `BackgroundImgLoader.gd` - threaded cover loader (`load_texture`), max 10 threads by default. Requests with a list row
@@ -92,7 +121,7 @@ Autoloads (`project.godot` `[autoload]`): `Utils`, `MixedReality`, `Highscores`,
 - `SongUploader` listens on port 45800 (`song_uploader.gd:7,24`) and serves each connection synchronously in
   `_process` with busy-wait loops (`:53-60,78-80`): an upload stalls frames, and the header loop has no disconnect
   check. Uploads are saved by magic bytes to `APPDATA_PATH` `Songs/*.zip` or `Backgrounds/*.jpg|png` (`:170-180`).
-- `MixedReality` reaches nodes by absolute `/root/BeepSaber/...` paths (`MixedReality.gd:19-39`); renaming those
+- `MixedReality` reaches nodes by absolute `/root/BeepSaber/...` paths (`MixedReality.gd:19-35`); renaming those
   nodes in `BeepSaber_Game.tscn` breaks it at runtime.
 - `HTTPRequestPool` re-issues a queued request through `request()`, which assigns a new token (`HTTPRequestPool.gd:55-58`).
 

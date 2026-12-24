@@ -10,11 +10,7 @@ extends Node3D
 
 const SKY_SHADER := preload("res://game/env/MRSpaceSky.gdshader")
 const DUST_SHADER := preload("res://game/env/MRSpaceDust.gdshader")
-## the sky sphere's radius (outside the cloud sea's 980 m, inside the camera's 1024 m far plane) and its segments
-## round and rings up
-const SKY_RADIUS := 1000.0
-const SKY_SEGMENTS := 32
-const SKY_RINGS := 16
+const SEA_SHADER := preload("res://game/env/MRSpaceCloudSea.gdshader")
 ## how far the cloud sea sits below where Monolith puts it (its bowl's floor about 57 m down, its far rim about +30 m
 ## up), in metres
 const SEA_DROP := 110.0
@@ -30,26 +26,36 @@ const DUST_SEED := 7
 const NOTE_PATH_HALF_WIDTH := 6.0
 const NOTE_PATH_Y := Vector2(-5.0, 30.0)
 const NOTE_PATH_REACH := 320.0
+## the sky's baked cube map: pixels along each face's side (a pixel spans about 0.18 degrees, the headset's about 0.05:
+## only soft layers are baked, the stars stay sharp and live)
+const BAKE_SIZE := 512
+
+## The sky's material, its windows (one per portal, show_windows), the cloud sea and the dust.
+var _sky_material: ShaderMaterial
+## The sky cut down to a flat colour, made the first time DebugView asks for it (show_parts).
+var _flat_sky_material: ShaderMaterial
+var _windows: Array[MeshInstance3D] = []
+var _window_count := 0
+var _sea: MonolithCloudSea
+var _dust: MultiMeshInstance3D
+## Whether the sky may show once baked (show_parts).
+var _sky_wanted := true
+## Whether the sky's cube map is baked.
+var _baked := false
 
 ## Builds the sky, the cloud sea and the dust.
 func _ready() -> void:
-	var sky := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = SKY_RADIUS
-	sphere.height = SKY_RADIUS * 2.0
-	sphere.radial_segments = SKY_SEGMENTS
-	sphere.rings = SKY_RINGS
-	sky.mesh = sphere
-	var sky_material := ShaderMaterial.new()
-	sky_material.shader = SKY_SHADER
-	sky.material_override = sky_material
-	sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	sky.extra_cull_margin = SKY_RADIUS
-	add_child(sky)
+	_sky_material = ShaderMaterial.new()
+	_sky_material.shader = SKY_SHADER
+	_bake_sky()
 	var sea := MonolithCloudSea.new()
 	sea.position.y = -SEA_DROP
 	sea.brightness = SEA_BRIGHTNESS
+	# first among the see-through things, before the portals' rims (MixedReality), the walls and the arcs
+	sea.body_shader = SEA_SHADER
+	sea.body_priority = Material.RENDER_PRIORITY_MIN
 	add_child(sea)
+	_sea = sea
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.mesh = QuadMesh.new()
@@ -64,6 +70,81 @@ func _ready() -> void:
 	dust.material_override = dust_material
 	dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(dust)
+	_dust = dust
+
+## Bakes the sky's fixed layers into the cube map its shader reads (MRSpaceSky.gdshader), one face a frame, then
+## shows the sky's windows.
+func _bake_sky() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(BAKE_SIZE, BAKE_SIZE)
+	viewport.own_world_3d = true
+	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var camera := Camera3D.new()
+	viewport.add_child(camera)
+	var face := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2.0, 2.0)
+	face.mesh = quad
+	# in front of the camera so it isn't culled; the shader places it over the whole screen
+	face.position = Vector3(0.0, 0.0, -1.0)
+	var bake_material := ShaderMaterial.new()
+	bake_material.shader = SKY_SHADER
+	face.material_override = bake_material
+	viewport.add_child(face)
+	add_child(viewport)
+	var images: Array[Image] = []
+	for i in 6:
+		bake_material.set_shader_parameter(&"bake_face", i)
+		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		await RenderingServer.frame_post_draw
+		images.append(viewport.get_texture().get_image())
+	viewport.queue_free()
+	var cube := Cubemap.new()
+	var error := cube.create_from_images(images)
+	assert(error == OK, "the sky's bake makes a cube map")
+	_sky_material.set_shader_parameter(&"baked", cube)
+	_baked = true
+	_show_sky()
+
+
+## Puts a sky window over each portal: `places` are the portals' world transforms (+z out of the room), `sizes` their
+## sizes in metres; the rest are hidden.
+func show_windows(places: Array[Transform3D], sizes: Array[Vector2]) -> void:
+	while _windows.size() < places.size():
+		var window := MeshInstance3D.new()
+		window.mesh = QuadMesh.new()
+		window.material_override = _sky_material
+		window.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(window)
+		_windows.append(window)
+	for i in places.size():
+		_windows[i].global_transform = places[i].scaled_local(Vector3(sizes[i].x, sizes[i].y, 1.0))
+	_window_count = places.size()
+	_show_sky()
+
+
+## Shows the windows in use while the sky is baked and wanted.
+func _show_sky() -> void:
+	for i in _windows.size():
+		_windows[i].visible = i < _window_count and _baked and _sky_wanted
+
+
+## Shows or hides the sky (once baked), the cloud sea and the dust, and draws the sky flat, to measure each one's cost
+## (DebugView).
+func show_parts(sky: bool, sea: bool, dust: bool, flat_sky: bool) -> void:
+	_sky_wanted = sky
+	_show_sky()
+	if flat_sky and not _flat_sky_material:
+		var flat := Shader.new()
+		# the fragment is the shader's last function: its body goes under a constant false, which the compiler drops
+		flat.code = SKY_SHADER.code.replace("void fragment() {", "void fragment() {\n\tALBEDO = vec3(0.05);\n\tif (false) {") + "}\n"
+		_flat_sky_material = ShaderMaterial.new()
+		_flat_sky_material.shader = flat
+	for window in _windows:
+		window.material_override = _flat_sky_material if flat_sky else _sky_material
+	_sea.visible = sea
+	_dust.visible = dust
+
 
 ## Where the dust points float: spread through the shell between DUST_NEAR and DUST_FAR, none in the notes' path.
 static func _dust_places() -> Array[Vector3]:

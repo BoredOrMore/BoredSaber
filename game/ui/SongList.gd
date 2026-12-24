@@ -14,6 +14,14 @@ const ROW_HEIGHT := 76.0
 const COVER_SIZE := 72
 const ROW_PADDING := 2.0
 const ROW_SEPARATION := 6
+## A favourite's star at a row's right end, in px, and the gap before it (the icons' 36 px, a little smaller than
+## the 72 px cover beside the 28 px name).
+const STAR_SIZE := 32
+const STAR_GAP := 12
+const STAR_ICON := preload("res://game/ui/icons/star-filled.svg")
+## The artist under a row's name, in px: smaller and muted (white on the selected row's blue, where muted grey reads
+## at 2.7:1); 28 + 22 px lines fit the 72 px inside a row.
+const ARTIST_FONT_SIZE := 22
 ## How long scrolling to a row takes (eased, so the list never snaps).
 const GLIDE_SECONDS := 0.18
 
@@ -44,19 +52,20 @@ func _ready() -> void:
 	add_child(_content)
 	resized.connect(_pad_ends)
 
-## Adds a row (reusing a hidden one when there is one) and returns its index.
-func add_item(text: String, icon: Texture2D) -> int:
+## Adds a row (reusing a hidden one when there is one) and returns its index: the song's name on top, its artist
+## under it (owner, 2026-11-04: the A–Z order is by name, so the name leads).
+func add_item(title: String, artist: String, icon: Texture2D) -> int:
 	var index := _count
 	_count += 1
 	var row: Button
 	if index < _rows.get_child_count():
 		row = _row(index)
 		row.visible = true
-		for state: StringName in [&"font_color", &"font_hover_color", &"font_focus_color", &"font_pressed_color", &"font_hover_pressed_color"]:
-			row.remove_theme_color_override(state)
+		_star(index).visible = false
 	else:
 		row = _new_row(index)
-	row.text = text
+	_title(index).text = title
+	_artist(index).text = artist
 	row.icon = icon
 	_style_row(index)
 	return index
@@ -65,11 +74,37 @@ func add_item(text: String, icon: Texture2D) -> int:
 func _new_row(index: int) -> Button:
 	var row := Button.new()
 	row.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	row.clip_text = true
-	row.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.custom_minimum_size.y = ROW_HEIGHT
 	row.add_theme_constant_override(&"icon_max_width", COVER_SIZE)
 	row.add_theme_constant_override(&"h_separation", get_theme_constant(&"h_separation", &"ItemList"))
+	var star := TextureRect.new()
+	star.texture = STAR_ICON
+	star.modulate = Constants.FAVORITE_COLOR
+	star.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	star.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	star.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	star.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	star.offset_left = -STAR_SIZE - STAR_GAP
+	star.offset_right = -STAR_GAP
+	star.offset_top = -STAR_SIZE / 2.0
+	star.offset_bottom = STAR_SIZE / 2.0
+	star.visible = false
+	row.add_child(star)
+	# the name and artist right of the cover, placed by _style_row; presses go through to the row
+	var lines := VBoxContainer.new()
+	lines.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lines.alignment = BoxContainer.ALIGNMENT_CENTER
+	lines.add_theme_constant_override(&"separation", 0)
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for font_size: int in [get_theme_default_font_size(), ARTIST_FONT_SIZE]:
+		var line := Label.new()
+		line.add_theme_font_size_override(&"font_size", font_size)
+		line.clip_text = true
+		line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lines.add_child(line)
+	(lines.get_child(0) as Label).add_theme_font_override(&"font", get_theme_font(&"font", &"Button"))
+	row.add_child(lines)
 	row.pressed.connect(func() -> void:
 		select(index)
 		item_selected.emit(index))
@@ -102,11 +137,19 @@ func deselect_all() -> void:
 func set_item_icon(index: int, icon: Texture2D) -> void:
 	_row(index).icon = icon
 
-## Text colour of a row (favourites are yellow).
-func set_item_custom_fg_color(index: int, color: Color) -> void:
-	var row := _row(index)
-	for state: StringName in [&"font_color", &"font_hover_color", &"font_focus_color", &"font_pressed_color", &"font_hover_pressed_color"]:
-		row.add_theme_color_override(state, color)
+## Marks a row as a favourite: a filled star at its right end, the name ending before it.
+func set_item_favorite(index: int, favorite: bool) -> void:
+	_star(index).visible = favorite
+	_style_row(index)
+
+func _star(index: int) -> TextureRect:
+	return _row(index).get_child(0) as TextureRect
+
+func _title(index: int) -> Label:
+	return _row(index).get_child(1).get_child(0) as Label
+
+func _artist(index: int) -> Label:
+	return _row(index).get_child(1).get_child(1) as Label
 
 ## Glides the selected row to the middle when it is out of view (a song selected by search or a rebuilt list).
 func ensure_current_is_visible() -> void:
@@ -183,6 +226,10 @@ func _view_height() -> float:
 	var panel := get_theme_stylebox(&"panel")
 	return size.y - panel.content_margin_top - panel.content_margin_bottom
 
+## How many whole rows the list shows at once (a screen, for the thumbstick's jumps).
+func rows_in_view() -> int:
+	return maxi(floori((_view_height() + ROW_SEPARATION) / (ROW_HEIGHT + ROW_SEPARATION)), 1)
+
 ## Room above the first row and below the last for either to sit in the middle.
 func _pad_ends() -> void:
 	var pad := maxf(0.0, (_view_height() - ROW_HEIGHT) / 2.0)
@@ -200,6 +247,13 @@ func _style_row(index: int) -> void:
 		box.content_margin_bottom = ROW_PADDING
 	plain.content_margin_left = selected.content_margin_left
 	plain.content_margin_right = selected.content_margin_right
+	if _star(index).visible:
+		for box: StyleBox in [selected, hover, plain]:
+			box.content_margin_right += STAR_SIZE + STAR_GAP
+	var lines := row.get_child(1) as Control
+	lines.offset_left = plain.content_margin_left + COVER_SIZE + row.get_theme_constant(&"h_separation")
+	lines.offset_right = -plain.content_margin_right
+	_artist(index).add_theme_color_override(&"font_color", Constants.UI_TEXT if index == _selected else Constants.UI_TEXT_MUTED)
 	row.add_theme_stylebox_override(&"normal", selected if index == _selected else plain)
 	row.add_theme_stylebox_override(&"hover", selected if index == _selected else hover)
 	row.add_theme_stylebox_override(&"pressed", selected)

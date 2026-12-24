@@ -114,6 +114,12 @@ const HUD_RING_SIZE := 1.5
 const HUD_RING := Vector2(0.0, 0.15)
 const HUD_MULTIPLIER_HEIGHT := 0.2
 const HUD_TIME := Vector3(0.0, -0.3, 0.11)
+## mixed reality: a black outline round every HUD text so it reads against the room (owner, 2026-11-04), made of
+## OUTLINE_COPIES black copies of the text around it, OUTLINE_WIDTH of its letters' height out and OUTLINE_BEHIND
+## behind. Untuned.
+const OUTLINE_COPIES := 8
+const OUTLINE_WIDTH := 0.06
+const OUTLINE_BEHIND := 0.02
 
 # the score and the combo keep their nodes in BeepSaber_Game.tscn (other scripts find them by path)
 var _point_label: MeshInstance3D
@@ -146,6 +152,8 @@ var _grade_size := 1.0
 var _rumble_wait := 0.0
 var _rumble_boost := 0.0
 var _time_label: MeshInstance3D
+## the black outline's material, shared by every copy (_add_outline)
+var _outline_material := StandardMaterial3D.new()
 
 func _init(point_label: MeshInstance3D, combo: ComboHud, percent_indicator: PercentIndicator) -> void:
 	name = "Hud"
@@ -188,6 +196,12 @@ func _ready() -> void:
 		(label.mesh as TextMesh).font = NUMBER_FONT
 		(label.mesh as TextMesh).pixel_size *= NUMBER_FONT_SCALE
 	_combo.ring.reparent(_right)
+	_outline_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_outline_material.disable_fog = true
+	_outline_material.albedo_color = Color.BLACK
+	for label: MeshInstance3D in [_point_label, _combo, _caption, _accuracy_label, _grade_label, _time_label,
+			_combo.multiplier_label]:
+		_add_outline(label)
 	_combo.set_multiplier_height(HUD_MULTIPLIER_HEIGHT / HUD_RING_SIZE)
 	# the ring under the score now shows as the accuracy line and the grade beside it
 	_percent_indicator.visible = false
@@ -226,6 +240,7 @@ func place(eye := HUD_EYE) -> void:
 				Vector3(HUD_RING.x, HUD_RING.y, 0.0))
 		_caption.position = Vector3(HUD_COMBO_CAPTION.x, HUD_COMBO_CAPTION.y, 0.0)
 		_time_label.position = Vector3(HUD_TIME.x, HUD_TIME.y, 0.0)
+	_place_outlines()
 	_combo.rest_at(_combo.position)
 	_placed = [_left.global_transform, _right.global_transform, _point_label.global_transform, _combo.global_transform]
 	_following = false
@@ -293,6 +308,9 @@ func _set_far(on: bool) -> void:
 		material.render_priority = FAR_RENDER_PRIORITY if on else 0
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if on else BaseMaterial3D.TRANSPARENCY_DISABLED
 	(_combo.ring.material_override as ShaderMaterial).render_priority = FAR_RENDER_PRIORITY if on else 0
+	# the outline drawn just before the far text it rings, over the walls too
+	_outline_material.render_priority = FAR_RENDER_PRIORITY - 1 if on else 0
+	_outline_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if on else BaseMaterial3D.TRANSPARENCY_DISABLED
 
 ## Where the far cluster's centre (the score) sits: FAR_DISTANCE from the eye over the lane, facing it, its lowest line
 ## FAR_MARGIN_DEG over the top of notes reaching `top` metres up (never below level: farther notes come closer to it).
@@ -393,9 +411,9 @@ func _collect_shown(node: Node, materials: Dictionary, rings: Dictionary, labels
 func show_points(points: int, played: int, length: int, accuracy: float) -> void:
 	_set_text(_point_label, "" if Map.practice else _grouped(points))
 	_set_text(_time_label, "%s / %s" % [_clock(clampi(played, 0, length)), _clock(length)])
-	# the percent climbs from 0 through the song (Scoreboard.song_progress); the grade still follows the accuracy.
-	# Practice shows the accuracy itself (owner's choice 3A, 2026-10-30): its runs are parts, never the whole song
-	_set_text(_accuracy_label, "%.1f%%" % ((accuracy if Map.practice else Scoreboard.song_progress()) * 100.0))
+	# the accuracy so far, Beat Saber's live relative score: points over the most the notes so far could have given at
+	# an unbroken combo (owner, 2026-11-04: the percent climbing from 0 through the song said how far in, not how well)
+	_set_text(_accuracy_label, "%.1f%%" % (accuracy * 100.0))
 	var grade := shown_grade(accuracy, Scoreboard._notes_scored)
 	_set_text(_grade_label, grade)
 	var material := _grade_label.material_override as BaseMaterial3D
@@ -507,6 +525,35 @@ static func _grouped(value: int) -> String:
 static func _clock(seconds: int) -> String:
 	@warning_ignore("integer_division")
 	return "%d:%02d" % [seconds / 60, seconds % 60]
+
+## Gives `label` its outline: OUTLINE_COPIES black copies sharing its text mesh (so they follow its text and size),
+## hidden until _place_outlines.
+func _add_outline(label: MeshInstance3D) -> void:
+	for i in OUTLINE_COPIES:
+		var copy := MeshInstance3D.new()
+		copy.name = "Outline%d" % i
+		copy.mesh = label.mesh
+		copy.material_override = _outline_material
+		copy.layers = _point_label.layers
+		copy.visible = false
+		label.add_child(copy)
+
+## Shows the outlines in mixed reality, each copy OUTLINE_WIDTH of its text's letter height out round it and
+## OUTLINE_BEHIND behind.
+func _place_outlines() -> void:
+	for label: MeshInstance3D in [_point_label, _combo, _caption, _accuracy_label, _grade_label, _time_label,
+			_combo.multiplier_label]:
+		var mesh := label.mesh as TextMesh
+		var letters := mesh.pixel_size * mesh.font_size
+		var i := 0
+		for copy in label.get_children():
+			if not copy.name.begins_with("Outline"):
+				continue
+			var angle := TAU * i / OUTLINE_COPIES
+			(copy as MeshInstance3D).position = Vector3(cos(angle) * OUTLINE_WIDTH * letters,
+					sin(angle) * OUTLINE_WIDTH * letters, -OUTLINE_BEHIND * letters)
+			(copy as MeshInstance3D).visible = Settings.mixed_reality
+			i += 1
 
 ## A one-line label of letters height metres, centred on its spot.
 func _label(panel: Node3D, spot: Vector3, material: BaseMaterial3D) -> MeshInstance3D:

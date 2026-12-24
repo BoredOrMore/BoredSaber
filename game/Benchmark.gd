@@ -59,6 +59,28 @@ const CUTS := "cuts"
 ## (the scripts' time, the render thread's and the GPU's that frame, to tell a slow script from a shader built on first
 ## draw), and the switch's own call as "BENCH switch <ms>". Run it right after launching the game.
 const STAGES := "stages"
+## The flag file's mode for the stage's parts (tools/bench.sh --only parts): in a song on the player's stage, all on,
+## then each of PARTS left out in turn (DebugView), all on again half way and last, PARTS_SONG_SECONDS each; a part's
+## cost is the all-on phases next to it minus its own.
+const PARTS_MODE := "parts"
+const PARTS_SONG_SECONDS := 15.0
+const PARTS := [["walls", DebugView.WALLS], ["plain_notes", DebugView.PLAIN_NOTES], ["lasers", DebugView.LASERS],
+	["rings", DebugView.RINGS], ["flat_scenery", DebugView.FLAT_SCENERY], ["sky", DebugView.SKY], ["dust", DebugView.DUST],
+	["sabers", DebugView.HIDE_SABERS], ["reflection", DebugView.NO_REFLECTION], ["glow", DebugView.GLOW_OFF],
+	["msaa", DebugView.MSAA_OFF]]
+## The flag file's mode for mixed reality's parts (tools/bench.sh --only mr): mixed reality turned on for the whole run
+## (the portal floats ahead, no room scan) and, in a song, each of MR_PARTS left out in turn (DebugView's mixed-reality
+## cycle), all on first and last, PARTS_SONG_SECONDS each; mixed reality is put back at the end.
+const MR_MODE := "mr"
+const MR_PARTS := [["sky", DebugView.MR_NO_SKY], ["sea", DebugView.MR_NO_SEA], ["dust", DebugView.MR_NO_DUST],
+	["world", DebugView.MR_NO_SKY | DebugView.MR_NO_SEA | DebugView.MR_NO_DUST], ["reflection", DebugView.NO_REFLECTION],
+	["notes_plain", DebugView.PLAIN_NOTES], ["walls", DebugView.WALLS], ["sabers", DebugView.HIDE_SABERS],
+	["sky_stars", DebugView.MR_SKY_NO_STARS], ["sky_meteors", DebugView.MR_SKY_NO_METEORS],
+	["sky_planets", DebugView.MR_SKY_NO_PLANETS], ["sky_glow", DebugView.MR_SKY_NO_GLOW],
+	["sky_baked", DebugView.MR_SKY_NO_BAKED], ["sky_live", DebugView.MR_SKY_NO_STARS | DebugView.MR_SKY_NO_METEORS
+		| DebugView.MR_SKY_NO_PLANETS | DebugView.MR_SKY_NO_GLOW | DebugView.MR_SKY_NO_BAKED], ["sky_flat", DebugView.MR_SKY_FLAT]]
+## True once the mr mode turned mixed reality on, so the end of the run turns it off again.
+var _turned_on_mr := false
 const STAGE_SECONDS := 6.0
 const HITCH_SECONDS := 0.025
 var _hitch_phase := ""
@@ -151,6 +173,13 @@ func _stage_parts(off: String) -> void:
 	var views := {"scenery": DebugView.RINGS, "shading": DebugView.FLAT_SCENERY}
 	RenderingServer.global_shader_parameter_set(&"debug_view", views.get(off, 0))
 
+## Turns mixed reality on for the mr mode's phases, once.
+func _mixed_reality_on() -> void:
+	if not Settings.mixed_reality:
+		_turned_on_mr = true
+		Settings.mixed_reality = true
+		MixedReality.set_mixed_reality(true)
+
 ## Shows stage `id` in the song menu and logs the phase's long frames under `phase_name` (the stages mode).
 func _show_stage(id: String, phase_name: String) -> void:
 	_hitch_phase = phase_name
@@ -174,9 +203,12 @@ func _fire_cuts(t: float) -> void:
 		game.cut_flash.flash(at, CUTS_SWING, Map.color_left if side < 0.0 else Map.color_right, Vector3.RIGHT,
 			Transform3D(Basis(), at), AABB(-Vector3.ONE * CUTS_NOTE_HALF, Vector3.ONE * CUTS_NOTE_HALF * 2.0))
 
-## Sets the benchmark-only DebugView bits to `bits` (the reflection mode), leaving the rest of the flags alone.
+## Sets the DebugView bits the benchmark uses (the reflection and parts modes) to `bits`, leaving the rest of the flags
+## alone.
 func _set_debug_bits(bits: int) -> void:
 	var mask := DebugView.NO_REFLECTION | DebugView.FORCE_SWEEP
+	for part: Array in PARTS + MR_PARTS:
+		mask |= part[1] as int
 	if DebugView.flags & mask != bits:
 		DebugView.flags = (DebugView.flags & ~mask) | bits
 
@@ -238,6 +270,30 @@ func _phases(mode: String) -> Array:
 			var bits: int = step[1]
 			phases.append(["classic_%s_song" % step[0], func(_t: float) -> void: _set_debug_bits(bits), classic,
 				FOG_SONG_SECONDS, true])
+		return phases
+	if mode == PARTS_MODE:
+		var steps := [["all_on", 0]]
+		for i in PARTS.size():
+			steps.append(["no_" + PARTS[i][0], PARTS[i][1]])
+			if i == floori(PARTS.size() / 2.0):
+				steps.append(["all_on_again", 0])
+		steps.append(["all_on_last", 0])
+		var phases := []
+		for step: Array in steps:
+			var bits: int = step[1]
+			phases.append(["%s_song" % step[0], func(_t: float) -> void: _set_debug_bits(bits), Callable(),
+				PARTS_SONG_SECONDS, true])
+		return phases
+	if mode == MR_MODE:
+		var steps := [["mr_all_on", 0]]
+		for part: Array in MR_PARTS:
+			steps.append(["mr_no_" + part[0], part[1]])
+		steps.append(["mr_all_on_last", 0])
+		var phases := []
+		for step: Array in steps:
+			var bits: int = step[1]
+			phases.append(["%s_song" % step[0], func(_t: float) -> void: _set_debug_bits(bits), _mixed_reality_on,
+				PARTS_SONG_SECONDS, true])
 		return phases
 	if mode == STAGES:
 		var phases := []
@@ -400,6 +456,9 @@ func run(mode := "") -> void:
 	LowResGlow.upsample = "pass"
 	game._apply_glow()
 	game.get_viewport().msaa_3d = Settings.msaa_mode()
+	if _turned_on_mr:
+		Settings.mixed_reality = false
+		MixedReality.set_mixed_reality(false)
 	Settings.save()
 	DirAccess.remove_absolute(Constants.APPDATA_PATH + BACKUP_FILE)
 	# the render scale only at the end: each change makes the runtime remake its eye buffers

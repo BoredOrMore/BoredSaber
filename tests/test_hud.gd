@@ -53,6 +53,8 @@ func _ready() -> void:
 			and Hud.shown_grade(1.0, 30) == "SS" and Hud.shown_grade(0.7, 100) == "A" and Hud.shown_grade(0.7, 10) == "C",
 			"the live grade starts at F and climbs a step every 5 notes, never above the accuracy's grade")
 	await check_fade_out()
+	check_outlines()
+	check_percent()
 	check_turn()
 	check_follow()
 	check_raised()
@@ -105,6 +107,66 @@ func check_fade_out() -> void:
 	check(not rails.visible and float(bar.get_shader_parameter(&"fade")) == 1.0 and rails._icon.modulate.a == 1.0,
 			"after the fade the energy strips are hidden and whole again for the next song")
 	rails.queue_free()
+
+## Builds a HUD from stand-ins: in mixed reality every text has a black outline of copies sharing its text, around it
+## and behind it; outside it the outlines are hidden.
+func check_outlines() -> void:
+	var point_label := MeshInstance3D.new()
+	point_label.mesh = TextMesh.new()
+	point_label.material_override = StandardMaterial3D.new()
+	var combo := ComboHud.new()
+	combo.mesh = TextMesh.new()
+	combo.material_override = StandardMaterial3D.new()
+	var percent := preload("res://game/hud/PercentIndicator.tscn").instantiate() as PercentIndicator
+	for node: Node in [point_label, combo, percent]:
+		add_child(node)
+	var hud := Hud.new(point_label, combo, percent)
+	add_child(hud)
+	var mixed: bool = Settings.mixed_reality
+	var labels: Array[MeshInstance3D] = [point_label, combo, hud._caption, hud._accuracy_label, hud._grade_label,
+			hud._time_label, combo.multiplier_label]
+	for on: bool in [true, false]:
+		Settings.mixed_reality = on
+		hud.place()
+		for label in labels:
+			var copies := label.get_children().filter(func(n: Node) -> bool: return n.name.begins_with("Outline"))
+			var around := Vector2.ZERO
+			var ok := copies.size() == Hud.OUTLINE_COPIES
+			for copy: MeshInstance3D in copies:
+				ok = ok and copy.visible == on and copy.mesh == label.mesh and copy.position.z < 0.0 \
+						and (copy.material_override as BaseMaterial3D).albedo_color == Color.BLACK
+				around += Vector2(copy.position.x, copy.position.y)
+			check(ok and around.length() < 0.0001, "%s: %d black copies of its text behind it, around it, %s" % [
+					label.name, copies.size(), "shown in mixed reality" if on else "hidden outside it"])
+	Settings.mixed_reality = mixed
+	hud.queue_free()
+	for node: Node in [point_label, combo, percent]:
+		node.queue_free()
+
+## Builds a HUD from stand-ins: its percent is the accuracy so far (points over the most the notes so far could give),
+## in a song and in practice alike, not how far through the song it is.
+func check_percent() -> void:
+	var point_label := MeshInstance3D.new()
+	point_label.mesh = TextMesh.new()
+	point_label.material_override = StandardMaterial3D.new()
+	var combo := ComboHud.new()
+	combo.mesh = TextMesh.new()
+	combo.material_override = StandardMaterial3D.new()
+	var percent := preload("res://game/hud/PercentIndicator.tscn").instantiate() as PercentIndicator
+	for node: Node in [point_label, combo, percent]:
+		add_child(node)
+	var hud := Hud.new(point_label, combo, percent)
+	add_child(hud)
+	var practice := Map.practice
+	for on: bool in [false, true]:
+		Map.practice = on
+		hud.show_points(1000, 10, 200, 0.934)
+		var shown := (hud._accuracy_label.mesh as TextMesh).text
+		check(shown == "93.4%", "%s the percent is the accuracy so far (got %s)" % ["in practice" if on else "in a song", shown])
+	Map.practice = practice
+	hud.queue_free()
+	for node: Node in [point_label, combo, percent]:
+		node.queue_free()
 
 ## Builds a HUD from stand-ins and follows a head: still while the head stays inside the deadzone, then easing after
 ## it until close, without overshooting, and still again for a small look back.

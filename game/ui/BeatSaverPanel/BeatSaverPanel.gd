@@ -204,7 +204,6 @@ var _preview_url := ""
 @onready var httpcoverdownload := $CoverDownload as HTTPRequest
 @onready var httpdetailcover := $DetailCoverDownload as HTTPRequest
 @onready var httppreviewdownload := $PreviewDownload as HTTPRequest
-@onready var placeholder_cover := preload("res://game/data/beepsaber_logo.png")
 @onready var goto_maps_by := $gotoMapsBy as Button
 @onready var download_button := $download as Button
 @onready var filter_rows := $FiltersPanel/Rows as VBoxContainer
@@ -227,7 +226,7 @@ var prev_request: BeatSaverRequest
 
 func on_song_list_changed() -> void:
 	for item_index in mini(item_list.item_count, song_data.size()):
-		item_list.set_item_side(item_index, _side_text(song_data[item_index]))
+		item_list.set_item_side(item_index, _side_state(song_data[item_index]), _side_text(song_data[item_index]))
 		item_list.set_item_strip(item_index, _strip(song_data[item_index]))
 	_update_download_button()
 
@@ -262,16 +261,27 @@ static func _row_text(song: BeatSaverSongInfo) -> String:
 	var mode := "" if song.mode == "Standard" else " (%s)" % MainMenu.CHARACTERISTIC_LABELS.get(song.mode, song.mode)
 	return (SongTags.AI_MARK if song.automapper else "") + title + mode
 
-## The end of a map's row: how its download is going, else its length, with "✓" once it is in the library.
+## A map's row end while it waits behind another download.
+const WAITING_TEXT := "Waiting"
+
+## The end of a map's row: downloading while it is in the download queue, owned once in the library, else the icon
+## to get it.
+func _side_state(song: BeatSaverSongInfo) -> BeatSaverList.Side:
+	var hash := song.get_hash()
+	if downloading.any(func(entry: Array) -> bool: return Utils.get_str(entry[1] as Dictionary, "hash", "") == hash):
+		return BeatSaverList.Side.BUSY
+	return BeatSaverList.Side.OWNED if _in_library(song) else BeatSaverList.Side.GET
+
+## The text at a map's row end: its download's percent (first in the queue) or WAITING_TEXT, else its length.
 func _side_text(song: BeatSaverSongInfo) -> String:
 	var hash := song.get_hash()
 	if not downloading.is_empty() and Utils.get_str(downloading[0][1] as Dictionary, "hash", "") == hash:
 		var total := httpdownload.get_body_size()
-		return "↓ %d%%" % (100 * httpdownload.get_downloaded_bytes() / total) if total > 0 else "↓ …"
+		return "%d%%" % (100 * httpdownload.get_downloaded_bytes() / total) if total > 0 else "0%"
 	if downloading.any(func(entry: Array) -> bool: return Utils.get_str(entry[1] as Dictionary, "hash", "") == hash):
-		return "↓ …"
+		return WAITING_TEXT
 	var seconds := int(song.duration)
-	return "%s%d:%02d" % ["✓ " if _in_library(song) else "", seconds / 60, seconds % 60]
+	return "%d:%02d" % [seconds / 60, seconds % 60]
 
 ## Level strips by kind (levels, the player's level, estimated), each one texture shared by every row that shows it.
 var _strip_textures := {}
@@ -290,7 +300,10 @@ func _ready() -> void:
 	_build_filter_chips()
 	UI_AudioEngine.attach_children(self)
 	v_scroll.value_changed.connect(_on_ListV_Scroll_value_changed)
-	_detail_texture = ImageTexture.create_from_image(_sized(placeholder_cover.get_image(), DETAIL_COVER))
+	item_list.download_pressed.connect(func(index: int) -> void:
+		download(song_data[index])
+		_redraw())
+	_detail_texture = ImageTexture.create_from_image(ImageUtils.blank_cover(DETAIL_COVER))
 	cover_rect.texture = _detail_texture
 	
 	var is_web := OS.get_name() == "Web"
@@ -339,6 +352,8 @@ const GENRE_TITLE := "Genre"
 ## Last on the filters page, not a filter: how maps download (Settings.not_music_dl; moved from Settings, owner
 ## 2026-10-31)
 const DOWNLOADS_TITLE := "Downloads"
+## The Include AI maps chip's section, worded as a map's details say it ("Made by AI").
+const MADE_BY_TITLE := "Made by"
 const WITHOUT_MUSIC_TEXT := "Without music"
 
 ## BeatSaver's own filter for maps needing a mod. It takes one such filter at a time, the others ignored (measured
@@ -373,9 +388,11 @@ func _build_filter_chips() -> void:
 	_include_ai.size_flags_horizontal = Control.SIZE_FILL
 	_include_ai.custom_minimum_size.y = FilterChips.CHIP_HEIGHT
 	UI_AudioEngine.attach_button(_include_ai)
+	var ai_section := MenuSection.make(MADE_BY_TITLE)
+	page.add_child(ai_section)
 	var ai_row := HFlowContainer.new()
 	ai_row.add_child(_include_ai)
-	page.add_child(ai_row)
+	ai_section.add_child(ai_row)
 	_level_chips = FilterChips.add_section(page, DIFFICULTY_TITLE, Constants.DIFFICULTY_LEVELS.map(label), pick_level)
 	_length_chips = FilterChips.add_section(page, LENGTH_TITLE,
 		Constants.LENGTH_FILTERS.slice(1).map(func(choice: Array) -> String: return str(choice[1])), pick_length)
@@ -612,13 +629,13 @@ func _get_selected_song() -> BeatSaverSongInfo:
 		return song_data[item_selected]
 	return null
 
-## The logo as a row's cover until the map's own comes: made once and shared; read back from the GPU for each row, a page
+## A blank cover for a row until the map's own comes: made once and shared; read back from the GPU for each row, a page
 ## of them froze dragging the list (owner, 2026-10-28; headset: one second at 20 of 72 frames while scrolling Get songs).
 var _placeholder_image: Image
 
 func _placeholder_row_cover() -> Image:
 	if _placeholder_image == null:
-		_placeholder_image = _sized(placeholder_cover.get_image(), BeatSaverList.COVER_SIZE)
+		_placeholder_image = ImageUtils.blank_cover(BeatSaverList.COVER_SIZE)
 	return _placeholder_image
 
 ## An image as a cover of size px: RGBA8, square, its corners rounded like the song menu's covers.
@@ -735,6 +752,7 @@ static func _parse_page(body: PackedByteArray, speed: float, parsed: Array) -> v
 ## Adds the parsed maps that pass the level filter (an uploader's maps all show) to the list.
 func _add_rows(songs: Array) -> void:
 	var texts := PackedStringArray()
+	var states := PackedByteArray()
 	var sides := PackedStringArray()
 	var covers: Array[Image] = []
 	var strips: Array[Texture2D] = []
@@ -742,12 +760,13 @@ func _add_rows(songs: Array) -> void:
 		if prev_request.type != "uploader" and not song.passes_reaction_filter():
 			continue
 		texts.append(song.row_text)
+		states.append(_side_state(song))
 		sides.append(_side_text(song))
 		covers.append(_placeholder_row_cover())
 		strips.append(_strip(song))
 		_song_index[song.get_hash()] = song_data.size()
 		song_data.append(song)
-	item_list.add_items(texts, sides, covers, strips)
+	item_list.add_items(texts, states, sides, covers, strips)
 
 ## Most items the list fetches pages for on its own while the reaction time filter hides songs.
 const REACTION_FILL_ITEMS := 20
@@ -831,7 +850,7 @@ func _on_ItemList_item_selected(index: int) -> void:
 ## the song menu's side panel with five Standard difficulties (tests/test_menu_layout.gd).
 func _details_text(song: BeatSaverSongInfo) -> String:
 	var muted := Constants.UI_TEXT_MUTED.to_html(false)
-	var text := "[color=#%s]%d%% liked%s%s%s[/color]" % [muted, roundi(song.score * 100.0), " · ★ Staff pick" if song.curated else "",
+	var text := "[color=#%s]%d%% liked%s%s%s[/color]" % [muted, roundi(song.score * 100.0), " · Staff pick" if song.curated else "",
 		AI_DETAIL if song.automapper else "", "" if song.mode == "Standard" else " · " + MainMenu.CHARACTERISTIC_LABELS.get(song.mode, song.mode)]
 	var tag_names := PackedStringArray()
 	for tag in song.tags:
@@ -964,7 +983,7 @@ func _show_details(song: BeatSaverSongInfo) -> void:
 	_song_text.text = _details_text(song) if long else ""
 	StatPills.fill(_level_rows, [] if long else _level_row_controls(song))
 
-## The details with no map picked: a hint where the title goes and the logo for a cover.
+## The details with no map picked: a hint where the title goes and a blank cover.
 func _show_no_song() -> void:
 	if _song_text == null:
 		return
@@ -976,7 +995,7 @@ func _show_no_song() -> void:
 	_details_toggle.visible = false
 	httpdetailcover.cancel_request()
 	_detail_cover_song = null
-	_detail_texture.update(_sized(placeholder_cover.get_image(), DETAIL_COVER))
+	_detail_texture.update(ImageUtils.blank_cover(DETAIL_COVER))
 	label.text = ""
 
 ## Icons in the details' pills, the size of their 22 px text.
@@ -1073,7 +1092,7 @@ func _process(delta: float) -> void:
 	var before := download_button.text
 	_update_download_button()
 	var index: int = _song_index.get(Utils.get_str(downloading[0][1] as Dictionary, "hash", ""), -1)
-	var row_changed := index >= 0 and index < item_list.item_count and item_list.set_item_side(index, _side_text(song_data[index]))
+	var row_changed := index >= 0 and index < item_list.item_count and item_list.set_item_side(index, _side_state(song_data[index]), _side_text(song_data[index]))
 	if download_button.text != before or row_changed:
 		_redraw()
 
@@ -1085,6 +1104,10 @@ func _on_download_button_up() -> void:
 		if main_menu_ref.show_song(song.get_hash()):
 			_hide()
 		return
+	download(song)
+
+## Queues a map's download, once: from the big button under the details or the download icon on its row.
+func download(song: BeatSaverSongInfo) -> void:
 	var hash := song.get_hash()
 	if downloading.any(func(entry: Array) -> bool: return Utils.get_str(entry[1] as Dictionary, "hash", "") == hash):
 		return
@@ -1094,7 +1117,9 @@ func _on_download_button_up() -> void:
 		download_next()
 	label.text = ""
 	_update_download_button()
-	item_list.set_item_side(item_selected, _side_text(song))
+	var index: int = _song_index.get(hash, -1)
+	if index >= 0 and index < item_list.item_count:
+		item_list.set_item_side(index, _side_state(song), _side_text(song))
 
 ## Writes a downloaded song's zip `body` to `zippath`, unpacks it into `song_out_dir` and removes the zip; on a worker
 ## thread. Appends true to `saved` when the zip could be written.

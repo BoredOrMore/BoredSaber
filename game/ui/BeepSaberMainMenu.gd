@@ -47,6 +47,7 @@ const STAR_FILLED_ICON := preload("res://game/ui/icons/star-filled.svg")
 @onready var songs_menu := $SongsMenu as SongList
 @onready var characteristic_row := $DifficultyPicker/CharacteristicRow as HBoxContainer
 @onready var level_row := $DifficultyPicker/LevelRow as HBoxContainer
+@onready var song_meta_label := $SongMeta_Label as Label
 @onready var level_stats := $DifficultyPicker/LevelStats as HFlowContainer
 @onready var delete_button := $MorePanel/Delete_Button as ConfirmButton
 @onready var fail_row := $Modifiers/Fail/FailRow as HBoxContainer
@@ -58,6 +59,7 @@ const STAR_FILLED_ICON := preload("res://game/ui/icons/star-filled.svg")
 @onready var more_mods_rows := $MoreModsPanel/Rows as VBoxContainer
 @onready var favorite_button := $Favorite_Button as Button
 @onready var profile_button := $Profile_Button as Button
+@onready var mixed_reality_button := $MixedReality_Button as Button
 @onready var reset_button := $Modifiers/Header/Reset_Button as Button
 
 @onready var song_preview := $song_prev as SongPreview
@@ -69,7 +71,7 @@ var current_selected := -1
 var _shown_map: MapInfo
 
 enum PlaylistOptions {
-	AllSongs,
+	AllSongs, # every song A–Z by name (owner, 2026-11-04: the default, so a song's place can be guessed)
 	RecentlyAdded,
 	MostPlayed
 }
@@ -90,10 +92,15 @@ func _physics_process(delta: float) -> void:
 	_step_with_stick(delta)
 
 ## Thumbstick song stepping: pushed past STICK_THRESHOLD up or down, the selection moves one song; held, it
-## repeats after STICK_REPEAT_DELAY every STICK_REPEAT_INTERVAL seconds. The preview starts once it is let go.
+## repeats after STICK_REPEAT_DELAY every STICK_REPEAT_INTERVAL seconds, and once held STICK_FAST_AFTER seconds it
+## moves a screen of rows every STICK_JUMP_INTERVAL. Left and right jump (_jump_target) every STICK_JUMP_INTERVAL
+## (owner, 2026-11-04: 89 songs took about 11 s end to end). The preview starts once it is let go.
 const STICK_THRESHOLD := 0.5
 const STICK_REPEAT_DELAY := 0.4
 const STICK_REPEAT_INTERVAL := 0.12
+const STICK_FAST_AFTER := 1.0
+## slow enough to read the name the jump lands on (untuned; check on the headset)
+const STICK_JUMP_INTERVAL := 0.3
 ## each step the stick makes ticks that hand's controller lightly (owner, 2026-10-28): this strong (0-1), this long (s)
 const STICK_TICK_STRENGTH := 0.15
 const STICK_TICK_SECONDS := 0.02
@@ -108,14 +115,15 @@ func _step_with_stick(delta: float) -> void:
 	var canvas := get_viewport().get_parent() as OQ_UI2DCanvas
 	var takes_input := canvas != null and canvas.is_visible_in_tree() and not canvas.disable_collision \
 			and not keyboard.visible and songs_menu.item_count > 0 and not FilterChips.pointed_at(filter_rows)
-	var y := 0.0
+	var stick := Vector2.ZERO
 	var hand := vr.rightController
 	if takes_input:
-		var y_left := vr.leftController.get_vector2("primary").y
-		var y_right := vr.rightController.get_vector2("primary").y
-		y = y_left if absf(y_left) > absf(y_right) else y_right
-		hand = vr.leftController if absf(y_left) > absf(y_right) else vr.rightController
-	if absf(y) < STICK_THRESHOLD:
+		var left := vr.leftController.get_vector2("primary")
+		var right := vr.rightController.get_vector2("primary")
+		stick = left if left.length() > right.length() else right
+		hand = vr.leftController if left.length() > right.length() else vr.rightController
+	var sideways := absf(stick.x) > absf(stick.y)
+	if maxf(absf(stick.x), absf(stick.y)) < STICK_THRESHOLD:
 		if _stick_time >= 0.0:
 			_stick_time = -1.0
 			if takes_input:
@@ -124,17 +132,52 @@ func _step_with_stick(delta: float) -> void:
 	if _stick_time < 0.0:
 		_stick_time = 0.0
 		_stick_next = 0.0
+	var fast := not sideways and _stick_time >= STICK_FAST_AFTER
 	if _stick_time >= _stick_next:
 		# pushing down (negative y) moves down the list
-		var next := clampi(current_selected + (1 if y < 0.0 else -1), 0, songs_menu.item_count - 1)
+		var step := songs_menu.rows_in_view() if fast else 1
+		var next := _jump_target(stick.x > 0.0) if sideways \
+				else clampi(current_selected + (step if stick.y < 0.0 else -step), 0, songs_menu.item_count - 1)
 		if next != current_selected:
 			songs_menu.select(next)
 			_select_song(next, false)
 			songs_menu.center_on(next)
 			canvas._input_update()
 			hand.simple_rumble(STICK_TICK_STRENGTH, STICK_TICK_SECONDS)
-		_stick_next += STICK_REPEAT_DELAY if _stick_next == 0.0 else STICK_REPEAT_INTERVAL
+		_stick_next += STICK_REPEAT_DELAY if _stick_next == 0.0 \
+				else (STICK_JUMP_INTERVAL if sideways or fast else STICK_REPEAT_INTERVAL)
 	_stick_time += delta
+
+## The song the thumbstick's right (forward) or left jumps to: in the A–Z order the first song of the next letter, or
+## of this letter (of the previous one when already there); in the other orders a screen of rows down or up.
+func _jump_target(forward: bool) -> int:
+	var songs := _currently_selected_songlist_ref
+	var last := songs.size() - 1
+	var at := maxi(current_selected, 0)
+	if playlist_selector.get_selected_id() != PlaylistOptions.AllSongs:
+		return clampi(at + (1 if forward else -1) * songs_menu.rows_in_view(), 0, last)
+	return letter_jump(songs, at, forward)
+
+## In a list in A–Z order, the index of the first song of the letter after songs[at]'s (forward; the last song when
+## none follows), or of songs[at]'s own letter, or of the previous letter when at already starts its letter.
+static func letter_jump(songs: Array[MapInfo], at: int, forward: bool) -> int:
+	var last := songs.size() - 1
+	var letter := initial(songs[at])
+	if forward:
+		var next := at
+		while next < last and initial(songs[next]) == letter:
+			next += 1
+		return next
+	var start := at
+	while start > 0 and initial(songs[start - 1]) == letter:
+		start -= 1
+	if start < at:
+		return start
+	start = maxi(at - 1, 0)
+	letter = initial(songs[start])
+	while start > 0 and initial(songs[start - 1]) == letter:
+		start -= 1
+	return start
 
 func refresh_playlist() -> void:
 	var id := playlist_selector.get_selected_id()
@@ -169,8 +212,8 @@ func _sort_songs() -> void:
 			
 	var songs_with_modify_times: Array[MapInfoWithSort] = []
 	var songs_with_play_count: Array[MapInfoWithSort] = []
-	var songs_favorite: Array[MapInfo] = []
-	var songs_unfavorite: Array[MapInfo] = []
+	var songs_by_name := _all_songs.duplicate()
+	songs_by_name.sort_custom(by_song_name)
 	for song in _all_songs:
 		var song_path := song.filepath
 		var modified_time := FileAccess.get_modified_time(song_path)
@@ -179,9 +222,6 @@ func _sort_songs() -> void:
 		if favorite:
 			modified_time |= FAVORITE_MASK
 			play_count |= FAVORITE_MASK
-			songs_favorite.append(song)
-		else:
-			songs_unfavorite.append(song)
 		songs_with_modify_times.append(MapInfoWithSort.new(modified_time, song))
 		songs_with_play_count.append(MapInfoWithSort.new(play_count, song))
 	
@@ -194,10 +234,7 @@ func _sort_songs() -> void:
 		_recently_added_songs.append(song.info)
 	for song in songs_with_play_count:
 		_most_played_songs.append(song.info)
-	for song in songs_favorite:
-		_all_songs.append(song)
-	for song in songs_unfavorite:
-		_all_songs.append(song)
+	_all_songs.append_array(songs_by_name)
 		
 	refresh_playlist()
 	# reselecting the same song keeps whatever preview is playing (maybe a BeatSaver one fading out)
@@ -217,6 +254,17 @@ func _sort_songs() -> void:
 				break
 	_songs_loaded = true
 	
+## The A–Z order: by song name, ignoring case, numbers in number order ("2" before "10"); the artist breaks ties.
+static func by_song_name(a: MapInfo, b: MapInfo) -> bool:
+	var order := a.song_name.naturalnocasecmp_to(b.song_name)
+	return order < 0 if order != 0 else a.song_author_name.naturalnocasecmp_to(b.song_author_name) < 0
+
+## The letter a song files under in the A–Z order: its name's first letter, or "#" for a digit, a symbol or another
+## script (kana, kanji), which the thumbstick's letter jumps treat as one group.
+static func initial(map: MapInfo) -> String:
+	var first := map.song_name.strip_edges().left(1).to_upper()
+	return first if first.length() == 1 and first >= "A" and first <= "Z" else "#"
+
 func _load_playlists() -> void:
 	#copy sample songs to main playlist folder on first run
 	if _currently_selected_songlist_ref != null and current_selected >= 0:
@@ -332,9 +380,9 @@ func _set_cur_playlist(songs: Array[MapInfo]) -> void:
 		@warning_ignore("return_value_discarded")
 		var favorite := PlayCount.is_favorite(map)
 		var list_cover: Texture2D = _list_covers.get(map.filepath, default_song_icon)
-		songs_menu.add_item("%s%s%s - %s%s" % ["\u2605 " if favorite else "", SongTags.AI_MARK if SongTags.is_ai(map) else "",
-			map.song_author_name, map.song_name, "" if map.have_song else NO_MUSIC_SUFFIX], list_cover)
-		songs_menu.set_item_custom_fg_color(map_index, Color.YELLOW if favorite else Color.WHITE)
+		songs_menu.add_item("%s%s%s" % [SongTags.AI_MARK if SongTags.is_ai(map) else "", map.song_name,
+			"" if map.have_song else NO_MUSIC_SUFFIX], map.song_author_name, list_cover)
+		songs_menu.set_item_favorite(map_index, favorite)
 		if not _list_covers.has(map.filepath):
 			_bg_img_loader.load_texture(map.filepath, map.cover_image_filename, _on_cover_loaded.bind(_list_generation, map.filepath),
 					false, map_index, LIST_COVER_SIZE)
@@ -422,10 +470,10 @@ class SongFilter:
 
 ## After the name of a song whose music file is missing (it plays without sound).
 const NO_MUSIC_SUFFIX := " (no music)"
-## The Filters button above the list: the song count, or with filters or a search on how many show and why.
-const FILTERS_TEXT := "Filters · %d %s"
-const FILTERS_SHOWN_TEXT := "%d of %d · %s"
-const FILTERS_ON_TEXT := ["%d filter", "%d filters"]
+## The Filters button above the list: its name, or with filters or a search on how many songs show; which filters
+## are on is in the chip row under it. Both fit the button whole (the song count once cut it to "Filters · 18 s…").
+const FILTERS_TEXT := "Filters"
+const FILTERS_SHOWN_TEXT := "%d of %d"
 const FAVORITES_LABEL := "Favorites"
 const WORKOUT_LABEL := "Workout"
 const DIFFICULTY_FILTER_TITLE := "Difficulty"
@@ -489,12 +537,9 @@ func _show_filter_counts(filter: SongFilter, songs: Array[MapInfo], shown: int) 
 	if not _search_text.is_empty():
 		status += SEARCH_STATUS_TEXT % _search_text
 	filter_status.text = status
-	filters_button.text = FILTERS_TEXT % [total, noun]
+	filters_button.text = FILTERS_TEXT
 	if not filter.is_off() or not _search_text.is_empty():
-		var on := int(filter.reaction != 0) + int(filter.length != 0) + int(filter.favorites) + int(filter.workout) \
-				+ int(not filter.style.is_empty()) + int(not filter.genre.is_empty())
-		var what: String = (FILTERS_ON_TEXT[0 if on == 1 else 1] % on) if _search_text.is_empty() else ("\"%s\"" % _search_text)
-		filters_button.text = FILTERS_SHOWN_TEXT % [shown, total, what]
+		filters_button.text = FILTERS_SHOWN_TEXT % [shown, total]
 	# greyed out rather than hidden, so the status beside it keeps its width
 	clear_filters_button.disabled = filter.is_off() and _search_text.is_empty()
 	_update_chips(filter)
@@ -564,7 +609,10 @@ func _on_favorites_filter_toggled(on: bool) -> void:
 func _on_workout_filter_toggled(on: bool) -> void:
 	Settings.song_filter_workout = on
 
-var default_song_icon := preload("res://game/data/beepsaber_logo.png")
+var default_song_icon := ImageTexture.create_from_image(ImageUtils.blank_cover(SongList.COVER_SIZE))
+## The details' cover size in px (the cover node's size), and its stand-in while a song has none.
+const DETAILS_COVER_SIZE := 104
+var _blank_details_cover := ImageTexture.create_from_image(ImageUtils.blank_cover(DETAILS_COVER_SIZE))
 
 ## Bumped every time the song list is rebuilt, so covers still loading for an older list are dropped.
 var _list_generation := 0
@@ -577,6 +625,8 @@ const LIST_COVER_SIZE := 144
 # callback from ImageUtils when background image loading is complete. if image
 # failed to load, tex will be null
 func _on_cover_loaded(img_tex: Texture2D, is_main_cover: bool, list_idx: int, generation := -1, map_path := "") -> void:
+	if is_main_cover and img_tex == null:
+		cover.call_deferred("set_texture", _blank_details_cover)
 	if img_tex != null:
 		if is_main_cover:
 			cover.call_deferred("set_texture", img_tex)
@@ -623,8 +673,8 @@ func _select_song(id: int, with_preview: bool = true) -> void:
 	delete_button.cancel()
 	delete_button.question = "Delete %s?\nIts scores too · press again" % song_name
 	_shown_map = map
-	($SongInfo_Label as Label).text = "%s\n%s\nMapped by %s%s\nPlayed %d times" % [
-		map.song_name,
+	($SongInfo_Label as Label).text = map.song_name
+	song_meta_label.text = "%s\nMapped by %s%s\nPlayed %d times" % [
 		map.song_author_name,
 		map.level_author_name,
 		SongTags.AI_SUFFIX if SongTags.is_ai(map) else "",
@@ -720,6 +770,9 @@ func _delete_map(map: MapInfo) -> void:
 	
 ## Shows the saved modifiers on every chip, and what changed on Reset and More modifiers.
 func _ready() -> void:
+	# the song's name leads; artist, mapper and plays follow smaller and muted
+	song_meta_label.add_theme_color_override(&"font_color", Constants.UI_TEXT_MUTED)
+	cover.texture = _blank_details_cover
 	# list covers load nearest the view first (BackgroundImgLoader.focus)
 	songs_menu.get_v_scroll_bar().value_changed.connect(func(_value: float) -> void:
 		_bg_img_loader.focus = songs_menu.first_shown())
@@ -727,6 +780,7 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(Constants.APPDATA_PATH+"Songs/")
 
 	Settings.changed.connect(on_settings_changed)
+	mixed_reality_button.set_pressed_no_signal(Settings.mixed_reality)
 	song_preview.song_player = main_song_player_ref
 	
 	_mods = ModifierChips.new(self)
@@ -742,7 +796,7 @@ func _ready() -> void:
 	UI_AudioEngine.attach_children(self)
 	
 	playlist_selector.clear()
-	playlist_selector.add_item("All songs")
+	playlist_selector.add_item("A–Z")
 	playlist_selector.add_item("Newest")
 	playlist_selector.add_item("Most played")
 	favorites_filter.set_pressed_no_signal(Settings.song_filter_favorites)
@@ -774,6 +828,8 @@ func _ready() -> void:
 		
 func on_settings_changed(key: StringName) -> void:
 	match key:
+		&"mixed_reality":
+			mixed_reality_button.set_pressed_no_signal(Settings.mixed_reality)
 		&"player_name":
 			_show_player_name()
 		&"environment":
@@ -884,6 +940,12 @@ func _on_tab_pressed(tab: int) -> void:
 	_show_tab(tab)
 
 ## Opens the settings screen from the gear button.
+## "MR" (mixed reality) beside the gear (Bored, 2026-11-03: moved out of Settings): turning it on opens "Set up your room".
+func _on_mixed_reality_toggled(on: bool) -> void:
+	Settings.mixed_reality = on
+	Settings.save()
+	MixedReality.set_mixed_reality(on)
+
 func _on_settings_button_pressed() -> void:
 	settings_requested.emit()
 
@@ -1099,6 +1161,7 @@ func _build_difficulty_picker() -> void:
 		level_row.add_child(button)
 		# five buttons share the column (DifficultyButton's narrow padding): the text never widens the row
 		button.clip_text = true
+		button.resized.connect(_fit_level_text.bind(button))
 	_sync_difficulty_picker()
 
 ## The characteristic a difficulty belongs to; maps without one are Standard.
@@ -1170,6 +1233,7 @@ func _sync_difficulty_picker() -> void:
 		button.disabled = index < 0 or (not mod.is_empty() and index != _map_difficulty)
 		button.tooltip_text = NEEDS_MOD_TEXT % mod if not mod.is_empty() else ""
 		button.set_pressed_no_signal(picked != null and picked.difficulty == LEVELS[i][0])
+		_fit_level_text(button)
 	if _status != "":
 		var status := Label.new()
 		status.text = _status
@@ -1212,6 +1276,22 @@ static func _set_picked_border(button: Button, color: Color) -> void:
 			box.border_color = color
 			button.add_theme_stylebox_override(style, box)
 
+## Smallest text a level button's name shrinks to so a numbered one ("Expert+ 2") fits on one line (owner,
+## 2026-11-03: shrink rather than clip the number); Meta's text floor is 14 px at our canvas scale or less.
+const LEVEL_MIN_FONT_SIZE := 14
+
+## Shrinks the level button's name until it fits the button's width; names that fit keep the kind's size.
+static func _fit_level_text(button: Button) -> void:
+	button.remove_theme_font_size_override(&"font_size")
+	var font := button.get_theme_font(&"font")
+	var box := button.get_theme_stylebox(&"normal")
+	var room := button.size.x - box.get_margin(SIDE_LEFT) - box.get_margin(SIDE_RIGHT)
+	var size := button.get_theme_font_size(&"font_size")
+	while size > LEVEL_MIN_FONT_SIZE and font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > room:
+		size -= 1
+	if size != button.get_theme_font_size(&"font_size"):
+		button.add_theme_font_size_override(&"font_size", size)
+
 ## Picks the pressed level within the shown characteristic.
 func _on_level_pressed(level: int) -> void:
 	var map := _currently_selected_songlist_ref[current_selected]
@@ -1229,20 +1309,18 @@ func _on_characteristic_pressed(tab: int) -> void:
 	if best >= 0:
 		_select_difficulty(_find_difficulty(map, _characteristics[tab], best))
 
-## Shows whether the selected song is a favourite: a filled yellow star, or an outline to add it.
+## Shows whether the selected song is a favourite: a filled star in FAVORITE_COLOR, or the theme's outline to add it.
 func _set_favorite_icon(value: bool) -> void:
 	favorite_button.set_pressed_no_signal(value)
 	favorite_button.text = "Favorite" if value else "Add to favorites"
 	favorite_button.icon = STAR_FILLED_ICON if value else STAR_ICON
-	var color := Color.YELLOW if value else Color.WHITE
-	for icon_color in [&"icon_normal_color", &"icon_pressed_color", &"icon_hover_color", &"icon_hover_pressed_color", &"icon_focus_color"]:
-		favorite_button.add_theme_color_override(icon_color, color)
-	favorite_button.add_theme_color_override("font_color", color)
-	favorite_button.add_theme_color_override("font_disabled_color", color)
-	favorite_button.add_theme_color_override("font_focus_color", color)
-	favorite_button.add_theme_color_override("font_hover_color", color)
-	favorite_button.add_theme_color_override("font_hover_pressed_color", color)
-	favorite_button.add_theme_color_override("font_pressed_color", color)
+	for state: StringName in [&"icon_normal_color", &"icon_pressed_color", &"icon_hover_color", &"icon_hover_pressed_color",
+			&"icon_focus_color", &"font_color", &"font_disabled_color", &"font_focus_color", &"font_hover_color",
+			&"font_hover_pressed_color", &"font_pressed_color"]:
+		if value:
+			favorite_button.add_theme_color_override(state, Constants.FAVORITE_COLOR)
+		else:
+			favorite_button.remove_theme_color_override(state)
 
 func _on_favorite_button_pressed() -> void:
 	if _shown_map == null:

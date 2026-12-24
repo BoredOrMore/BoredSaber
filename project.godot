@@ -120,7 +120,6 @@ ui_end={
 
 [physics]
 
-common/physics_jitter_fix=0.0
 3d/physics_engine="GodotPhysics3D"
 
 [rendering]
@@ -190,6 +189,26 @@ fog_dither_on={
 result_air={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
+}
+mr_portal_count={
+"type": "int",
+"value": 0
+}
+mr_portal_0={
+"type": "transform",
+"value": Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+}
+mr_portal_1={
+"type": "transform",
+"value": Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+}
+mr_portal_2={
+"type": "transform",
+"value": Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+}
+mr_portal_3={
+"type": "transform",
+"value": Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
 }
 
 [xr]

@@ -22,8 +22,10 @@ Design and review UI with the repo skills `.claude/skills/vr-ui-design/SKILL.md`
   pills for `CheckButton`). Every panel `.tscn` sets `theme = ExtResource(...)` on its root. The one main
   button of a screen sets `theme_type_variation = &"PrimaryButton"` (accent border, blue fill); 3D
   `UIRaycastButton`s use `set_primary(true)`.
-- `SongList.gd` (class `SongList`): the song menu's list, a `ScrollContainer` of row buttons in the `ItemList` look with
-  the ItemList calls the menu uses; every row 76 px with a 72 px cover, 82 px apart (the selected one only changes its background); empty space at both ends lets
+- `SongList.gd` (class `SongList`): the song menu's list (a favourite's row ends in a filled star, `set_item_favorite`, in
+  `Constants.FAVORITE_COLOR`, also the details' Favorite button), a `ScrollContainer` of row buttons in the `ItemList` look with
+  the ItemList calls the menu uses; every row 76 px with a 72 px cover and two lines, the song's name (28 px) over its artist (22 px,
+  muted; white on the selected row), 82 px apart (the selected one only changes its background); empty space at both ends lets
   `center_on` glide any row to the middle (the thumbstick uses it); a pressed row stays under the pointer. The menu
   sets `BackgroundImgLoader.focus` to `first_shown()` on scroll, so covers in view load first.
 - `SongSearch.gd` (class `SongSearch`): the song menu's search match (owner, 2026-10-30): every typed word must be in
@@ -36,7 +38,9 @@ Design and review UI with the repo skills `.claude/skills/vr-ui-design/SKILL.md`
 - `BeatSaverPanel/`: browse/search/download maps from beatsaver.com (class `BeatSaverPanel`; credited by the `Source`
   label under the list, always shown). Its song list is
   `BeatSaverList.gd` (class `BeatSaverList`): the song list's rows (72 px cover, "Artist - Title") with the level strip
-  and length at the end, a fixed set of recycled rows, each with one cover texture written over in place, the 72 px
+  and length at the end, under a download icon one press on which gets the map (`download_pressed`; the icon
+  becomes the progress, then a check once in the library; owner 2026-11-04), a fixed set of recycled rows, each with
+  one cover texture written over in place, the 72 px
   covers kept as images; only the picked map's big cover is fetched (`DetailCoverDownload`)
   (doc/research/get-songs-list-plan.md). A page of maps is parsed on a worker thread (`_parse_page`), which also
   works out each map's row text and estimated levels (`BeatSaverSongInfo.row_text`, `estimated_levels` kept per Speed
@@ -57,9 +61,10 @@ Design and review UI with the repo skills `.claude/skills/vr-ui-design/SKILL.md`
   button: `Button` (secondary), `PrimaryButton` (the page's main action: Done, Download), `ChipButton` (modifier
   and settings chips, Favorite, Reset, More modifiers; narrow padding, 48 px), `TabButton` (Modifiers/More; a
   chip), `DifficultyButton` (level and characteristic buttons; narrow padding, 22 px text), `FilterChip` (both
-  filter panels' chips: the level look with 14 px at the sides, each as wide as its text, lined up from the left),
+  filter panels' chips: the level look with 12 px at the sides, each as wide as its text, lined up from the left),
   `BackButton` (Back and Close), `DestructiveButton` (every `ConfirmButton`; its words turn red on hover). Panel kinds:
-  `StatPill` (a stat, fully rounded), `LevelBar` (a level's name in its colour).
+  `StatPill` (a stat, fully rounded), `LevelBar` (a level's name in its colour), `OverlayPanel` (a view laid over
+  part of a panel, as Filters, More modifiers, Environment and More: the panel's fill without a second frame).
   `ModifierChips.make_row_button` takes the kind.
 - `EnvironmentCard.tscn` / `EnvironmentCard.gd` (class `EnvironmentCard`, kind `CardButton`): a button that is a
   picture, filling it (cover, rounded by the button, which clips it) with the name over a dark band; a ring while
@@ -76,7 +81,7 @@ Design and review UI with the repo skills `.claude/skills/vr-ui-design/SKILL.md`
   like it (owner, 2026-10-29, layout A): 1753x745 px at scale 2.4 on the menus' 2 m cylinder, where the song menu is,
   details left and the list in the centre. The right panel holds the filters, always open beside the list (owner,
   2026-10-30): a status line ("Loading songs…", "About 1,234 songs" from BeatSaver's info.total, "No songs match")
-  with Clear (greyed, never hidden, when nothing is on), then one scrolling page (`FilterChips.add_scroll`, as the song menu's) of Include AI maps
+  with Clear (greyed, never hidden, when nothing is on), then one scrolling page (`FilterChips.add_scroll`, as the song menu's) of Made by: Include AI maps
   (`Settings.beatsaver_include_ai`: `&automapper=true`, AI maps then playable; off by default, Clear turns it off),
   Difficulty, Length, Style and Genre, all `FilterChip`s, and last, not a filter, Downloads: Without music
   (`Settings.not_music_dl`, moved from Settings 2026-10-31); an AI map's row and details say so ("AI · " before its name, "Made by AI"); a map is listed by its Standard
@@ -108,7 +113,9 @@ Design and review UI with the repo skills `.claude/skills/vr-ui-design/SKILL.md`
   once the request stayed the newest for `START_DELAY_SECONDS` (0.25 s), on both song pages. The menu's
   `play_selected_preview`, `play_preview` and `stop_preview` (used by game states and BeatSaver) go through it.
 - `IconButton.gd` (class `IconButton`): icon just left of a centred label. `ConfirmButton.gd` (extends it): for
-  what can't be undone; first press asks in the button, a second within `CONFIRM_SECONDS` does it.
+  what can't be undone; first press asks in the button, a second within `CONFIRM_SECONDS` does it. The question
+  shrinks to fit (down to `MIN_QUESTION_FONT_SIZE`), since a Button grows to its text and would cover its neighbours;
+  a two-line question needs an 80 px button (Delete Song, Reset all).
 - `StepperSpinBox.gd` (class `StepperSpinBox`): number between big − and + buttons for the pointer; hold repeats.
 - `RoundedQuad.gdshader`: a flat colour quad with round corners for UI in 3D (WarningIcon), cut by alpha scissor
   and alpha to coverage like the canvases, never blended.
@@ -120,11 +127,13 @@ Design and review UI with the repo skills `.claude/skills/vr-ui-design/SKILL.md`
   feeds the clock in the Pause panel's top left corner. Not in the HUD: there "time" is the song's.
 - `UI_AudioEngine/` (`UI_AudioEngine.gd/.tscn`): autoload; `attach_children(node)` wires hover and press sounds to every `Button` below `node`:
   on/off for a toggle in no `ButtonGroup`, back for names in `BACK_BUTTON_NAMES`, click for the rest.
-- `BeepSaberMainMenu.gd/.tscn` (class `MainMenu`: song list, Song/More tabs and a Settings gear above the right column; the Song tab holds
+- `BeepSaberMainMenu.gd/.tscn` (class `MainMenu`: song list, Song/More tabs, the "MR" toggle chip (mixed
+  reality; Bored 2026-11-03: moved there from Settings, label "MR" picked by Bored over "Your room"; on opens the portal ahead) and a Settings gear above the right column; the Song tab holds
   difficulty and the modifier chips, rarer ones behind "More modifiers"),
   `settings_Panel.gd/.tscn` (class `SettingsPanel`, tabs Gameplay/Visuals/Audio/Advanced; Visuals in
   sections Quality/Look/Effects and Advanced in Saber grip/Cast/Developer, `MenuSection`s built in `_ready`, the
-  saber grip and developer rows behind Show buttons), `HighscorePanel.gd/.tscn`,
+  saber grip and developer rows behind Show buttons; "Mirror the left saber's rotation", on by default, gives the right
+  saber the left one's angle mirrored, `Settings.right_saber_rotation`), `HighscorePanel.gd/.tscn`,
   `Pause_Panel.gd/.tscn` (signals `continue_button`/`restart_button`/`mainmenu_button`), `EndScore.gd/.tscn` (3D `MeshInstance3D`, not a
   canvas; `RankHalo.gdshader` glows round its result ring; a FAILED / SONG CLEARED banner under the song's name, and after a
   fail "Failed at M:SS of M:SS" in place of the ring; "Practice this part" beside Retry after a fail (signal `practice_part`);
@@ -135,7 +144,8 @@ Design and review UI with the repo skills `.claude/skills/vr-ui-design/SKILL.md`
 
 ## Colour palette
 
-`game/Constants.gd:97-105` holds `UI_PANEL`, `UI_SURFACE`, `UI_SURFACE_HOVER`, `UI_SURFACE_PRESSED`, `UI_BORDER`,
+`game/Constants.gd:97-105` holds `UI_PANEL`, `UI_SURFACE`, `UI_SURFACE_HOVER`, `UI_SURFACE_PRESSED`, `UI_SURFACE_SELECTED` (picked chips, tabs and
+levels, with their name in `UI_ACCENT`), `UI_BORDER`,
 `UI_ACCENT`, `UI_TEXT`, `UI_TEXT_MUTED`. 3D pieces read them in code (`EndScore.gd:14-16`,
 `UIRaycastButton.gd:38-50`); the theme repeats the same values as literals. Change a colour in both places
 (comment at `Constants.gd:97`). Difficulty colours use `Constants.DIFFICULTY_COLORS` with `UI_TEXT` as fallback.
@@ -177,10 +187,11 @@ never clicks what it started on (a release far away cancels the press), and a fl
 the top. `scroll_without_pointer = true` scrolls even when not hovered. Hover (`is_mouse_in`) follows every pointer move over
 the list's rect, its own buttons included, and the canvas sends a last move off the panel when the pointer leaves it
 (`helper_UIArea.OFF_PANEL`), so the thumbstick never stays on a list the pointer left. The song list sets `joystick_scroll = false`:
-there the thumbstick moves the selection instead, except while the pointer is on the filters' page, which it scrolls
+there the thumbstick moves the selection instead (up and down a song at a time, a screen at a time once held a
+second; left and right to the next or previous letter in A–Z, a screen in the other sorts: `MainMenu.letter_jump`), except while the pointer is on the filters' page, which it scrolls
 then (`FilterChips.pointed_at`; owner, 2026-10-30: the stick works on what the pointer is on) (`MainMenu._step_with_stick`, centred by `SongList.center_on`;
 each step ticks that hand's controller, `STICK_TICK_*`).
-Above the list one row holds Search (icon), the sort, Get songs and, at its right end, Filters (a toggle: opens and closes `FiltersPanel` in the right panel over the modifiers, the list staying in view, with no Back button: the status line with Clear, then one scrolling page as on Get songs (`FilterChips.add_scroll`; dragged by the pointer, scrolled by the thumbstick while the pointer is on it): Favorites, Workout, Difficulty, Length, Style and Genre (from `SongTags`; a song without the tag is hidden while one is on)). Under the row, as on Get songs, a chip per filter on and the search (`_update_chips`). BeatSaver loads the next page past 90% scroll (`BeatSaverPanel.gd:447-465`).
+Above the list one row holds Search (icon), the sort (A–Z by song name, the default, `MainMenu.by_song_name`; Newest; Most played, the last two favourites first), Get songs and, at its right end, Filters (a toggle: opens and closes `FiltersPanel` in the right panel over the modifiers, the list staying in view, with no Back button: the status line with Clear, then one scrolling page as on Get songs (`FilterChips.add_scroll`; dragged by the pointer, scrolled by the thumbstick while the pointer is on it): Favorites, Workout, Difficulty, Length, Style and Genre (from `SongTags`; a song without the tag is hidden while one is on)). Under the row, as on Get songs, a chip per filter on and the search (`_update_chips`). BeatSaver loads the next page past 90% scroll (`BeatSaverPanel.gd:447-465`).
 
 ## BeatSaver HTTP flow
 

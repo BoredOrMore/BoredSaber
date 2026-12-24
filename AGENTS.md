@@ -122,7 +122,8 @@ Layout and look
 - Help in place: a short hint where the choice is made (a one-line explanation, a label that appears
   on hover), not a manual. [Nielsen #10]
 - Mixed reality: virtual scenery never covers the player's room; with mixed reality on, draw only what
-  play needs (track, notes, sabers, light beams). (Neon Grid's floor hid the room.)
+  play needs (track, notes, sabers, light beams), plus the world seen through portals cut in the real walls, and only
+  inside them (owner, 2026-11-02; `game/env/portal_mask.gdshaderinc`). (Neon Grid's floor hid the room.)
 
 Process
 - Build UI as templates (owner, 2026-10-28): panel, section and button scenes plus the theme; pages only swap
@@ -281,6 +282,11 @@ Found from headset logs on Pico OS 5.12 (OpenXR runtime 2.1.12); don't undo them
   the 13.9 ms frame at 72 Hz; fill and overdraw usually cost more than triangles. 250k is not yet measured on the
   headset: measure every stage that grows (`tools/bench.sh`).
 - Builds are signed with `.github/debug.keystore` so new APKs install over old ones; don't regenerate it.
+- Foveation saves nothing here: OpenXR's foveation levels 0-3 measure the same GPU time at the same clock, in the menu
+  and in a song, every time the owner and the bench measured (`tools/bench.sh` full run, 2026-11-04); Godot's
+  foveation needs Vulkan, which the Pico can't run. Don't propose or tune foveation to save GPU time.
+- The GPU's governor lowers its clock while there is room (about 85% busy), so GPU ms barely moves when work shrinks:
+  compare benchmark phases by `Mcyc` (ms x clock, `tools/bench_report.py`), not by ms alone.
 
 ## Checking a change
 

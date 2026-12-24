@@ -54,15 +54,18 @@ offset_left = 16.0
 offset_top = 64.0
 offset_right = 624.0
 offset_bottom = 312.0
-text = "Current song:
-test"
-align = 1
-valign = 1
+text = ""
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+clip_text = true
+text_overrun_behavior = 3
 __meta__ = {
 "_edit_use_anchors_": false
 }
 
 [node name="pause" type="Label" parent="."]
+theme_type_variation = &"TitleLabel"
 offset_left = 16.0
 offset_top = 16.0
 offset_right = 624.0

@@ -23,14 +23,19 @@ Engine-level checks that run without a headset or XR runtime. CI runs every one 
   `ScrollContainer` is allowed to run past it; on the song page only the song list and the filters' page
   (`FilterChips.SCROLL_NAME`, owner 2026-10-30) may scroll, and the filters are checked scrolled to their end on both pages. Run it after any change to these panels or the theme. It also drags the song
   list with pointer events pushed into a `SubViewport` (as the game's canvases receive them): 1:1, no pick after a
-  drag, a short press still picks.
+  drag, a short press still picks. It also checks that a numbered level name ("Expert+ 3") fits its button, that every stage has
+  its two picker pictures, and that Delete's question (long name) and Exit's fit their buttons without growing.
+- `test_mr_portal.tscn` / `.gd` - `MRPortal`: the floating portal ahead stands on the floor, faces out along the track
+  and spans the curbs; it grows to take the map's notes and walls (`map_extent`); a map whose lanes don't turn has no
+  turns; `turn_portals` merges close directions, wraps round 360° and caps the count; a shared portal widens with the
+  spread; the portal mask's transform maps the portal's corner to (0.5, 0.5, 0) with the player on the room side.
 - `test_song_search.tscn` / `.gd` - `SongSearch` (the song menu's search): kana read as romaji, case, spaces,
   punctuation, long vowels and doubled letters alike, every typed word, tags; `BeatSaverPanel.close_query`; the AI
   mark in saved tags; Get songs listing a 360°-only map by its 360° difficulties.
 - `test_swing_rating.tscn` / `.gd` - checks `LightSaber.swept` (swing angles as Beat Saber measures them): a steady
   approach counts in full, a step whose plane turned past 90° ends the count, a follow-through stops at the turn back.
 - `test_sabers.tscn` / `.gd` - every saber in `Settings.SABER_VISUALS` loads, takes a colour and runs a frame without a
-  script error stopping it part-way; the particle sword finds its particles.
+  script error stopping it part-way; the particle sword finds its particles; the right saber's angle mirrored from the left (`Settings.right_saber_rotation`) or its own.
 - `test_beatmap.tscn` / `.gd` + `data/beatmap/` (small v2, v3, v4 maps) - `Map.load_beatmap`: counts, stack order (popped
   from the back), lanes, layers, colours and cut directions of notes, bombs, walls, arcs, chains and light events in
   each format, plain and mirrored (`Settings.flip`); `half_jump_beats_for`/`set_note_jump`; gradual rotation; v2 rotation events adding up in degrees; where the track turns (`get_turns`, `track_rotation`) and the turn cue (`cue_rotation`); 90/360
@@ -56,7 +61,8 @@ Engine-level checks that run without a headset or XR runtime. CI runs every one 
   eye 1.5-1.75 m, Beat Saber's text sizes, parts laid out on it; Standard keeps the side panels); the HUD's panels
   placed from the player's eye (`Hud._panel`): the same angle and distance
   for any eye, facing it, grown by distance, turned out to clear the lanes on Wide 200%; `Hud.turn` takes the panels and
-  the score round the player with the track and back.
+  the score round the player with the track and back; in mixed reality every text has its black outline (copies of
+  its text around and behind it), hidden otherwise; the percent is the accuracy so far, in a song and in practice.
 - `test_show_intensity.tscn` / `.gd` - checks `EventDriver.intensity_curve` (the build-up of the stage): a calm part
   low and a dense part high, values in 0..1, no curve without light events, finite values for a flat light show; the
   track's turn on 90/360 maps (`EventDriver.Turn`): eased in and out over `TRACK_TURN_TIME`, keeping its speed when a

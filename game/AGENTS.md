@@ -36,7 +36,7 @@ constraints apply here unchanged.
   along the lane at `Map.beat_distance * Map.beats_per_second()`; `Arc._process` moves per render
   frame. All stop while `Scoreboard.paused`.
 - Cutting: `SwingableRayCast.area_collided` -> `LightSaber._handle_area_collided()` (wired in
-  `LightSaber.tscn`) -> `Cuttable.cut(saber, speed, plane, controller)`. `BeepCube.cut` scores via
+  `LightSaber.tscn`; a ray that started inside a box counts only on the saber's own notes and chain links) -> `Cuttable.cut(saber, speed, plane, controller)`. `BeepCube.cut` scores via
   `Scoreboard.note_cut` or `bad_cut("wrong saber")` and emits `cutted(correct_saber)` (arcs listen);
   `ChainLink.cut` -> `Scoreboard.chain_link_cut`; `Bomb.cut` -> `bad_cut("bomb")`.
 - Miss: `Cuttable._physics_process` calls `on_miss()` past `Constants.MISS_Z`; cubes/links report
@@ -101,14 +101,17 @@ constraints apply here unchanged.
   source, where the blades touch (`BeepSaber_Game._rumble_on_clash`) and where a blade sinks into the floor or
   platform (`LightSaber`, with the burn mark). `SparkStreak.gdshader` + the static `spark_mesh()`: Metal Factory's
   trailed sparks.
-- `FloorReflection.gd` (class `FloorReflection`) + `FloorReflection.gdshader` — the notes and blades faintly mirrored in
+- `FloorReflection.gd` (class `FloorReflection`) + `FloorReflection.gdshader` (body in `FloorReflection.gdshaderinc`;
+  `FloorReflectionMR.gdshader` adds the portal mask, used only in mixed reality) — the notes and blades faintly mirrored in
   the deck: two MultiMeshes refilled each frame, drawn at the deck's depth in a depth-only pass then colour, so a lower
   note's reflection hides an upper one's (no second render, no screen read); fades by depth and distance; off with
-  the deck (old track, mixed reality). Made in `BeepSaber_Game._ready`; `stage_capture --notes 1` shows it too.
+  the deck (round 90/360 platform); in mixed reality shown in the room too, at `MIXED_REALITY_STRENGTH` 0.3 (Bored, 2026-11-03), and through the portal. Made in `BeepSaber_Game._ready`; `stage_capture --notes 1` shows it too.
 - `LowResGlow.gd` (class `LowResGlow`) — glow without Godot's glow pass (that pass costs ~5 ms on the Pico 4).
 - `Benchmark.gd` (class `Benchmark`) — hands-off GPU benchmark (Settings > Advanced, or `tools/bench.sh`).
 - `DebugView.gd` (class `DebugView`) — Settings > Advanced switches that leave parts of the scene out to measure
-  their GPU cost; bits of the `debug_view` shader global, never saved.
+  their GPU cost; bits of the `debug_view` shader global, never saved. In mixed reality the cycle (flag file
+  `debug_cycle`) runs `MR_CYCLE_STEPS` instead: the world behind the portals' sky, cloud sea and dust one by one
+  (`MR_NO_*`, `MRSpace.show_parts`), then the reflection, notes, walls and sabers, 100 s in all.
 - `event_driver.gd/.tscn` — lighting events and background; `floor.gd/.tscn` — floor and burn marks; on 90/360 maps
   `set_round` swaps its square border bars for a ring of lights on the round platform (`TrackDeck`).
 - `SpectatorWindow.gd/.tscn` — desktop spectator camera/HUD.
@@ -167,7 +170,9 @@ constraints apply here unchanged.
   lines up with saber collisions.
 - Physics rate: `project.godot` doesn't set `physics/common/physics_ticks_per_second`, so it is Godot's 60 until
   `vr.apply_refresh_rate()` sets it to the display rate (72, or 90) once XR starts; desktop runs and headless
-  tests stay at 60 (checked with Godot 4.6.2, 2026-10-31). Physics is GodotPhysics3D.
+  tests stay at 60 (checked with Godot 4.6.2, 2026-10-31). Physics is GodotPhysics3D. `physics/common/physics_jitter_fix` stays at Godot's
+  default 0.5 (one tick per frame when the rates match): at 0.0 frames ran 0 or 2 ticks, and the second repeats the
+  controller pose (2026-11-18).
 - `LightSaber._physics_process` writes `left_saber`/`right_saber` globals (declared in
   `project.godot` `[shader_globals]`); renaming them breaks `Arc.gdshader`.
 - Compatibility renderer only (root `AGENTS.md`): no Vulkan-only shader features; GPU particles are
