@@ -84,6 +84,9 @@ var seam_material: ShaderMaterial
 ## the dish panels' material, lit by the seam strips: the same light_color, level and drop
 var panel_material: ShaderMaterial
 var drop_beam: MeshInstance3D
+## the drop beam's glow, added to what is behind it (it drew as a black pole on the note spawn with the seams'
+## material, stage review 2026-12-24); EventDriver sets its colour and fades it in
+var drop_material: StandardMaterial3D
 
 func _ready() -> void:
 	var boxes: Array[Transform3D] = []
@@ -250,7 +253,13 @@ func _add_seams() -> void:
 	drop_beam = MeshInstance3D.new()
 	drop_beam.mesh = BoxMesh.new()
 	drop_beam.transform = _box(STATION + Vector3(0.0, DROP_BEAM.y * 0.5, 0.0), Vector3(DROP_BEAM.x, DROP_BEAM.y, DROP_BEAM.x))
-	drop_beam.material_override = seam_material
+	drop_material = StandardMaterial3D.new()
+	drop_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	drop_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	drop_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	drop_material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	drop_material.albedo_color = Color.BLACK
+	drop_beam.material_override = drop_material
 	drop_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	drop_beam.visible = false
 	add_child(drop_beam)

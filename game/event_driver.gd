@@ -760,7 +760,10 @@ func _process(delta: float) -> void:
 		_update_glides(delta)
 		pulse_void.panel_material.set_shader_parameter(&"beacon_left", _wash(EventInfo.TYPE_LEFT_WAVING_LASERS, delta))
 		pulse_void.panel_material.set_shader_parameter(&"beacon_right", _wash(EventInfo.TYPE_RIGHT_WAVING_LASERS, delta))
-		pulse_void.drop_beam.visible = not menu_focus and _intensity > STRIP_DROP
+		var drop := not menu_focus and _intensity > STRIP_DROP
+		_drop_glow = move_toward(_drop_glow, 1.0 if drop else 0.0, delta / DROP_BEAM_FADE_SECONDS)
+		pulse_void.drop_beam.visible = _drop_glow > 0.0
+		pulse_void.drop_material.albedo_color = _strip_last * (DROP_BEAM_LIGHT * _drop_glow)
 	if environment == "classic" and classic_rig.rib_strip_material:
 		_update_rib_strips(delta)
 	_follow_frames()
@@ -1408,6 +1411,11 @@ func _set_light_param(param: StringName, value: Variant) -> void:
 		_sun_goal = value
 		return
 	sphere_material.set_shader_parameter(param, value)
+
+## Pulse Void's drop beam fades in and out over this, at this part of the seams' light (untuned)
+const DROP_BEAM_FADE_SECONDS := 0.5
+const DROP_BEAM_LIGHT := 0.6
+var _drop_glow := 0.0
 
 ## Large areas whose colour came straight from the events glide to it instead (stage review, 2026-12-24: hue cuts every
 ## half second on wide surfaces are a comfort risk; AGENTS.md "Light", rule 7): Neon Grid's sun and Pulse Void's glass.
