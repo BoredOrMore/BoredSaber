@@ -42,12 +42,13 @@ const float RING_GAIN = 1.6;
 const float CORE_WHITE = 0.7;
 // The sun keeps its light's own colour (owner, 2026-12-23): at 2.8 times the mask it clipped to white and cyan and was
 // 6 to 20 times as bright as the notes, which come out of its lower half (rule 1). So its top burns at most at the
-// light's own brightness, SUN_WHITE of the way to white, and it darkens to SUN_FOOT of that behind the notes. The
-// disc's mask runs from SUN_MASK.x at its foot to SUN_MASK.y at its top (tools/bake_neon_grid_sky.py). Untuned.
+// light's own brightness, SUN_WHITE of the way to white, and it darkens to SUN_FOOT of that behind the notes: from
+// SUN_RISE.y degrees over the horizon down to SUN_RISE.x, where they come out (owner, 2026-12-25; its foot stood at
+// half, up to 3 times as bright as a note may have behind it). Untuned.
 const float SUN_GAIN = 0.6;
 const float SUN_WHITE = 0.2;
-const float SUN_FOOT = 0.5;
-const vec2 SUN_MASK = vec2(0.55, 0.8);
+const float SUN_FOOT = 0.12;
+const vec2 SUN_RISE = vec2(3.0, 17.0);
 // The sun never goes out (the player wants it kept as the scene's focal point): with the centre lights off it
 // stays at SUN_FLOOR of full brightness in their last colour, and rises from there as they turn on or flash.
 const float SUN_FLOOR = 0.5;
@@ -58,9 +59,10 @@ vec3 traced(vec3 tint, float mask) {
 	return mix(tint, vec3(peak), CORE_WHITE * smoothstep(0.5, 1.0, mask));
 }
 
-// The sun's light where its mask is `mask`: the disc from its foot to its top, and the glow round it.
-vec3 sun(vec3 tint, float level, float mask) {
-	float up = smoothstep(SUN_MASK.x, SUN_MASK.y, mask);
+// The sun's light where its mask is `mask`, `rise` degrees over the horizon: the disc from its foot to its top, and the
+// glow round it.
+vec3 sun(vec3 tint, float level, float mask, float rise) {
+	float up = smoothstep(SUN_RISE.x, SUN_RISE.y, rise);
 	float peak = max(tint.r, max(tint.g, tint.b));
 	return mix(tint, vec3(peak), SUN_WHITE * up) * (level * mask * SUN_SCALE * SUN_GAIN * mix(SUN_FOOT, 1.0, up));
 }
@@ -88,8 +90,8 @@ void fragment() {
 		mediump vec2 soft = texture(soft_masks, band_uv).rg;
 		mediump vec3 side_light = mix(bg_3_tint.rgb * bg_3_intensity, bg_2_tint.rgb * bg_2_intensity, step(0.5, UV.x));
 		ALBEDO = haze * (sharp.r * HAZE_SCALE)
-				+ sun(bg_4_tint.rgb, mix(SUN_FLOOR, 1.0, bg_4_intensity), sharp.g)
-				+ traced(bg_1_tint.rgb, sharp.b) * (bg_1_intensity * sharp.b * RING_SCALE * RING_GAIN)
+				+ sun(bg_4_tint.rgb, mix(SUN_FLOOR, 1.0, bg_4_intensity), sharp.g, (0.5 - UV.y) * 180.0)
+				+ lane_air_lit(traced(bg_1_tint.rgb, sharp.b), lane_at) * (bg_1_intensity * sharp.b * RING_SCALE * RING_GAIN)
 				+ bg_0_tint.rgb * (bg_0_intensity * soft.r * BAND_SCALE)
 				+ side_light * (soft.g * SIDE_SCALE);
 		ALBEDO = fog_dither(fog_result(ALBEDO, VERTEX), FRAGCOORD.xy);

@@ -82,8 +82,8 @@ Neon Grid
   raised per vertex past a flat valley along the track (`flat_spots` from `NeonGridRig.ground_spots`, set by EventDriver);
   on the scene's `NeonGrid` node.
 - `NeonGridSky.gdshader`: sunset sky from baked masks `neon_grid_sky_sharp/soft.png` (`tools/bake_neon_grid_sky.py`;
-  per-pixel version cost ~4.5 ms GPU). `sun()`: the disc keeps its light's own colour and darkens toward its foot, where
-  the notes come out of it; never brighter than the light itself (owner, 2026-12-23), never out (`SUN_FLOOR`).
+  per-pixel version cost ~4.5 ms GPU). `sun()`: the disc keeps its light's own colour and darkens to near black at its foot (`SUN_RISE`), where
+  the notes come out of it (owner, 2026-12-25), as the horizon line does by `lane_air_lit`; never brighter than the light itself (owner, 2026-12-23), never out (`SUN_FLOOR`).
 - `EnvSolidFloods.gdshader`: EnvSolid with `FLOODS` (layer 14), the arches, scaffold and crane (`flood_material`): the
   diagonal lasers' light up from every footing, the right waving lasers' down arch C from the crane. Their beams start
   540-780 m out, too far to see, so the light is on the structure (`EventDriver._wash`, eased, for all such areas).
