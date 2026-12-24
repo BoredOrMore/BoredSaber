@@ -29,6 +29,8 @@ const ROOF_TRIM_OFFSET := 0.2
 ## top so they don't flicker into it
 const FACTORY_STRIP_Z: Array[float] = [-8.0, -22.0, -36.0]
 const FACTORY_STRIP_LIFT := 0.01
+## and their width and brightness, parts of the bars' own (EventDriver.FACTORY_STRIP_QUIET dims them further; untuned)
+const FACTORY_STRIP := Vector2(0.6, 1.0)
 
 ## each laser's and the square bars' Classic transform, put back before another rig is hung
 var classic_places := {}
@@ -132,6 +134,10 @@ static func aim(laser: Node3D, from: Vector3, direction: Vector3) -> void:
 	laser.global_transform = Transform3D(Basis(aim.x, aim.y, aim.z * length), from)
 
 
+## Sets the square bars to `level` of their brightness on this stage (Metal Factory's rail strips, EventDriver).
+func dim_bars(level: float) -> void:
+	_d.square_lasers_material.set_shader_parameter(&"brightness", float(_beam_rest[_d.square_lasers_material][1]) * level)
+
 ## Hangs the lights on the environment's rig (see RIG_FAN_MIN_DEG).
 func apply(id: String) -> void:
 	for node: Node3D in classic_places:
@@ -169,7 +175,8 @@ func apply(id: String) -> void:
 	# 2026-10-25: too bright), and Classic's and Night City's dimmer, so their lit
 	# air leads (owner, 2026-12-23: areas of light, not lines);
 	# the rest keep the beams' own width and brightness
-	for material: ShaderMaterial in [_d.diagonal_lasers_material, _d.left_waving_lasers_material, _d.right_waving_lasers_material]:
+	for material: ShaderMaterial in [_d.diagonal_lasers_material, _d.left_waving_lasers_material, _d.right_waving_lasers_material,
+			_d.square_lasers_material]:
 		if not _beam_rest.has(material):
 			# a value the material doesn't set is the shader's own default
 			var rest_of := func(param: StringName) -> float:
@@ -181,6 +188,8 @@ func apply(id: String) -> void:
 			_beam_rest[material] = [rest_of.call(&"width"), rest_of.call(&"brightness")]
 		var rest: Array = _beam_rest[material]
 		var quiet: Vector2 = QUIET_BEAMS.get(id, Vector2.ONE)
+		if material == _d.square_lasers_material:
+			quiet = FACTORY_STRIP if id == "metal_factory" else Vector2.ONE
 		material.set_shader_parameter(&"width", rest[0] * quiet.x)
 		material.set_shader_parameter(&"brightness", rest[1] * quiet.y)
 	# Classic's waving lasers leave from follow spots, every other laser from a moving head (LaserFixtures)

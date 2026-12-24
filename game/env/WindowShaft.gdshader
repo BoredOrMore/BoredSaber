@@ -20,6 +20,10 @@ uniform vec4 lean = vec4(0.0, 1.0, 1.0, 1.0);
 uniform vec3 size = vec3(1.0);
 // light running from window to window toward the player: where it is now (world z) and how much of the light runs (0 to 1)
 uniform vec2 run = vec2(0.0);
+// the run-up to a drop: the windows lit from the far end up to here (world z), how much of that shows (x, 0 to 1), and
+// the share of their light they reach (y)
+uniform float fill_to = 0.0;
+uniform vec2 fill = vec2(0.0);
 
 // DebugView.LASERS and DebugView.LIGHT_ROOMS leave the shafts out
 global uniform int debug_view;
@@ -41,6 +45,9 @@ const float AIR_LOSS = 0.012;
 // the running light: how much light the other windows keep, and how far it reaches (metres)
 const float RUN_REST = 0.35;
 const float RUN_REACH = 9.0;
+// the run-up: how much light the windows not lit yet keep, and over how many metres one comes on
+const float FILL_REST = 0.15;
+const float FILL_SOFT = 8.0;
 
 varying vec3 light;
 
@@ -90,7 +97,8 @@ void vertex() {
 	}
 	float near = (centre.z - run.x) / RUN_REACH;
 	float running = mix(1.0, mix(RUN_REST, 1.0, exp(-near * near)), run.y);
-	light = light_color.rgb * (amount * running * exp(-length(ray) * AIR_LOSS));
+	float filled = mix(1.0, mix(fill.y, FILL_REST, smoothstep(fill_to, fill_to + FILL_SOFT, centre.z)), fill.x);
+	light = light_color.rgb * (amount * running * filled * exp(-length(ray) * AIR_LOSS));
 	if ((debug_view & HIDE_BITS) != 0) {
 		VERTEX = vec3(0.0);
 	}

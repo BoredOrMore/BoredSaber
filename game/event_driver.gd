@@ -1003,6 +1003,7 @@ func start_show(events: Array[EventInfo], bpm: float) -> void:
 	_monolith_slit = 0.0
 	show_beat = 0.0
 	classic_rig.set_built(0.0)
+	metal_factory_rig.forget_light()
 
 ## Moves the show's drops (start_show's) to where `stream`, the song about to play, steps up; decoded on a worker (0.5 s for a
 ## 3 minute song on a desktop), or at once when it is the song decoded last (a restart).
@@ -1049,9 +1050,24 @@ func _update_show(delta: float) -> void:
 		_built = _intensity
 		classic_rig.set_built(_built)
 	if environment == "metal_factory":
+		metal_factory_rig.build(0.0 if _drop else build_up(_drops, show_beat, _show_bpm), delta)
 		metal_factory_rig.slam(show_beat, _show_bpm, _intensity)
+		_factory_strips(delta)
 		metal_factory_rig.turn_gears(delta, _intensity)
 		metal_factory_rig.breathe(show_beat, _show_bpm, _intensity)
+
+## The light strips on Metal Factory's rails have three levels (stage review, 2026-12-24: always full, they were the
+## brightest thing by the lane): this share of their light in a quiet part, on the way in between, all of it on a drop.
+const FACTORY_STRIP_QUIET := 0.3
+const FACTORY_STRIP_SHOW := 0.6
+const FACTORY_STRIP_SECONDS := 0.4
+var _factory_strip := FACTORY_STRIP_QUIET
+
+## Eases the rails' strips to the level the show is at.
+func _factory_strips(delta: float) -> void:
+	var goal := 1.0 if _drop else lerpf(FACTORY_STRIP_QUIET, FACTORY_STRIP_SHOW, _intensity)
+	_factory_strip = move_toward(_factory_strip, goal, delta / FACTORY_STRIP_SECONDS)
+	_rig.dim_bars(_factory_strip)
 
 ## Which of the song's drops (SongDrops.find) the one on at `step` is, 1 for the first; 0 before any.
 static func drop_number(drops: PackedByteArray, step: int) -> int:

@@ -227,14 +227,18 @@ them and sets the mask: `game/scripts/MixedReality.gd`, `MRPortal.gd`)
 Metal Factory (underground power plant)
 - `MetalFactoryRig.gd` (tool): pistons over anvils, gear rings, energy rails, wall kit with vents, vault, drive gears.
   No beams or moving heads: diagonal/waving light goes to vents (`set_vent_colors`); `slam`/`breathe`/`turn_gears`
-  follow beat and intensity; `CPUParticles3D` sparks in note colours (`set_spark_colors`). `METAL_SHEEN`, `MATCAP`.
+  follow beat and intensity; `build` holds the hammers up and lights the windows from the far end before a drop; a blow
+  lights the seam it lands on and the floor on the nearest `BLOW_PAIRS` (`BlowLight.gdshader`); the far pair throws no
+  sparks (`SPARK_FAR_Z`); dark louvers leave `VENT_REST` of their last light on the panels and in the shafts; `CPUParticles3D` sparks in note colours (`set_spark_colors`). `METAL_SHEEN`, `MATCAP`.
 - `EnvSolidVents.gdshader`: EnvSolid with `METAL` + `VENTS`, the wall panels only (`_vent_material`): louvers with a white
   line and their light on the panel, from the rows' measures in `tools/models/wall_kit.py` (`VENT_PITCH`, `VENT_HALF`).
 - `WindowShaft.gdshader`: the stage's key light, the light falling in through each panel's upper louvers as a block of lit
   haze down to a pool beside the track (`MetalFactoryRig._add_shafts`, `SHAFT_*`): summed per vertex along the view like
   `LightRoom`, front faces only, one MultiMesh, hidden while its light is off; `run` lights the bays one after another
-  toward the player in the encore (`run_windows`).
-- `EnvSolidMetal.gdshader`: EnvSolid with `METAL`, also the track's edges, curbs and platform pieces outside
+  toward the player in the encore (`run_windows`), `fill` from the far end before a drop (the louvers too: `vent_fill`).
+- `BlowLight.gdshader`: the soft patches a hammer's blow lights, one MultiMesh, each instance's light its custom data.
+- `EnvSolidMetal.gdshader`: EnvSolid with `METAL` (the matcap sheen, and `hall_shade`: walls darker at the floor and, with
+  the vault, down the hall), also the track's edges, curbs and platform pieces outside
   mixed reality. `EnvSolidTrack.gdshader`: the same plus `PORTAL_MASK`, which `TrackDeck.use_portal_mask` swaps onto
   those pieces only while mixed reality is on (the mask's discard stops the GPU's early depth test, 2026-11-19).
 - `MetalFactorySky.gdshader`: near-black opening, deliberately ignores `bg_<type>` light params.

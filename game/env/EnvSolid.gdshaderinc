@@ -55,6 +55,8 @@
 //   13. seam light (SEAMS: Pulse Void's dish panels): the seam strips' light (ArchStrip.gdshader) on the panel each one
 //      sits on and on the next panel out, lit and dark with its strip (level, drop)
 //   14. floodlights (FLOODS: Neon Grid's arches and crane): a wash up from every footing, and one down from the crane
+//   17. hall shading (METAL: Metal Factory's walls): the side walls darker toward the floor, as their light comes from the
+//      windows high up, and walls and vault darker down the hall (stage review, 2026-12-24)
 //   16. street light (CANYON): the light of the street under the cloud sea, up the towers' faces out of the clouds and in
 //      the fog between them, an area of light from below (owner, 2026-12-25); per vertex, NightCityRig's FOG_CUTS
 //   15. beacons (BEACONS: Pulse Void's dish panels): the rim masts' light on the dish, a colour for each side of the track
@@ -62,7 +64,7 @@
 // falloff is worked out per vertex: the faces are flat, so per pixel would give the same picture. Values untuned.
 // Each stage's shader (EnvSolid*.gdshader) defines only the layers it uses, so the GPU runs none of the others: one
 // shader with them all cost Night City ~4 ms and Metal Factory ~3 ms a frame (bench, 2026-10-26). RING: 4;
-// VENTS: 6; METAL: 8; CANYON: 2b, 5b and 16, with WINDOWS 9; SHELL: 10; PORTAL_MASK: 11; ROOMS: 12; SEAMS: 13; FLOODS: 14; BEACONS: 15. A layer left out is the same as its uniforms at their off values.
+// VENTS: 6; METAL: 8, 17; CANYON: 2b, 5b and 16, with WINDOWS 9; SHELL: 10; PORTAL_MASK: 11; ROOMS: 12; SEAMS: 13; FLOODS: 14; BEACONS: 15. A layer left out is the same as its uniforms at their off values.
 
 global uniform vec4 env_haze;
 global uniform vec4 env_light;
@@ -119,6 +121,17 @@ const float SEAM_REACH = 1.0;
 const float SEAM_ORDER_SLACK = 0.001;
 #endif
 
+#ifdef METAL
+// 17. hall shading: the share of their light the side walls keep at the floor and the hall's walls and vault at its far end
+// ((1, 1) is off), where the side walls start, how high the vault does, how high up the walls are fully lit, and how long
+// the hall is (metres)
+uniform vec2 hall_shade = vec2(1.0);
+const float HALL_SIDE_X = 15.0;
+const float HALL_OVER_Y = 16.0;
+const float HALL_LIT_Y = 14.0;
+const float HALL_LENGTH = 68.0;
+#endif
+
 #ifdef VENTS
 // 6. vents: the light groups' colours (black is off) and how bright the louvers burn
 uniform vec4 vent_upper_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
@@ -126,6 +139,11 @@ uniform vec4 vent_left_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform vec4 vent_right_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 // the same colours eased over time, for the light on the panel: a wide area glides, it doesn't flash with the louvers
 // (Light rule 8)
+// the run-up to a drop: lit from the far end up to world z vent_fill_to, as WindowShaft.gdshader's fill_to and fill are
+uniform float vent_fill_to = 0.0;
+uniform vec2 vent_fill = vec2(0.0);
+const float VENT_FILL_REST = 0.15;
+const float VENT_FILL_SOFT = 8.0;
 uniform vec4 vent_upper_glow : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform vec4 vent_left_glow : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform vec4 vent_right_glow : source_color = vec4(0.0, 0.0, 0.0, 1.0);
@@ -394,6 +412,13 @@ void vertex() {
 	// 10. the faces seen from inside are the box's far ones: shade it as a side face, as most of an outline is
 	form = FORM_SIDE;
 #endif
+#ifdef METAL
+	// 17. hall shading: floors keep their light, only what stands by the walls or over the hall takes it
+	float hall_side = step(HALL_SIDE_X, abs(world.x)) * step(normal.y, 0.5);
+	float hall_over = step(HALL_OVER_Y, world.y);
+	form *= mix(1.0, mix(hall_shade.x, 1.0, clamp(world.y / HALL_LIT_Y, 0.0, 1.0)), hall_side);
+	form *= mix(1.0, mix(1.0, hall_shade.y, clamp(-world.z / HALL_LENGTH, 0.0, 1.0)), max(hall_side, hall_over));
+#endif
 #ifdef CANYON
 	// 2b. the canyon's shading
 	form *= 1.0 - side_shade * abs(normal.z);
@@ -478,6 +503,11 @@ void vertex() {
 	vent_lower = louver > 0.5 ? mix(vent_left_color.rgb, vent_right_color.rgb, right)
 			: mix(vent_left_glow.rgb, vent_right_glow.rgb, right);
 	vent_out = step(0.5, NORMAL.x);
+	// one level a panel, by its middle
+	float vent_level = mix(1.0, mix(vent_fill.y, VENT_FILL_REST, smoothstep(vent_fill_to, vent_fill_to + VENT_FILL_SOFT, MODEL_MATRIX[3].z)),
+			vent_fill.x);
+	vent_upper *= vent_level;
+	vent_lower *= vent_level;
 #endif
 }
 
