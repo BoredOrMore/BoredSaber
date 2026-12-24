@@ -5,15 +5,15 @@ render_mode unshaded, cull_disabled, fog_disabled;
 // fixed light, BSMG notes guide): no haze or light colour in the reflections, and no fog (owner, 2026-10-26: notes
 // tinted by the stage and its haze were harder to read).
 
-// The same glossy look as BeepCube.gdshader (note_gloss.gdshaderinc), since the scene has no lights; see there.
-// The link has no bevelled edges, so it has no highlight streak.
+// The same glass as BeepCube.gdshader's (note_gloss.gdshaderinc), since the scene has no lights; see there.
 #include "res://game/notes/BeepCube/note_gloss.gdshaderinc"
 // Darker Notes: the body colour's HSV value is capped here, so hue and saturation stay (1.0 = off)
 global uniform float note_max_value;
 const float cut_white_margin = 0.04;
-// the link's half size (ChainLink.glb) and how wide its face's lines are against a note's
+// the link's half size (ChainLink.glb), how round the glass treats its edges, and its core's half size
 const vec3 LINK_SIZE = vec3(0.25, 0.05, 0.25);
-const float LINK_LINES = 0.3;
+const float LINK_CORNER = 0.026;
+const vec3 LINK_CORE = vec3(0.228, 0.028, 0.228);
 
 uniform vec4 color : source_color;
 uniform bool cutted = false;
@@ -52,7 +52,8 @@ void vertex() {
 
 void fragment() {
 	// one screen pixel on the link; taken before the discard
-	vec3 pixel = fwidth(local_pos);
+	vec3 pixel_size = fwidth(local_pos);
+	float pixel = max(pixel_size.x, max(pixel_size.y, pixel_size.z));
 	// Discard all pixels "in the cut"
 	if (cut_interp < 0.0) {
 		discard;
@@ -66,9 +67,10 @@ void fragment() {
 		if (dist_from_center_squared <= 0.001) {
 			ALBEDO = vec3(1.0);
 		} else {
-			vec3 world_normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-			float light = note_face(local_pos, local_eye, LINK_SIZE, LINK_LINES, max(pixel.x, max(pixel.y, pixel.z)));
-			vec3 base = note_gloss(body, light, world_normal, normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz), 0.0);
+			vec3 seen;
+			float front;
+			vec3 base = note_glass(body, local_pos, -normalize(local_eye), LINK_SIZE, LINK_CORNER, LINK_CORE,
+					block_studio(mat3(MODEL_MATRIX)), pixel, seen, front);
 			if (cutted){
 				// soft white margin
 				base += vec3(smoothstep(cut_white_margin+0.01,cut_white_margin,cut_interp));

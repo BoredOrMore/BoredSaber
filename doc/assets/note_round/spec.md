@@ -10,14 +10,15 @@
   edges and corners rounded with radius 0.0875 (0.07 m; the classic mesh's is 0.04 m). Origin at its centre; the
   arrow face toward the player (Blender -y, Godot +z).
 - Silhouette landmarks / required features: wide rounded edges; flat faces stay flat (exact normals).
-- Materials / palette / emission: BeepCube.gdshader; the arrow and dot from BeepCubeEmission.png, with the classic
+- Materials / palette / emission: BeepCube.gdshader, a glass block round a glowing core (note_gloss.gdshaderinc,
+  2026-12-25), which draws the arrow and dot from their shape. The mesh still has the texture's UVs, with the classic
   mesh's UV layout (front from the texture's top-left quarter, back from the top-right, scaled 1.2 so the arrow stays
   on the smaller flat face).
 - Collision or hitbox requirements: none of its own; the note's hitboxes (BeepCube.tscn) are unchanged.
 - Geometry / texture / material budgets: 300 triangles (4 segments per bevel); no new texture.
 - Export format / destination: `game/notes/BeepCube/note_round.glb`; source `tools/models/note_round.py`.
 - Existing Godot resources affected: `game/notes/BeepCube/BeepCube.gd` (uses it unless Classic notes is on; the cut halves
-  too), `game/notes/BeepCube/BeepCube.gdshader` (ROUND_BEVEL_START/FULL).
+  too), `game/notes/BeepCube/BeepCube.gdshader` (ROUND_SIZE, ROUND_CORNER).
 - Required previews and automated checks: the owner looks in Blender and Godot (BeepCubeTest.tscn, and
   `stage_capture --note`); CI import and tests.
 - Human acceptance criteria: reads as glossy plastic, not a tin can; arrow and dot sit on the front face; cuts look
