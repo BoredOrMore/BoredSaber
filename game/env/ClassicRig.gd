@@ -114,6 +114,7 @@ func _ready() -> void:
 		boxes.append_array(_scaffold(i))
 	assert(boxes.size() == FRAME_Z.size() * BOXES_PER_SCAFFOLD)
 	boxes.append_array(_floor())
+	boxes.append(_end_plug())
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.mesh = BoxMesh.new()
@@ -221,6 +222,15 @@ static func _floor() -> Array[Transform3D]:
 		boxes.append(_box(Vector3(0.0, FLOOR_Y - 0.5, z - RIB_STEP * 0.5), Vector3(half * 2.0, 1.0, RIB_STEP)))
 		z -= RIB_STEP
 	return boxes
+
+## The bore's far end closed by a dark plug just past RIB_FAR, END_PLUG deep: open, it showed a grey disc of sky right where
+## the notes come out (stage review, 2026-12-24).
+const END_PLUG := 2.0
+
+## The end plug's box (see END_PLUG).
+static func _end_plug() -> Transform3D:
+	var size := (BORE_RADIUS + RIB.x) * 2.0
+	return _box(Vector3(0.0, BORE_CENTRE_Y, RIB_FAR - RIB.y - END_PLUG * 0.5), Vector3(size, size, END_PLUG))
 
 ## The lining panels' places (unscaled), one per segment for each bay.
 static func _lining() -> Array[Transform3D]:
