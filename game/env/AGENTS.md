@@ -55,7 +55,8 @@ Read the root `AGENTS.md` first ("Light", "Colour rules", "Pico 4 constraints").
 - Menus: `set_menu_focus(true)`: house-tinted breathing lights, `classic_rig.set_built(1.0)`,
   pistons rest, no smoke and no extra haze (owner: the menus as clear as can be). `false`: smoke dissipates, all groups off until the map turns them on.
 - Per frame (`EventDriver._process`): decays combo/mistake pulses, writes `cut_waves`,
-  `_update_haze()` (sums the four beam materials' `light_color` + floor -> `env_light`, a mostly-grey tint of it ->
+  `_update_haze()` (sums the four beam materials' `light_color` + floor -> `env_light`, scaled to at most 1 so
+  its hue holds, greyer the weaker (`SPILL_HUE_FROM`); a mostly-grey tint of it ->
   `env_haze`, plus `combo_glow`), track-deck light colour, Metal Factory vents, `_update_show`, canyon windows and
   signs, `_update_strips` / `_update_rib_strips`, `_follow_frames`, ring spin. Then `LaserFixtures._process`
   copies laser poses into fixture MultiMeshes and `LaserBatch._process` (priority 1000, last) copies bar poses.

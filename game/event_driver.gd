@@ -11,6 +11,9 @@ const HAZE_LIGHT_WEIGHT := 0.08
 ## How far the air's colour leans to grey of the same brightness: haze reveals light, it doesn't paint the scene
 ## (AGENTS.md "Light", rule 6). Untuned.
 const HAZE_NEUTRAL := 0.5
+## the lights' colour the scenery takes on (env_light) has all of its hue from this brightness up and none at 0: a weak blue
+## on the warm grey rails and blocks read as green (stage review, 2026-12-24). Untuned.
+const SPILL_HUE_FROM := 0.6
 ## In a song the air is an area of light, coloured as Beat Saber's (owner, 2026-12-23): each stage's air with every light
 ## group lit (lower where it falls on a wide floor, which would outshine the stage: Neon Grid's plain, Pulse Void's dish,
 ## and Monolith's cloud sea, kept no brighter than the owner's pick of 2026-11-01). Untuned.
@@ -959,7 +962,12 @@ func _update_haze(delta: float) -> void:
 	var air := _result_density * _result_weight()
 	RenderingServer.global_shader_parameter_set(&"result_air", Vector4(_result_color.r, _result_color.g, _result_color.b, air))
 	RenderingServer.global_shader_parameter_set(&"result_air_most", _result_most)
-	light = light.clamp()
+	# scaled, not cut off at 1: that turned the blue greenish and the red white at the brightest moments
+	var peak := maxf(light.r, maxf(light.g, light.b))
+	light *= 1.0 / maxf(peak, 1.0)
+	var weak := 1.0 - smoothstep(0.0, SPILL_HUE_FROM, peak)
+	var plain := light.get_luminance()
+	light = light.lerp(Color(plain, plain, plain), weak)
 	light.a = 1.0
 	RenderingServer.global_shader_parameter_set(&"env_light", light)
 	RenderingServer.global_shader_parameter_set(&"combo_glow", COMBO_LASER_BOOST * _combo_level + COMBO_PULSE_LASER * pulse
