@@ -54,8 +54,11 @@ Run: `blender -b -P tools/models/<script>.py -- game/models` (`OUT_DIR` = first 
 `note_round.py -- game/notes/BeepCube`. Each header names its spec `doc/assets/<name>/spec.md`; follow
 `.claude/skills/game-model-creator/SKILL.md` and `tools/asset_pipeline/`.
 
-- `model_export.py`: shared `bake_and_export(obj, out_dir, name)`: AO baked to vertex red, face attr `glow` 1/2 to
-  green/blue (EnvSolid vents), flat shading, GLB Y-up, prints triangles.
+- `model_export.py`: shared `bake_and_export(obj, out_dir, name, smooth_angle=SMOOTH_ANGLE)`: AO to vertex red, face
+  attr `glow` 1/2 to green/blue (EnvSolid vents), edges sharper than `SMOOTH_ANGLE` (50°) hard and gentler ones smooth,
+  GLB Y-up, prints triangles. AO is ray-cast per corner (BVHTree, 128 fixed rays, no Cycles): only hits within
+  `AO_DISTANCE` (0.5 m, untuned, desktop-checked only) occlude, nearer ones more, and rays pass through back faces, so
+  corners buried in another part aren't black (the old Cycles bake left up to 81% of hanging_scaffold's area at 0).
 - Using it: `ac_unit`, `antenna`, `dish_panel`, `dish_props`, `feed_cabin`, `feed_leg`, `hanging_scaffold`, `platform_frame`, `site_props`,
   `stair_house`, `survey_mast`, `tower_crane`, `track_edge`, `track_end`, `wall_catwalk`, `water_tank` (one `.glb`
   each, same name); `arch_parts` (arch_section/footing/scaffold), `classic_props` (classic_props, tool_box),
@@ -102,8 +105,8 @@ Run: `blender -b -P tools/models/<script>.py -- game/models` (`OUT_DIR` = first 
 - Capture scenes reuse game scenes/autoloads (`Settings`, `Highscores`); `--mods` changes settings
   in memory only, never saved.
 - Desktop colours differ from the Pico LCD; capture is a pre-check, the headset is final.
-- Model scripts need Cycles for the AO bake (slow at `AO_SAMPLES` 64); exported `.glb` gets a `.import` on next
-  editor open (untracked, don't commit `.uid`/`.import` noise per root rules).
+- `model_export.py` users bake AO without Cycles (about a second a model); the inline exporters still use Cycles. An
+  exported `.glb` gets a `.import` on next editor open (untracked, don't commit `.uid`/`.import` noise per root rules).
 
 ## Where to change X
 

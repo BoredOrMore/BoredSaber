@@ -10,7 +10,7 @@
 # Every piece's back is against the wall at x 0 and its front faces +x (Blender and Godot alike; the right wall's
 # copies are turned half round); y in Blender (Godot -z) runs along the hall; origins at the back, centred along the
 # hall, at the piece's foot (the pipes: at the bundle's middle).
-# Vertex colours: red is baked ambient occlusion (model_export.py). Hard metal: flat shading.
+# Vertex colours: red is baked ambient occlusion (model_export.py). Boxes keep hard edges; pipes and tanks shade smooth (model_export.py SMOOTH_ANGLE).
 # Run headless: blender -b -P tools/models/wall_kit.py -- game/models
 # Sizes in metres, from the approved blockout (MetalFactoryRig.gd WALL_*, LEDGE_*, MACHINE_*). Made from scratch; no
 # outside assets.
