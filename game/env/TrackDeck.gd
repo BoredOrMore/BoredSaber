@@ -25,6 +25,10 @@ const EDGE_MODEL := preload("res://game/models/track_edge.glb")
 ## built, stretched across the deck and both edges (EDGE_REACH out on each side), turned to face away from the track
 const END_MODEL := preload("res://game/models/track_end.glb")
 const EDGE_REACH := 0.42
+## the end stop's albedo and light spill (EnvSolid): near black, as dark as the deck, or it was the brightest thing
+## behind the player on every stage, a grey slab (stage review, 2026-12-24). Untuned.
+const END_ALBEDO := Color(0.03, 0.03, 0.03)
+const END_SPILL := 0.3
 ## the platform: its pad's centre (the player's place, game/floor.tscn), the frame's half width (it reaches past the
 ## border lights), how far below the deck's top the base under the pad sits (the burn marks and lights lie on it), the
 ## frame model
@@ -99,6 +103,8 @@ var _curb_material: ShaderMaterial
 ## the curbs' own copy of _curb_material: in mixed reality they run into the room from the portal with their light
 ## strips (Bored, 2026-11-03), while the deck and the other solids show only through it
 var _room_curb_material: ShaderMaterial
+## the end stop's own dark copy (END_ALBEDO)
+var _end_material: ShaderMaterial
 ## the lanes' spacing and the stage's far end the deck is laid out for
 var _lane_width := Constants.DEFAULT_LANE_DISTANCE_X
 var _far_z := FAR_Z
@@ -132,7 +138,11 @@ func _ready() -> void:
 	curbs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_turning.add_child(curbs)
 	_curb_instance = curbs
-	_ends = _add_multimesh(LaserFixtures._model_mesh(END_MODEL), 1, curb_material)
+	_end_material = ShaderMaterial.new()
+	_end_material.shader = ENV_SOLID
+	_end_material.set_shader_parameter(&"albedo", END_ALBEDO)
+	_end_material.set_shader_parameter(&"light_spill", END_SPILL)
+	_ends = _add_multimesh(LaserFixtures._model_mesh(END_MODEL), 1, _end_material)
 	_square.append(get_child(-1))
 	_base = MeshInstance3D.new()
 	_base.mesh = BoxMesh.new()
@@ -290,7 +300,7 @@ func turn(angle: float) -> void:
 ## Draws the deck and its pieces with the portal mask while mixed reality is on (`on`), and without it otherwise.
 func use_portal_mask(on: bool) -> void:
 	deck_material.shader = DECK_SHADER_MR if on else DECK_SHADER
-	for material: ShaderMaterial in [_curb_material, _room_curb_material]:
+	for material: ShaderMaterial in [_curb_material, _room_curb_material, _end_material]:
 		material.shader = ENV_SOLID_MR if on else ENV_SOLID
 
 
