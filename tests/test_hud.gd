@@ -3,7 +3,8 @@ extends Node
 # for any eye, clear of the lanes on the Wide modifiers, grown so the lines keep their size in view; and that a fail's
 # fade (Hud.fade_out, HealthRails.fade_out) fades the panels and the energy strips, hides them and leaves them whole
 # for the next song; and that on 90/360 maps the HUD is one far cluster over the lane above every note (Hud.far_cluster)
-# that turns about the player (Hud.turn) and follows the head lazily (Hud.follow).
+# that turns about the player (Hud.turn) and follows the head lazily (Hud.follow); and that placing it again for the
+# next song builds none of its texts again.
 # Run: godot --headless --path . res://tests/test_hud.tscn
 
 var failures := 0
@@ -54,6 +55,7 @@ func _ready() -> void:
 			"the live grade starts at F and climbs a step every 5 notes, never above the accuracy's grade")
 	await check_fade_out()
 	check_outlines()
+	check_place_again()
 	check_percent()
 	check_turn()
 	check_follow()
@@ -130,6 +132,35 @@ func check_energy() -> void:
 	check(rails._pips[0].material_override == rails._lost_material
 			and rails._pips[Constants.FAIL_LIVES - 1].material_override == rails._lit_material, "lives go from the player's end")
 	rails.queue_free()
+
+## Builds a HUD from stand-ins and places it twice, as two songs on the same kind of map do: the second time no text is
+## built again (it took about 90 ms of every song start on the Pico).
+func check_place_again() -> void:
+	var point_label := MeshInstance3D.new()
+	point_label.mesh = TextMesh.new()
+	point_label.material_override = StandardMaterial3D.new()
+	var combo := ComboHud.new()
+	combo.mesh = TextMesh.new()
+	combo.material_override = point_label.material_override
+	var percent := preload("res://game/hud/PercentIndicator.tscn").instantiate() as PercentIndicator
+	for node: Node in [point_label, combo, percent]:
+		add_child(node)
+	var hud := Hud.new(point_label, combo, percent)
+	add_child(hud)
+	hud.place()
+	var built := [0]
+	for label: MeshInstance3D in [point_label, combo, hud._caption, hud._accuracy_label, hud._grade_label, hud._time_label,
+			combo.multiplier_label]:
+		label.mesh.changed.connect(func() -> void: built[0] += 1)
+	hud.place()
+	check(built[0] == 0, "placing the HUD again builds no text again (%d built)" % built[0])
+	check(is_equal_approx((point_label.mesh as TextMesh).pixel_size, Hud.HUD_SCORE.z * Hud.NUMBER_FONT_SCALE / 100.0),
+			"the score keeps its size")
+	hud._set_far(true)
+	check(built[0] > 0, "the far HUD's texts are built at their own size")
+	hud.queue_free()
+	for node: Node in [point_label, combo, percent]:
+		node.queue_free()
 
 ## Builds a HUD from stand-ins: in mixed reality every text has a black outline of copies sharing its text, around it
 ## and behind it; outside it the outlines are hidden.

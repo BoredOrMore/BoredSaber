@@ -75,6 +75,8 @@ arrangement (owner, 2026-10-27).
   the multiplier ring's shader and 3D labels; anything else new on a panel needs a case there (it reports it).
 
 - `TextMesh.font_size` is capped at 127: sizes go through `pixel_size` (`Hud._set_letters`, font 100 px).
+  Write the final size once: every new value builds the text again at once (setting a size, then scaling it, cost every
+  song start about 90 ms on the Pico, 2026-12-24).
 - The panels are placed from the player's real eye (the headset's place at a song's start, `BeepSaber_Game._eye`):
   `HUD_DISTANCE` (5.8 m) from it at `HUD_YAW` (19°) and `HUD_PITCH`, turned further out to clear the outer lane on
   the Wide modifiers, facing it and grown by `HUD_DISTANCE / HUD_LAID_OUT_DISTANCE` so the lines keep their size in

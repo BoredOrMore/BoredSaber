@@ -284,20 +284,17 @@ func _set_practice(on: bool) -> void:
 	var score_spot := _far_spot(Vector2.ZERO) if far else Vector3(HUD_SCORE.x, HUD_SCORE.y, 0.0)
 	_accuracy_label.position = score_spot if on else Vector3(HUD_ACCURACY.x, HUD_ACCURACY.y, 0.0)
 	var height := (_far_size(FAR_SCORE_DEG) if far else HUD_SCORE.z) if on else HUD_ACCURACY.z
-	_set_letters(_accuracy_label.mesh as TextMesh, height)
-	(_accuracy_label.mesh as TextMesh).pixel_size *= NUMBER_FONT_SCALE
+	_set_letters(_accuracy_label.mesh as TextMesh, height * NUMBER_FONT_SCALE)
 	_accuracy_label.material_override = _point_label.material_override if on else _caption.material_override
 
 ## Switches between the far cluster (`on`, 90/360 maps) and the side panels: the lines' sizes, what shows, the calm
 ## combo, and drawing over walls.
 func _set_far(on: bool) -> void:
 	far = on
-	_set_letters(_point_label.mesh as TextMesh, _far_size(FAR_SCORE_DEG) if on else HUD_SCORE.z)
-	_set_letters(_combo.mesh as TextMesh, _far_size(FAR_COMBO_DEG) if on else HUD_COMBO.z)
+	_set_letters(_point_label.mesh as TextMesh, (_far_size(FAR_SCORE_DEG) if on else HUD_SCORE.z) * NUMBER_FONT_SCALE)
+	_set_letters(_combo.mesh as TextMesh, (_far_size(FAR_COMBO_DEG) if on else HUD_COMBO.z) * NUMBER_FONT_SCALE)
 	_set_letters(_caption.mesh as TextMesh, _far_size(FAR_SMALL_DEG) if on else HUD_COMBO_CAPTION.z)
-	_set_letters(_time_label.mesh as TextMesh, _far_size(FAR_SMALL_DEG) if on else HUD_TIME.z)
-	for label: MeshInstance3D in [_point_label, _combo, _caption, _time_label]:
-		(label.mesh as TextMesh).pixel_size *= NUMBER_FONT_SCALE if label != _caption else 1.0
+	_set_letters(_time_label.mesh as TextMesh, (_far_size(FAR_SMALL_DEG) if on else HUD_TIME.z) * NUMBER_FONT_SCALE)
 	_combo.set_multiplier_height((_far_size(FAR_MULTIPLIER_DEG) / (_far_size(FAR_RING_DEG) / ComboHud.RING_SIZE)) if on
 			else HUD_MULTIPLIER_HEIGHT / HUD_RING_SIZE)
 	_combo.calm = on
@@ -575,7 +572,9 @@ func _label(panel: Node3D, spot: Vector3, material: BaseMaterial3D) -> MeshInsta
 	return label
 
 ## Text height in metres (the font's size; capitals come out about 0.73 of it), rendered from a 100 px font, centred on
-## the label's origin. TextMesh caps font_size at 127, so the size goes through pixel_size.
+## the label's origin. TextMesh caps font_size at 127, so the size goes through pixel_size. Pass the final height, any
+## font scale included: each new pixel_size builds the text mesh again at once (the HUD took about 90 ms of every start on the Pico), while
+## writing the one it has costs nothing.
 static func _set_letters(mesh: TextMesh, height: float) -> void:
 	mesh.font_size = 100
 	mesh.pixel_size = height / 100.0
