@@ -786,6 +786,8 @@ func _process(delta: float) -> void:
 		else:
 			night_city_rig.set_windows(_window_light(0, EventInfo.TYPE_DIAGONAL_LASERS, delta),
 				_window_light(1, EventInfo.TYPE_RIGHT_WAVING_LASERS, delta), level, glow)
+		# the street under the clouds in the floor lights'
+		night_city_rig.set_street_light(_wash(EventInfo.TYPE_FLOOR_LIGHTS, delta))
 		# the signs burn in the square bars' light
 		if night_city_rig.sign_material:
 			night_city_rig.sign_material.set_shader_parameter(&"light_color",
@@ -1071,7 +1073,9 @@ func _update_monolith(delta: float) -> void:
 	face.set_shader_parameter(&"right_color", right_waving_lasers_material.get_shader_parameter(&"light_color"))
 	face.set_shader_parameter(&"bar_color", square_lasers_material.get_shader_parameter(&"light_color"))
 	face.set_shader_parameter(&"floor_color", track_lights_material.get_shader_parameter(&"light_color"))
-	face.set_shader_parameter(&"ledge_light", _wash(EventInfo.TYPE_DIAGONAL_LASERS, delta))
+	var lamps := _wash(EventInfo.TYPE_DIAGONAL_LASERS, delta)
+	face.set_shader_parameter(&"ledge_light", lamps)
+	monolith_rig.set_cloud_light(lamps, Vector2.ZERO)
 	face.set_shader_parameter(&"lit", lit)
 	face.set_shader_parameter(&"slit", _monolith_slit)
 

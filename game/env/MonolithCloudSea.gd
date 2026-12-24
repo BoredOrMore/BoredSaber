@@ -58,6 +58,11 @@ func bind_material(material: ShaderMaterial) -> void:
 		_materials.append(material)
 	_sync(material)
 
+## Sets a shader parameter on the sea and on everything bound to it.
+func set_parameter(param: StringName, value: Variant) -> void:
+	for material in _materials:
+		material.set_shader_parameter(param, value)
+
 ## Sets the sea's height map and its place on `material`.
 func _sync(material: ShaderMaterial) -> void:
 	var place := global_transform

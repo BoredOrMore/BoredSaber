@@ -46,7 +46,9 @@ Read the root `AGENTS.md` first ("Light", "Colour rules", "Pico 4 constraints").
   intensity passes `STRIP_DROP` and moves it onto the song's own bass and level jump (`time_drops(stream)`, on a worker).
   `build_up(drops, beat, bpm)` looks `BUILD_UP_SECONDS` ahead for the next drop; `_update_sweep` turns the moving
   heads (`diagonal_lasers`) toward a point over the player and pans them, per stage in `SWEEPS` (every stage with beams;
-  Night City's high heads only).
+  Night City's high heads only). `_encore`: what a stage saves for a song's second drop on (`ENCORE_FROM`, `drop_number`;
+  a different thing on each stage): fans (`ENCORE_FANS`, in `_update_sweep`) or light that runs (`_show_encore`,
+  `_encore_pass`; Monolith's in `_update_monolith`).
 - Result moment: `result_mood(failed)` (from `BeepSaber_Game` at a fail and at a clear): a fail kills the lights and
   fades the danger colour into `result_air`, a clear a warm air and two spark bursts (`CLEAR_SPARK_PLACES`); fades in
   over 1 s, holds `RESULT_HOLD_SECONDS`, eases out (root `AGENTS.md`, Colour rules' exception). `stage_capture --result`.
@@ -103,8 +105,10 @@ Night City (canyon)
 - `CitySign.gdshader`: the shop signs sticking out of the tower wall (`WALL_SIGNS`) and the hotel's roof sign (`ROOF_SIGN`), square
   bars' light (`sign_material`). Faces from `city_signs.png` (`tools/bake_city_signs.py`): a new word or picture is a line in
   its `FACES`, then a place in the rig. Words say what a place is, never a brand (owner, 2026-12-23).
-- `CloudSea.gdshader`: opaque heaving cloud plane below the roofs (no blending); EnvSolid's canyon fog meets it.
-- `NightCitySky.gdshader`: tower skyline from `night_city_sky_sharp/soft.png` (`tools/bake_night_city_sky.py`).
+- `CloudSea.gdshader`: opaque heaving cloud plane below the roofs (no blending); EnvSolid's canyon fog meets it. The
+  street under it shines through it and up the walls in the floor lights' colour (`set_street_light`, EnvSolid layer 16).
+- `NightCitySky.gdshader`: tower skyline from `night_city_sky_sharp/soft.png` (`tools/bake_night_city_sky.py`);
+  the windows dim round the lane's end with the air; `window_run`: the encore's band up the towers.
 
 Pulse Void (the giant receiving dish)
 - `PulseVoid.gd` (tool, `PulseVoid`): dish panels, feed cabin, four legs, rim girder and masts, props (glb models); seam strips (`seam_material`,
@@ -128,7 +132,7 @@ Henge (24 monoliths round the player, for 90/360 maps; BLOCKOUT 2026-10-29)
   On the slabs, `foot_light`: the diagonal lasers' lamp along each slab's foot and its wash up the face (`EventDriver._wash`).
 - `HengeFloor.gdshader`: dark ground plus vertex-colour bands of the haze's colour; `flood` (the drop, eased) brightens
   the bands and adds `FLOOD_LEVEL` grey, capped at `FLOOR_MAX` below the notes; `gap_light`: the square bars' light on the bands (`EventDriver._wash`). `HengeSky.gdshader`: dark with a
-  neutral horizon glow (no `bg_<type>`). Picked only in the menu or for 90/360 maps; never by Follow map.
+  neutral horizon glow (no `bg_<type>`; `rise`: it stands high in the encore). Picked only in the menu or for 90/360 maps; never by Follow map.
 
 Monolith (one colossal slab down a valley filled by a cloud sea between hills, seen from a tall pillar, abstract; in
 the Auto pool; BLOCKOUT 2026-10-31; cloud sea and hills from GPT, owner 2026-11-01)
@@ -157,8 +161,9 @@ the Auto pool; BLOCKOUT 2026-10-31; cloud sea and hills from GPT, owner 2026-11-
   the baked light share: vertex colour on the sea, the height map's alpha for the rest; paler toward the haze with
   distance, darker toward the lane by `mcloud_lane`: owner, 2026-12-25) and `under_cloud(color, haze, world, dir)`, used by the slab, the valley,
   the pillar and the hills: below the sea's surface (read from the height map) a surface takes the sea's tone, so
-  nothing pokes hard through a cloud or shows beneath one (owner, 2026-10-31). Its tones are linear and
-  `mcloud_output` encodes them to sRGB (the sea and the hills; the slab and floor keep the stage's convention).
+  nothing pokes hard through a cloud or shows beneath one (owner, 2026-10-31). Its tones are linear.
+  `mcloud_slab_glow`: the slab's lamps on the clouds round its foot and the encore's band over them
+  (`MonolithRig.set_cloud_light`, through `MonolithCloudSea.set_parameter`). `mcloud_output` encodes the tones to sRGB (the sea and the hills; the slab and floor keep the stage's convention).
   `MonolithCloudSea.gdshader`: the sea's body (masked to the portals in mixed reality, `portal_mask.gdshaderinc`). `MonolithHill.gdshader`: the hills.
 - `MonolithFace.gdshader`: the slab's lights drawn on its front face (strip meshes would z-fight 500-1000 m out), each
   line at least `MIN_PIXELS` wide: edges in the left/right lasers' colours, `SEAMS` seams in the square bars' lit from
@@ -225,6 +230,10 @@ Metal Factory (underground power plant)
   follow beat and intensity; `CPUParticles3D` sparks in note colours (`set_spark_colors`). `METAL_SHEEN`, `MATCAP`.
 - `EnvSolidVents.gdshader`: EnvSolid with `METAL` + `VENTS`, the wall panels only (`_vent_material`): louvers with a white
   line and their light on the panel, from the rows' measures in `tools/models/wall_kit.py` (`VENT_PITCH`, `VENT_HALF`).
+- `WindowShaft.gdshader`: the stage's key light, the light falling in through each panel's upper louvers as a block of lit
+  haze down to a pool beside the track (`MetalFactoryRig._add_shafts`, `SHAFT_*`): summed per vertex along the view like
+  `LightRoom`, front faces only, one MultiMesh, hidden while its light is off; `run` lights the bays one after another
+  toward the player in the encore (`run_windows`).
 - `EnvSolidMetal.gdshader`: EnvSolid with `METAL`, also the track's edges, curbs and platform pieces outside
   mixed reality. `EnvSolidTrack.gdshader`: the same plus `PORTAL_MASK`, which `TrackDeck.use_portal_mask` swaps onto
   those pieces only while mixed reality is on (the mask's discard stops the GPU's early depth test, 2026-11-19).

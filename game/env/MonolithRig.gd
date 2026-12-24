@@ -56,6 +56,7 @@ const HILL_TONE := Vector2(0.006, 0.007)
 ## the slab face's material (light colours, build-up and slit set each frame by EventDriver) and the floor's
 var face_material: ShaderMaterial
 var floor_material: ShaderMaterial
+var _sea: MonolithCloudSea
 
 func _ready() -> void:
 	face_material = ShaderMaterial.new()
@@ -97,22 +98,29 @@ func _ready() -> void:
 	pillar.material_override = floor_material
 	pillar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(pillar)
-	var sea := MonolithCloudSea.new()
-	sea.position = _around_player(Vector3.ZERO)
-	add_child(sea)
-	sea.bind_material(face_material)
-	sea.bind_material(floor_material)
+	_sea = MonolithCloudSea.new()
+	_sea.position = _around_player(Vector3.ZERO)
+	add_child(_sea)
+	_sea.bind_material(face_material)
+	_sea.bind_material(floor_material)
 	for layer in HILL_RINGS.size():
 		var material := ShaderMaterial.new()
 		material.shader = HILL_SHADER
 		material.set_shader_parameter(&"tone", HILL_TONE.x + HILL_TONE.y * layer)
-		sea.bind_material(material)
+		_sea.bind_material(material)
 		var hills := MeshInstance3D.new()
 		hills.mesh = _hill_ring(HILL_RINGS[layer], layer)
 		hills.position = _around_player(Vector3.ZERO)
 		hills.material_override = material
 		hills.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(hills)
+	var foot := slab_place()
+	_sea.set_parameter(&"mcloud_slab", Vector4(foot.origin.x, foot.origin.z, foot.basis.x.x, foot.basis.x.z))
+
+## Lights the clouds round the slab's foot in `light`; `band` is the light crossing them (metres from the foot, strength).
+func set_cloud_light(light: Color, band: Vector2) -> void:
+	_sea.set_parameter(&"mcloud_slab_light", light)
+	_sea.set_parameter(&"mcloud_band", band)
 
 ## One ring of hills (`ring`: radius, the top's height down the valley, its height at the sides), the `layer`-th out,
 ## from the valley floor up to a smooth top highest beside the slab.

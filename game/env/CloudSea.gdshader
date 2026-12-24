@@ -7,6 +7,7 @@ render_mode unshaded, cull_back, shadows_disabled, fog_disabled;
 //   1. body: the haze's colour (env_haze, the lights that are on; dark when they're off), lighter on the crests and
 //      darker in the troughs, so the surface reads as rolling cloud
 //   2. light: the lights' colour (env_light) a little more on the crests, as the tops catch the show
+//   2b. street light (street_light): the street below shines up through the sea, more in the thin troughs than the crests
 //   3. distance: fades into the plain haze far away, where it meets the sky
 // The fog layer just above it (EnvSolid 5b, canyon_fog) hides where it meets the towers. All values untuned.
 global uniform vec4 env_haze;
@@ -19,6 +20,9 @@ const float WAVE_SPEED = 0.08;
 // the body: the haze this many times over, from trough to crest; the lights' share on the crests
 const vec2 BODY = vec2(0.7, 1.8);
 const float CREST_LIGHT = 0.12;
+// the street's light (eased: EventDriver._wash) and how much of it comes through, from trough to crest
+uniform vec4 street_light : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+const vec2 STREET_THROUGH = vec2(0.14, 0.04);
 // far: all haze from x to y metres
 const vec2 FAR_FADE = vec2(80.0, 220.0);
 
@@ -41,6 +45,7 @@ void vertex() {
 void fragment() {
 	// the haze lit from the stage's key light, seen this way (fog_light.gdshaderinc)
 	vec3 haze = haze_v;
-	vec3 body = haze * mix(BODY.x, BODY.y, crest) + env_light.rgb * CREST_LIGHT * crest;
+	vec3 body = haze * mix(BODY.x, BODY.y, crest) + env_light.rgb * CREST_LIGHT * crest
+			+ street_light.rgb * mix(STREET_THROUGH.x, STREET_THROUGH.y, crest);
 	ALBEDO = fog_dither(fog_result(mix(body, haze, far), VERTEX), FRAGCOORD.xy);
 }

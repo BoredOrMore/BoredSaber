@@ -55,12 +55,14 @@
 //   13. seam light (SEAMS: Pulse Void's dish panels): the seam strips' light (ArchStrip.gdshader) on the panel each one
 //      sits on and on the next panel out, lit and dark with its strip (level, drop)
 //   14. floodlights (FLOODS: Neon Grid's arches and crane): a wash up from every footing, and one down from the crane
+//   16. street light (CANYON): the light of the street under the cloud sea, up the towers' faces out of the clouds and in
+//      the fog between them, an area of light from below (owner, 2026-12-25); per vertex, NightCityRig's FOG_CUTS
 //   15. beacons (BEACONS: Pulse Void's dish panels): the rim masts' light on the dish, a colour for each side of the track
 // The scene has no real lights (AGENTS.md "Light", rule 10), so layers 2-4 are faked here. Everything but the edge's
 // falloff is worked out per vertex: the faces are flat, so per pixel would give the same picture. Values untuned.
 // Each stage's shader (EnvSolid*.gdshader) defines only the layers it uses, so the GPU runs none of the others: one
 // shader with them all cost Night City ~4 ms and Metal Factory ~3 ms a frame (bench, 2026-10-26). RING: 4;
-// VENTS: 6; METAL: 8; CANYON: 2b and 5b, with WINDOWS 9; SHELL: 10; PORTAL_MASK: 11; ROOMS: 12; SEAMS: 13; FLOODS: 14; BEACONS: 15. A layer left out is the same as its uniforms at their off values.
+// VENTS: 6; METAL: 8; CANYON: 2b, 5b and 16, with WINDOWS 9; SHELL: 10; PORTAL_MASK: 11; ROOMS: 12; SEAMS: 13; FLOODS: 14; BEACONS: 15. A layer left out is the same as its uniforms at their off values.
 
 global uniform vec4 env_haze;
 global uniform vec4 env_light;
@@ -238,6 +240,13 @@ const float FAR_HAZE_MAX = 0.6;
 // 5b. a stage's own fog: [level, density there, thinning per metre up, how much], how much its density rolls
 uniform vec4 canyon_fog = vec4(0.0);
 uniform float fog_roll = 0.0;
+// 16. the street's light (eased: EventDriver._wash), how far up it carries (metres), how bright it is on the walls and in
+// the fog (with the density there), and what faces turned along the street take of it
+uniform vec4 street_light : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+const float STREET_CARRY = 16.0;
+const float STREET_WASH = 0.3;
+const float STREET_FOG = 0.2;
+const float STREET_ALONG = 0.4;
 const float ROLL_SCALE = 0.04;
 const float ROLL_SPEED = 0.12;
 #endif
@@ -275,7 +284,7 @@ varying vec2 seam_lit;
 // 12. how much of the rooms' light lands on this vertex
 varying float wash;
 #endif
-#if defined(FLOODS) || defined(BEACONS)
+#if defined(FLOODS) || defined(BEACONS) || defined(CANYON)
 // 14, 15: the floodlights' and beacons' light landing here
 varying vec3 flood_v;
 #endif
@@ -446,6 +455,13 @@ void vertex() {
 			* step(0.5, NORMAL.y));
 #endif
 
+#ifdef CANYON
+	// 16. street light: strongest where the walls leave the clouds
+	float street_up = exp(-max(world.y - canyon_fog.x, 0.0) / STREET_CARRY);
+	flood_v = street_light.rgb * (street_up * STREET_WASH * mix(STREET_ALONG, 1.0, abs(normal.x)));
+	haze_v += street_light.rgb * (street_up * STREET_FOG);
+#endif
+
 	// 7. ambient occlusion
 	ao = mix(1.0, COLOR.r, AO_STRENGTH);
 #ifdef CANYON
@@ -515,7 +531,7 @@ void fragment() {
 #ifdef ROOMS
 		lit += room_light.rgb * (wash * ao);
 #endif
-#if defined(FLOODS) || defined(BEACONS)
+#if defined(FLOODS) || defined(BEACONS) || defined(CANYON)
 		light += flood_v * ao;
 #endif
 #ifdef METAL

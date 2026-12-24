@@ -24,6 +24,21 @@ const vec2 LIT_TONE = vec2(0.035, 1.5);
 const float FAR_FROM = 80.0;
 const float FAR_SHARE = 0.45;
 const float FAR_LIFT = 0.046;
+// The lamps along the slab's foot hang in the clouds (MonolithFace.gdshader, LAMP_HEIGHT), so the clouds round it glow in
+// their light (owner, 2026-12-25; eased: EventDriver._wash), and from a song's second drop on a soft band of it leaves the
+// foot and crosses the clouds (EventDriver._encore). Where the slab stands (xz) and runs (its unit axis, zw); its light;
+// and the band's distance from the foot (metres) and strength. Untuned.
+uniform vec4 mcloud_slab = vec4(0.0, -520.0, 1.0, 0.0);
+uniform vec4 mcloud_slab_light : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+uniform vec2 mcloud_band = vec2(0.0);
+const float SLAB_HALF_WIDTH = 180.0;
+// how bright the foot's glow is on the clouds and how far it carries (metres); the share of it that reaches a cloud's
+// shadow side; the band's brightness and half its width (metres)
+const float FOOT_GLOW = 0.55;
+const float FOOT_CARRY = 90.0;
+const float FOOT_SHADE = 0.3;
+const float BAND_GLOW = 0.3;
+const float BAND_WIDTH = 70.0;
 // a surface fades into the sea over this many metres either side of its surface
 const float SINK_SOFT = 8.0;
 
@@ -37,10 +52,24 @@ float mcloud_lane(vec3 dir) {
 	return lane_air_lit(vec3(1.0), lane_air_place(dir)).x;
 }
 
-// The sea's tone where it gets `light` (0 in the baked shadows to 1), `far` off (mcloud_far).
-vec3 mcloud_tone(vec3 haze, float light, float far, float lane) {
+// The slab's light on the clouds at `world`: the glow round its foot and the band leaving it.
+vec3 mcloud_slab_glow(vec3 world) {
+	vec2 from = world.xz - mcloud_slab.xy;
+	float off = length(vec2(max(abs(dot(from, mcloud_slab.zw)) - SLAB_HALF_WIDTH, 0.0), dot(from, vec2(-mcloud_slab.w, mcloud_slab.z))));
+	float glow = FOOT_GLOW * exp(-off / FOOT_CARRY);
+	// a uniform branch: free while no band runs
+	if (mcloud_band.y > 0.0) {
+		float band = (off - mcloud_band.x) / BAND_WIDTH;
+		glow += BAND_GLOW * mcloud_band.y * exp(-band * band);
+	}
+	return mcloud_slab_light.rgb * glow;
+}
+
+// The sea's tone where it gets `light` (0 in the baked shadows to 1), `far` off (mcloud_far), with the slab's light on it
+// (`glow`, mcloud_slab_glow).
+vec3 mcloud_tone(vec3 haze, float light, float far, float lane, vec3 glow) {
 	vec3 value = mix(vec3(SHADE_TONE.x) + haze * SHADE_TONE.y, vec3(LIT_TONE.x) + haze * LIT_TONE.y, light);
-	return mix(value, haze + vec3(FAR_LIFT), far * FAR_SHARE) * lane;
+	return (mix(value, haze + vec3(FAR_LIFT), far * FAR_SHARE) + glow * mix(FOOT_SHADE, 1.0, light)) * lane;
 }
 
 // `color` of a surface at `world`, `dir` from the eye, sunk into the sea where it lies below the sea's surface there.
@@ -51,7 +80,8 @@ vec3 under_cloud(vec3 color, vec3 haze, vec3 world, vec3 dir) {
 	float covered = max(data.b, 0.000001);
 	float height = mix(mcloud_height_range.x, mcloud_height_range.y, (data.r * 65280.0 + data.g * 255.0) / 65535.0 / covered);
 	float share = smoothstep(-SINK_SOFT, SINK_SOFT, height - local.y) * step(0.001, data.b) * step(radius, SEA_RADIUS);
-	return mix(color, mcloud_tone(haze, data.a / covered, smoothstep(FAR_FROM, SEA_RADIUS, radius), mcloud_lane(dir)), share);
+	return mix(color, mcloud_tone(haze, data.a / covered, smoothstep(FAR_FROM, SEA_RADIUS, radius), mcloud_lane(dir),
+			mcloud_slab_glow(world)), share);
 }
 
 // `linear_color` as the screen wants it: the sea's tones are linear, so they are encoded to sRGB where the output is.

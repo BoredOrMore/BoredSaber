@@ -138,6 +138,19 @@ const BREATH_FULL := 0.9
 const BREATH_BEATS := 4.0
 const BREATH_SECONDS := Vector2(1.4, 3.0)
 const PIPES_Y := 6.7
+## The light that falls in through each panel's upper louvers (WindowShaft.gdshader): an area of lit haze slanting down to
+## the floor beside the track, the stage's key light (owner, 2026-12-25). How far out from the wall its middle is at the
+## louvers and at the floor (xy) and its half width there (zw): it lands outside the pistons (PISTON_X), over the pipes and
+## in front of the machines. Its half length along the hall at the louvers and the floor (xy) and its top (z), at the top
+## louver. The mesh's cells across, along the hall and down. Untuned.
+const WINDOW_SHAFT := preload("res://game/env/WindowShaft.gdshader")
+const SHAFT_LEAN := Vector4(0.4, 7.0, 0.7, 1.5)
+const SHAFT_SIZE := Vector3(2.7, 2.9, 14.7)
+const SHAFT_CELLS := Vector3i(8, 10, 8)
+## how far over the floor the pool of light is drawn (metres), so the two never flicker through each other
+const POOL_LIFT := 0.04
+## the light (luminance) under which the shafts can't be seen, so they aren't drawn
+const SHAFT_DARK := 0.004
 const WALL_KIT := {
 	"column": preload("res://game/models/wall_column.glb"),
 	"panel": preload("res://game/models/wall_panel.glb"),
@@ -186,6 +199,8 @@ var _small_gears: MultiMesh
 var _panels: MultiMesh
 var _panel_rest: Array[Transform3D] = []
 var _vent_material: ShaderMaterial
+var _shafts: MultiMeshInstance3D
+var _shaft_material: ShaderMaterial
 var _vent_glow: Array[Color] = [Color.BLACK, Color.BLACK, Color.BLACK]
 ## each anvil's sparks (left row first, near to far) and the slam cycle each hammer last landed in
 var _sparks: Array[CPUParticles3D] = []
@@ -255,6 +270,7 @@ func _ready() -> void:
 			_panel_rest.assign(kit[piece])
 		else:
 			_add_multimesh(LaserFixtures._model_mesh(WALL_KIT[piece]), kit[piece], material)
+	_add_shafts()
 	_small_gears = _add_multimesh(LaserFixtures._model_mesh(SMALL_GEAR_MODEL), small, metal_material).multimesh
 	assert(SLAM_LAG_SECONDS.size() == anvils.size(), "one SLAM_LAG_SECONDS per piston")
 	for anvil in anvils:
@@ -342,6 +358,54 @@ func set_vent_colors(upper: Color, left: Color, right: Color) -> void:
 	for i in 3:
 		_vent_glow[i] = _vent_glow[i].lerp(target[i], step)
 		_vent_material.set_shader_parameter(VENT_GLOW_PARAMS[i], _vent_glow[i])
+	_shaft_material.set_shader_parameter(&"light_color", _vent_glow[0])
+	_shafts.visible = _vent_glow[0].get_luminance() > SHAFT_DARK
+
+## Adds the light falling in through the panels' upper louvers, one block a bay on both walls (WindowShaft.gdshader).
+func _add_shafts() -> void:
+	var places: Array[Transform3D] = []
+	for side in [-1.0, 1.0]:
+		var basis := Basis.IDENTITY if side < 0.0 else Basis(Vector3.UP, PI)
+		for z in BAY_Z:
+			places.append(Transform3D(basis, Vector3(side * WALL_X.x, 0.0, z)))
+	_shaft_material = ShaderMaterial.new()
+	_shaft_material.shader = WINDOW_SHAFT
+	_shaft_material.set_shader_parameter(&"lean", SHAFT_LEAN)
+	_shaft_material.set_shader_parameter(&"size", SHAFT_SIZE)
+	_shafts = _add_multimesh(_shaft_mesh(), places, _shaft_material)
+
+## A shaft of window light about its panel's foot on a wall facing +x: its four sides as grids facing out (UV.x 0) and
+## the pool it lands in on the floor (UV.x 1).
+static func _shaft_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# a point of the block: across and along -1 to 1, down 0 (the louvers) to 1 (the floor)
+	var at := func(across: float, along: float, down: float) -> Vector3:
+		return Vector3(lerpf(SHAFT_LEAN.x, SHAFT_LEAN.y, down) + across * lerpf(SHAFT_LEAN.z, SHAFT_LEAN.w, down),
+			SHAFT_SIZE.z * (1.0 - down), along * lerpf(SHAFT_SIZE.x, SHAFT_SIZE.y, down))
+	var cells := SHAFT_CELLS
+	st.set_uv(Vector2(0.0, 0.0))
+	for side: float in [-1.0, 1.0]:
+		_add_face(st, cells.x, cells.z, func(u: float, v: float) -> Vector3: return at.call((u * 2.0 - 1.0) * side, side, v))
+		_add_face(st, cells.y, cells.z, func(u: float, v: float) -> Vector3: return at.call(side, (1.0 - u * 2.0) * side, v))
+	st.set_uv(Vector2(1.0, 0.0))
+	_add_face(st, cells.x, cells.y, func(u: float, v: float) -> Vector3:
+		return at.call(u * 2.0 - 1.0, v * 2.0 - 1.0, 1.0) + Vector3.UP * POOL_LIFT)
+	st.index()
+	return st.commit()
+
+## Adds a grid of `across` by `down` cells whose corners are place(u, v), u and v 0 to 1; its front is where u runs right
+## and v runs down.
+static func _add_face(st: SurfaceTool, across: int, down: int, place: Callable) -> void:
+	for j in down:
+		for i in across:
+			for c: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				st.add_vertex(place.call(float(i + c.x) / across, float(j + c.y) / down))
+
+## Runs the windows' light down the hall toward the player: `along` 0 at the far window to 1 past the near one, `strength`
+## 0 (all windows lit alike) to 1.
+func run_windows(along: float, strength: float) -> void:
+	_shaft_material.set_shader_parameter(&"run", Vector2(lerpf(BAY_Z[-1], BAY_Z[0], along), strength))
 
 ## Moves the wall panels for the song's `beat` at `bpm` and the show's `intensity` (0 to 1).
 func breathe(beat: float, bpm: float, intensity: float) -> void:

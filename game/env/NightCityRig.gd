@@ -186,6 +186,8 @@ var _sea: MeshInstance3D
 ## the signs' material, its light colour set each frame from the square bars' (EventDriver)
 var sign_material: ShaderMaterial
 var _material: ShaderMaterial
+## what the street's light falls on: the canyon's near materials and the sea
+var _street_materials: Array[ShaderMaterial] = []
 
 func _ready() -> void:
 	_material = ShaderMaterial.new()
@@ -206,6 +208,11 @@ func set_windows(left: Color, right: Color, level: float, glow: float) -> void:
 		material.set_shader_parameter(&"window_right_color", right)
 		material.set_shader_parameter(&"window_level", level)
 		material.set_shader_parameter(&"window_glow", glow)
+
+## Lights the street under the cloud sea: its light comes up through the clouds and out of them up the walls.
+func set_street_light(light: Color) -> void:
+	for material in _street_materials:
+		material.set_shader_parameter(&"street_light", light)
 
 ## Builds the canyon.
 func build() -> void:
@@ -265,6 +272,7 @@ func build() -> void:
 		var shell_material := (shell[1] as ShaderMaterial).duplicate() as ShaderMaterial
 		shell_material.shader = ENV_SOLID_SHELL
 		_shells.append(_box_instance(shell[0], shell_material))
+	_street_materials = [_material, plain_material, _shells[0].material_override as ShaderMaterial]
 	_mounts.clear()
 	_add_signs()
 	_add_props()
@@ -278,6 +286,7 @@ func _add_sea() -> void:
 	plane.subdivide_depth = SEA_CELLS
 	var material := ShaderMaterial.new()
 	material.shader = CLOUD_SEA
+	_street_materials.append(material)
 	_sea = MeshInstance3D.new()
 	_sea.mesh = plane
 	_sea.material_override = material
