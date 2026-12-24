@@ -17,7 +17,7 @@ void vertex() {
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	// the whole tone per vertex: the sheet is fine enough, and the sea fills a third of the view
 	tone = mcloud_output(mcloud_tone(env_haze.rgb, COLOR.r, mcloud_far(world_position),
-			mcloud_lane(world_position - CAMERA_POSITION_WORLD), mcloud_slab_glow(world_position)) * brightness);
+			mcloud_lane(world_position - CAMERA_POSITION_WORLD), mcloud_slab_glow(world_position)) * (brightness * mcloud_level(env_haze.rgb)));
 }
 
 void fragment() {

@@ -24,6 +24,10 @@ const vec2 LIT_TONE = vec2(0.035, 1.5);
 const float FAR_FROM = 80.0;
 const float FAR_SHARE = 0.45;
 const float FAR_LIFT = 0.046;
+// The brighter the air, the more of the sea's light is held back (owner, 2026-12-25: darker clouds, so the notes stand out):
+// its crests stay under a note's face (about 0.045 relative luminance) at a song's brightest, and a quiet part keeps most of
+// its light. The whole sea by one amount, so its form keeps its contrast. Untuned.
+const float HOLD_BACK = 9.0;
 // The lamps along the slab's foot hang in the clouds (MonolithFace.gdshader, LAMP_HEIGHT), so the clouds round it glow in
 // their light (owner, 2026-12-25; eased: EventDriver._wash), and from a song's second drop on a soft band of it leaves the
 // foot and crosses the clouds (EventDriver._encore). Where the slab stands (xz) and runs (its unit axis, zw); its light;
@@ -72,6 +76,11 @@ vec3 mcloud_tone(vec3 haze, float light, float far, float lane, vec3 glow) {
 	return (mix(value, haze + vec3(FAR_LIFT), far * FAR_SHARE) + glow * mix(FOOT_SHADE, 1.0, light)) * lane;
 }
 
+// How much of its light the sea keeps in this `haze` (HOLD_BACK).
+float mcloud_level(vec3 haze) {
+	return 1.0 / (1.0 + HOLD_BACK * dot(vec3(LIT_TONE.x) + haze * LIT_TONE.y, vec3(0.2126, 0.7152, 0.0722)));
+}
+
 // `color` of a surface at `world`, `dir` from the eye, sunk into the sea where it lies below the sea's surface there.
 vec3 under_cloud(vec3 color, vec3 haze, vec3 world, vec3 dir) {
 	vec3 local = (mcloud_world_to_local * vec4(world, 1.0)).xyz;
@@ -81,7 +90,7 @@ vec3 under_cloud(vec3 color, vec3 haze, vec3 world, vec3 dir) {
 	float height = mix(mcloud_height_range.x, mcloud_height_range.y, (data.r * 65280.0 + data.g * 255.0) / 65535.0 / covered);
 	float share = smoothstep(-SINK_SOFT, SINK_SOFT, height - local.y) * step(0.001, data.b) * step(radius, SEA_RADIUS);
 	return mix(color, mcloud_tone(haze, data.a / covered, smoothstep(FAR_FROM, SEA_RADIUS, radius), mcloud_lane(dir),
-			mcloud_slab_glow(world)), share);
+			mcloud_slab_glow(world)) * mcloud_level(haze), share);
 }
 
 // `linear_color` as the screen wants it: the sea's tones are linear, so they are encoded to sRGB where the output is.

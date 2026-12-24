@@ -174,6 +174,8 @@ the Auto pool; BLOCKOUT 2026-10-31; cloud sea and hills from GPT, owner 2026-11-
   distance, darker toward the lane by `mcloud_lane`: owner, 2026-12-25) and `under_cloud(color, haze, world, dir)`, used by the slab, the valley,
   the pillar and the hills: below the sea's surface (read from the height map) a surface takes the sea's tone, so
   nothing pokes hard through a cloud or shows beneath one (owner, 2026-10-31). Its tones are linear.
+  `HOLD_BACK` (`mcloud_level`): the brighter the air, the darker the sea keeps, its crests under a note's face (owner,
+  2026-12-25); not in the MR world.
   `mcloud_slab_glow`: the slab's lamps on the clouds round its foot and the encore's band over them
   (`MonolithRig.set_cloud_light`, through `MonolithCloudSea.set_parameter`). `mcloud_output` encodes the tones to sRGB (the sea and the hills; the slab and floor keep the stage's convention).
   `MonolithCloudSea.gdshader`: the sea's body (masked to the portals in mixed reality, `portal_mask.gdshaderinc`). `MonolithHill.gdshader`: the hills.
