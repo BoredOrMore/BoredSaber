@@ -90,5 +90,5 @@ void fragment() {
 	color += ledge_sheet(x, y - LEDGE_HEIGHT);
 	color *= front;
 	// its foot sinks into the clouds (monolith_cloud_sea.gdshaderinc)
-	ALBEDO = fog_result(under_cloud(color, haze_v, world), VERTEX);
+	ALBEDO = fog_result(under_cloud(color, haze_v, world, world - CAMERA_POSITION_WORLD), VERTEX);
 }

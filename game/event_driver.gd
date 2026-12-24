@@ -28,8 +28,8 @@ const AIR_LIGHT: Dictionary[String, float] = {
 const AIR_FILL := 1.5
 const AIR_NEUTRAL := 0.1
 ## How much of the air's light is gone right where the lane runs (owner, 2026-12-23: notes must stand out, without a dark
-## sheet behind them; fog_light.gdshaderinc lane_air): the air is lit from the sides. None in Monolith, whose air is dark
-## already, nor in the menus and mixed reality; it comes and goes over LANE_AIR_SECONDS. Untuned.
+## sheet behind them; fog_light.gdshaderinc lane_air): the air is lit from the sides. In Monolith it is the clouds' light
+## that goes (owner, 2026-12-25). None in the menus and mixed reality; it comes and goes over LANE_AIR_SECONDS. Untuned.
 const LANE_AIR: Dictionary[String, float] = {
 	"classic": 0.9,
 	"neon_grid": 0.9,
@@ -37,6 +37,7 @@ const LANE_AIR: Dictionary[String, float] = {
 	"pulse_void": 0.9,
 	"metal_factory": 0.9,
 	"henge": 0.8,
+	"monolith": 0.8,
 }
 const LANE_AIR_SECONDS := 1.0
 ## A combo milestone (ComboHud) brightens the air for a moment: the haze jumps by this part of itself and fades

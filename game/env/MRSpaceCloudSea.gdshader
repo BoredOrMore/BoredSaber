@@ -5,6 +5,7 @@ render_mode unshaded, cull_back, shadows_disabled, fog_disabled, depth_draw_neve
 // through the portals. It writes no depth, so it draws among the see-through things, first of them (MRSpace sets its
 // render priority).
 global uniform vec4 env_haze;
+#include "res://game/env/fog_light.gdshaderinc"
 #include "res://game/env/monolith_cloud_sea.gdshaderinc"
 #include "res://game/env/portal_mask.gdshaderinc"
 // the whole body's brightness (MonolithCloudSea.brightness)
@@ -15,7 +16,7 @@ varying vec3 tone;
 void vertex() {
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	// the whole tone per vertex: the sheet is fine enough, and the sea fills a third of the view
-	tone = mcloud_output(mcloud_tone(env_haze.rgb, COLOR.r, mcloud_far(world_position)) * brightness);
+	tone = mcloud_output(mcloud_tone(env_haze.rgb, COLOR.r, mcloud_far(world_position), 1.0) * brightness);
 }
 
 void fragment() {
