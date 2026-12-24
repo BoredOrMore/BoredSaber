@@ -60,6 +60,9 @@ const STRIP_PROUD := 0.004
 const STRIP_WIDTH := 0.02
 const STRIP_MIN_PIXELS := 1.5
 const STRIP_TOP_WHITE := 0.7
+## The strips dim from x to y metres out to z of their light: near white, they met right where the notes come out, inside
+## the 12 degrees round the lane's end where the player looks (owner, 2026-12-25; from 9 m out for a 1.7 m eye). Untuned.
+const STRIP_FAR_DIM := Vector3(4.0, 14.0, 0.25)
 ## how far out from the deck's edge the curb's top reaches (the edge model's outer bevel); walls standing over it start
 ## above the strip (Wall.gd)
 const CURB_OUT := 0.3

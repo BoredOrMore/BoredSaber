@@ -678,6 +678,7 @@ func set_background() -> void:
 	track_lights_material.set_shader_parameter(&"fade_z", track_deck.fade_z())
 	track_lights_material.set_shader_parameter(&"min_pixels", TrackDeck.STRIP_MIN_PIXELS)
 	track_lights_material.set_shader_parameter(&"top_white", TrackDeck.STRIP_TOP_WHITE)
+	track_lights_material.set_shader_parameter(&"far_dim", TrackDeck.STRIP_FAR_DIM)
 	for strip: MeshInstance3D in [track_lights_left, track_lights_right]:
 		# none ahead of the round platform: its ring carries the track lights
 		strip.visible = not track_deck.is_round()
