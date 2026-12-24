@@ -18,11 +18,11 @@ const SPILL_HUE_FROM := 0.6
 ## group lit (lower where it falls on a wide floor, which would outshine the stage: Neon Grid's plain, Pulse Void's dish,
 ## and Monolith's cloud sea, kept no brighter than the owner's pick of 2026-11-01). Untuned.
 const AIR_LIGHT: Dictionary[String, float] = {
-	"classic": 0.7,
-	"neon_grid": 0.45,
+	"classic": 0.45,
+	"neon_grid": 0.3,
 	"night_city": 0.8,
-	"pulse_void": 0.5,
-	"metal_factory": 0.7,
+	"pulse_void": 0.35,
+	"metal_factory": 0.4,
 	"henge": 0.8,
 	"monolith": 0.3,
 }
@@ -551,6 +551,7 @@ const STRIP_DROP := 0.85
 const STRIP_QUIET := 0.15
 const MENU_STRIPS := 0.5
 var _strip_last := Color.BLACK
+var _halo_color := Color.BLACK
 ## Classic's rib strips: how far from the far end they are lit, out of the song's drops, and how fast that runs
 const RIB_QUIET := 0.2
 const RIB_SWEEP_SECONDS := 1.2
@@ -695,9 +696,16 @@ func _update_rib_strips(delta: float) -> void:
 		var last := _strip_last if _strip_last.get_luminance() > 0.01 else left_color
 		color = Color(last.r * STRIP_QUIET, last.g * STRIP_QUIET, last.b * STRIP_QUIET)
 	material.set_shader_parameter(&"light_color", color * _hush)
+	classic_rig.rib_halo_material.set_shader_parameter(&"level", _rib_sweep)
+	_light_halo(classic_rig.rib_halo_material, material, delta)
 	var gain := ROOM_MENU_GAIN if menu_focus else 1.0
 	_room_color = _glide(_room_color, color * gain * (1.0 - _result_weight()), delta)
 	classic_rig.set_room_light(_room_color * (_hold * _hush))
+
+## Gives the air's glow round the strips (StripHalo.gdshader) their `strips` material's light, gliding, as it covers wide areas.
+func _light_halo(halo: ShaderMaterial, strips: ShaderMaterial, delta: float) -> void:
+	_halo_color = _glide(_halo_color, (strips.get_shader_parameter(&"light_color") as Color) * (1.0 - _result_weight()), delta)
+	halo.set_shader_parameter(&"light_color", _halo_color)
 
 ## The light of the air or Classic's rooms a frame on from `now`, on its way to `to` without a jump or a mixed hue.
 func _glide(now: Color, to: Color, delta: float) -> Color:
@@ -902,9 +910,10 @@ func _process(delta: float) -> void:
 	if environment == "neon_grid" and neon_grid_rig.strip_material:
 		_run_strips(delta)
 		var run := Vector2(fposmod(show_beat / STRIP_BAR, 1.0), _strip_drop)
-		for material: ShaderMaterial in [neon_grid_rig.strip_material, neon_grid_rig.flood_material]:
+		for material: ShaderMaterial in [neon_grid_rig.strip_material, neon_grid_rig.flood_material, neon_grid_rig.halo_material]:
 			_update_strips(material)
 			material.set_shader_parameter(&"run", run)
+		_light_halo(neon_grid_rig.halo_material, neon_grid_rig.strip_material, delta)
 		_update_glides(delta)
 		neon_grid_rig.flood_material.set_shader_parameter(&"footing_light", _wash(EventInfo.TYPE_DIAGONAL_LASERS, delta))
 		neon_grid_rig.flood_material.set_shader_parameter(&"crane_light", _wash(EventInfo.TYPE_RIGHT_WAVING_LASERS, delta))
@@ -1274,8 +1283,11 @@ func _update_monolith(delta: float) -> void:
 	var face := monolith_rig.face_material
 	# the outline steps back while the seams climb toward a drop, and comes back with it
 	var outline := 1.0 if menu_focus or _drop else 1.0 - build_up(_drops, show_beat, _show_bpm)
-	face.set_shader_parameter(&"left_color", _monolith_edge(0, left_waving_lasers_material, delta) * outline)
-	face.set_shader_parameter(&"right_color", _monolith_edge(1, right_waving_lasers_material, delta) * outline)
+	var left := _monolith_edge(0, left_waving_lasers_material, delta) * outline
+	var right := _monolith_edge(1, right_waving_lasers_material, delta) * outline
+	for material: ShaderMaterial in [face, monolith_rig.glow_material]:
+		material.set_shader_parameter(&"left_color", left)
+		material.set_shader_parameter(&"right_color", right)
 	face.set_shader_parameter(&"bar_color", _hushed(square_lasers_material))
 	face.set_shader_parameter(&"floor_color", _hushed(track_lights_material))
 	var lamps := _wash(EventInfo.TYPE_DIAGONAL_LASERS, delta)

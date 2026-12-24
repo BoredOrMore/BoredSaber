@@ -27,6 +27,10 @@ const ARCH_STRIP := preload("res://game/env/ArchStrip.gdshader")
 ## the arch's width) and thick; one MultiMesh, one draw call. EventDriver sets the material's light and level.
 const STRIP_WIDTH := 0.3
 const STRIP_THICK := 0.6
+const STRIP_HALO := preload("res://game/env/StripHalo.gdshader")
+## how far the air glows to either side of them (in segment lengths) and how brightly. Untuned.
+const STRIP_HALO_REACH := 1.8
+const STRIP_HALO_GLOW := 0.6
 ## how far ahead the drop's run along the strips starts (EnvSolid layer 14 lights the arches by the same: STRIP_FROM)
 const DROP_FROM := 760.0
 ## the props beside the player: darker than the scenery, as grey concrete they were the lightest thing at the player's
@@ -36,6 +40,8 @@ const PROPS_ALBEDO := Color(0.05, 0.05, 0.055)
 ## less than the scenery, or in red light they read as something to dodge. Untuned.
 const PROPS_SPILL := 0.7
 var strip_material: ShaderMaterial
+## the air's glow round the strips, their material's second pass
+var halo_material: ShaderMaterial
 ## the arches' and the crane's material: the diagonal lasers' light from the footings up, the right ones' from the crane
 ## down (footing_light, crane_light, set each frame by EventDriver)
 var flood_material: ShaderMaterial
@@ -208,6 +214,11 @@ func _add_strips() -> void:
 		multimesh.set_instance_custom_data(i, data[i])
 	strip_material = ShaderMaterial.new()
 	strip_material.shader = ARCH_STRIP
+	halo_material = ShaderMaterial.new()
+	halo_material.shader = STRIP_HALO
+	halo_material.set_shader_parameter(&"reach", STRIP_HALO_REACH)
+	halo_material.set_shader_parameter(&"glow", STRIP_HALO_GLOW)
+	strip_material.next_pass = halo_material
 	var instance := MultiMeshInstance3D.new()
 	instance.multimesh = multimesh
 	instance.material_override = strip_material

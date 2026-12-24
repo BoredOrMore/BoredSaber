@@ -30,6 +30,9 @@ const HILL_SHADER := preload("res://game/env/MonolithHill.gdshader")
 const SLAB := Vector3(360.0, 810.0, 90.0)
 const SLAB_DISTANCE := 520.0
 const SLAB_YAW := deg_to_rad(30.0)
+const GLOW_SHADER := preload("res://game/env/SlabGlow.gdshader")
+## how far out from the slab's lit edges the air glows (metres). Untuned.
+const GLOW_REACH := 110.0
 ## the ledge across the slab's face carrying the lasers' fixtures: metres up from its foot, above the cloud sea round
 ## the slab (up to about +67 m)
 const LEDGE_HEIGHT := 150.0
@@ -55,6 +58,8 @@ const HILL_TONE := Vector2(0.015, 0.025)
 
 ## the slab face's material (light colours, build-up and slit set each frame by EventDriver) and the floor's
 var face_material: ShaderMaterial
+## the air's glow beside the slab's upright edges: left_color, right_color
+var glow_material: ShaderMaterial
 var floor_material: ShaderMaterial
 var _sea: MonolithCloudSea
 
@@ -70,6 +75,7 @@ func _ready() -> void:
 	slab.material_override = face_material
 	slab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(slab)
+	_add_glow()
 	floor_material = ShaderMaterial.new()
 	floor_material.shader = FLOOR_SHADER
 	floor_material.set_shader_parameter(&"slab_centre", Vector2(slab_place().origin.x, slab_place().origin.z))
@@ -144,6 +150,28 @@ func _hill_ring(ring: Vector3, layer: int) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
+
+## Adds the air's glow round the slab's outline (SlabGlow.gdshader): a band GLOW_REACH wide out from each of its upright
+## edges, in the plane of its front face, all the way up; the clouds hide its foot.
+func _add_glow() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half := SLAB * 0.5
+	for side: float in [-1.0, 1.0]:
+		var corners: Array[Vector2] = [Vector2(0, -1), Vector2(0, 1), Vector2(1, 1), Vector2(0, -1), Vector2(1, 1), Vector2(1, -1)]
+		if side < 0.0:
+			corners.reverse()
+		for c in corners:
+			st.set_uv(Vector2(c.x, 0.0))
+			st.add_vertex(Vector3(side * (half.x + c.x * GLOW_REACH), c.y * half.y, half.z))
+	glow_material = ShaderMaterial.new()
+	glow_material.shader = GLOW_SHADER
+	var instance := MeshInstance3D.new()
+	instance.mesh = st.commit()
+	instance.transform = slab_place()
+	instance.material_override = glow_material
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(instance)
 
 ## The slab's turn round the player: straight ahead (-z) turned SLAB_YAW to the left.
 static func slab_basis() -> Basis:

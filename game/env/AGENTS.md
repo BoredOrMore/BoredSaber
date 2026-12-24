@@ -68,7 +68,8 @@ Read the root `AGENTS.md` first ("Light", "Colour rules", "Pico 4 constraints").
 Classic (the giant test tunnel)
 - `ClassicRig.gd` (tool, `ClassicRig`): 120 m bore to `RIB_FAR` -600, ribs/lining/catwalks/props as MultiMeshes of
   glb models, six hanging scaffolds at `FRAME_Z`. `set_built` flies scaffolds in far-first; `_process` moves them;
-  `drop_at`/`standing` let EventDriver hide lights on scaffolds not yet down. Rib strips use `ArchStrip.gdshader`.
+  `drop_at`/`standing` let EventDriver hide lights on scaffolds not yet down. Rib strips use `ArchStrip.gdshader`, the air
+  round them `StripHalo.gdshader` (`rib_halo_material`, `RIB_HALO`).
   `LIGHT_ROOMS`: the key light, blocks of lit fog under every other scaffold; `set_room_light` (from EventDriver
   `_update_rib_strips`, the square bars' colour through `_glide`: eased over `ROOM_EASE_SECONDS` so a large area never flashes, faster to
   dark, and to another hue by way of a dip so red to blue never shows purple).
@@ -83,7 +84,8 @@ Classic (the giant test tunnel)
 
 Neon Grid
 - `NeonGridRig.gd` (tool): three megastructure arches (`ARCH_A/B/C`), crane on C, survey masts, site props; arch
-  strips (`strip_material`, `ArchStrip.gdshader`) carry the square bars' light. The arches don't mirror; the middle
+  strips (`strip_material`, `ArchStrip.gdshader`) carry the square bars' light, the air round them
+  `StripHalo.gdshader` (`halo_material`). The arches don't mirror; the middle
   ground's site gates (`GATE_*`, unfinished half arches either side of the track) do; sun kept clear.
 - `NeonGridFloor.gdshader`: static glowing grid (no scroll: vection), `MIN_LINE_PIXELS` prefiltered lines; terrain
   raised per vertex past a flat valley along the track (`flat_spots` from `NeonGridRig.ground_spots`, set by EventDriver);
@@ -187,6 +189,7 @@ the Auto pool; BLOCKOUT 2026-10-31; cloud sea and hills from GPT, owner 2026-11-
   (`EventDriver._update_monolith`: `_built` x `MONOLITH_BUILT_SHARE`, a drop opens the
   slit, it closes to `MONOLITH_SLIT_REST`); `lamp_sheet`: the diagonal lasers' light as a sheet up the face from lamps
   hidden in the clouds (`LAMP_HEIGHT`; owner, 2026-12-25; `EventDriver._wash`). Soft far edges not on yet: planned for the slab's outline, never its lines.
+- `SlabGlow.gdshader`: the air glowing beside the slab's upright edges (`_add_glow`, `GLOW_REACH`), each in its edge's light.
 - `MonolithFloor.gdshader`: the valley and pillar: dark ground with a neutral `BASE`, the horizon's glow on the far
   ground toward the slab, steep faces darker than treads (slope from screen derivatives, no normals), the slab's shadow
   falling toward the player as a widening wedge. `MonolithSky.gdshader`:
@@ -252,6 +255,8 @@ Metal Factory (underground power plant)
   haze down to a pool beside the track (`MetalFactoryRig._add_shafts`, `SHAFT_*`): summed per vertex along the view like
   `LightRoom`, front faces only, one MultiMesh, hidden while its light is off; `run` lights the bays one after another
   toward the player in the encore (`run_windows`), `fill` from the far end before a drop (the louvers too: `vent_fill`).
+- `VentGlow.gdshader`: the air glowing round the lit louvers (`_add_vent_glow`, `AIR_GLOW_*`): one ribbon a wall turned to the
+  eye, both louver rows summed in it. Two ribbons with `exp` falloffs cost about four times as much (estimate): keep it one.
 - `BlowLight.gdshader`: the soft patches a hammer's blow lights, one MultiMesh, each instance's light its custom data.
 - `EnvSolidMetal.gdshader`: EnvSolid with `METAL` (the matcap sheen, and `hall_shade`: walls darker at the floor and, with
   the vault, down the hall), also the track's edges, curbs and platform pieces outside
@@ -323,6 +328,9 @@ Light carriers
 - `ArchStrip.gdshader`: segmented strips lit by `level` against `INSTANCE_CUSTOM.x` (height/ring), the drop's run by `.y` (its turn; 0 never) up
   to `drop`, a band of full light at `run` (`EventDriver._run_strips`: they climb again before a drop, `STRIP_CLIMB`);
   shared by Neon Grid arches, Pulse Void seams, Classic ribs.
+- `StripHalo.gdshader`: the air glowing round those strips, as their material's `next_pass` on the same MultiMesh (Classic, Neon
+  Grid; `EventDriver._light_halo` glides its light). Each segment's ribbon fades over its neighbours', so no seams; a
+  `reach` wider than a small arch's bend breaks into rays.
 - `PlayerLight.gdshader` + `player_light.gdshaderinc`: saber light pools on the floor (`game/floor.gd`,
   `LightSaber.gd`) and the cut-wave ring (`cut_waves`) that other light shaders add.
 - `Footprints.gdshader`: two solid footprints on the standing platform (`game/floor.gd`), toes toward the track,
@@ -351,6 +359,8 @@ Loading
 - Colours: note colours, danger, neutrals only; scenery takes light colour from `env_light`/group colours, never a
   new hard-coded `Color`. The air in a song is coloured (`EventDriver._update_haze`): brightness per
   stage (`AIR_LIGHT`, a new stage adds its line), dimmer toward the lane by `LANE_AIR` (`_update_lane_air`), hue of the first lit group (`_one_hue_air`), changes through `_glide`.
+  Bright at the lamps, dark away from them (owner, 2026-12-25, from Beat Saber's trailer): a stage whose lamps have their own
+  glow (`VentGlow`, `StripHalo`, `SlabGlow`) takes a lower `AIR_LIGHT`; a new stage plans the two together.
   Menus, Eerie and mixed reality: mostly neutral haze (`HAZE_NEUTRAL`, `HAZE_LIGHT_WEIGHT`).
 - Every light has a carrier that belongs to the stage's world (no light-only poles); nothing floats; beams turn
   around their fixture (animate the pivot node, the ribbon is offset half its length). Structure to the sides and

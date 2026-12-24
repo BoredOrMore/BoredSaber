@@ -67,6 +67,9 @@ const FIXTURE_ABOVE := 0.84
 ## circle from the floor), this wide and thick on the rib's inner face
 const RIB_STRIP_FROM := 0.15
 const RIB_STRIP := Vector2(0.5, 0.4)
+const STRIP_HALO := preload("res://game/env/StripHalo.gdshader")
+## how far the air glows to either side of them (in segment lengths, 14 m) and how brightly. Untuned.
+const RIB_HALO := Vector2(0.8, 0.6)
 ## the strips dim toward the lane's end, where the notes come out (ArchStrip's LANE_REST): all the way within x degrees of it,
 ## not at all from y on, seen from a standing eye EYE_Y up (stage review, 2026-12-24)
 const RIB_DIM_DEG := Vector2(6.0, 14.0)
@@ -117,6 +120,8 @@ const TUNNEL_ALBEDO := Color(0.035, 0.035, 0.035)
 const TUNNEL_SPILL := 0.4
 
 var rib_strip_material: ShaderMaterial
+## the air's glow round them, their material's second pass
+var rib_halo_material: ShaderMaterial
 ## the floor patches' material, their pools in the rooms' light
 var _patch_material: ShaderMaterial
 var light_room_material: ShaderMaterial
@@ -365,6 +370,12 @@ func _add_rib_strips() -> void:
 		multimesh.set_instance_custom_data(i, data[i])
 	rib_strip_material = ShaderMaterial.new()
 	rib_strip_material.shader = ARCH_STRIP
+	rib_halo_material = ShaderMaterial.new()
+	rib_halo_material.shader = STRIP_HALO
+	rib_halo_material.set_shader_parameter(&"reach", RIB_HALO.x)
+	rib_halo_material.set_shader_parameter(&"glow", RIB_HALO.y)
+	rib_halo_material.set_shader_parameter(&"pitch", 1.0 / 0.9)
+	rib_strip_material.next_pass = rib_halo_material
 	var instance := MultiMeshInstance3D.new()
 	instance.multimesh = multimesh
 	instance.material_override = rib_strip_material

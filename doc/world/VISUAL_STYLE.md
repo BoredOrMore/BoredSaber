@@ -35,6 +35,8 @@ Classic Style Frame": target look, look spec, materials).
 - Emitters: white-hot core, coloured falloff; brighten toward white, never past 1.
 - Scenery: dark matte metal that takes on the lights' colour (`env_light`); rings keep a lit inner edge.
 - Fixtures: dark metal with baked occlusion; lens and glow in the beam's colour.
+- In a song the air is brightest at the lamps and dark away from them (owner, 2026-12-25, from Beat Saber's trailer): the lamps'
+  own glow (Classic's ribs, Neon Grid's arches, Metal Factory's louvers, Monolith's edges) over a thinner even haze.
 - Haze reveals light; far things lose contrast toward it. Rings take half the haze to stay dark shapes.
 
 ## Light carriers (owner, 2026-10-25)

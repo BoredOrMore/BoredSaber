@@ -90,7 +90,7 @@ func _draw_frame() -> void:
 		await get_tree().process_frame
 	await get_tree().process_frame
 
-## What decides which compiled shaders a mesh needs: how it is drawn (one or many) and the shader of each surface; []
+## What decides which compiled shaders a mesh needs: how it is drawn (one or many) and the shaders of each surface; []
 ## without a mesh or a material.
 static func _look(node: GeometryInstance3D) -> Array:
 	var mesh := _mesh_of(node)
@@ -101,6 +101,8 @@ static func _look(node: GeometryInstance3D) -> Array:
 		var material := _material_of(node, mesh, surface)
 		if material:
 			look.append((material as ShaderMaterial).shader if material is ShaderMaterial else material)
+			if material.next_pass is ShaderMaterial:
+				look.append((material.next_pass as ShaderMaterial).shader)
 	if not look.is_empty():
 		look.append(node.get_class())
 	return look

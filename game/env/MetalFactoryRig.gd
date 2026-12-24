@@ -175,6 +175,13 @@ const SHAFT_SIZE := Vector3(2.7, 2.9, 14.7)
 const SHAFT_CELLS := Vector3i(8, 10, 8)
 ## how far over the floor the pool of light is drawn (metres), so the two never flicker through each other
 const POOL_LIFT := 0.04
+## The air's glow round the louvers (VentGlow.gdshader): the height of the middle between their two rows, the stretch of
+## hall it runs along (z, near to far), over how many metres it fades out at either end, and its cells along that.
+const AIR_GLOW := preload("res://game/env/VentGlow.gdshader")
+const AIR_GLOW_Y := 12.3
+const AIR_GLOW_Z := Vector2(2.0, -58.0)
+const AIR_GLOW_FADE := 4.0
+const AIR_GLOW_CELLS := 28
 ## the light (luminance) under which the shafts can't be seen, so they aren't drawn
 const SHAFT_DARK := 0.004
 const WALL_KIT := {
@@ -227,6 +234,7 @@ var _panel_rest: Array[Transform3D] = []
 var _vent_material: ShaderMaterial
 var _shafts: MultiMeshInstance3D
 var _shaft_material: ShaderMaterial
+var _glow_material: ShaderMaterial
 var _vent_glow: Array[Color] = [Color.BLACK, Color.BLACK, Color.BLACK]
 ## the last colour each of them was lit in
 var _vent_last: Array[Color] = [Color.BLACK, Color.BLACK, Color.BLACK]
@@ -307,6 +315,7 @@ func _ready() -> void:
 		else:
 			_add_multimesh(LaserFixtures._model_mesh(WALL_KIT[piece]), kit[piece], material)
 	_add_shafts()
+	_add_vent_glow()
 	_small_gears = _add_multimesh(LaserFixtures._model_mesh(SMALL_GEAR_MODEL), small, metal_material).multimesh
 	assert(SLAM_LAG_SECONDS.size() == anvils.size(), "one SLAM_LAG_SECONDS per piston")
 	for anvil in anvils:
@@ -431,9 +440,11 @@ func build(near: float, delta: float) -> void:
 	if on:
 		var lit_to := lerpf(BAY_Z[-1], BAY_Z[0], near)
 		_shaft_material.set_shader_parameter(&"fill_to", lit_to)
+		_glow_material.set_shader_parameter(&"fill_to", lit_to)
 		_vent_material.set_shader_parameter(&"vent_fill_to", lit_to)
 	var fill := Vector2(_build, WINDOW_BUILD)
 	_shaft_material.set_shader_parameter(&"fill", fill)
+	_glow_material.set_shader_parameter(&"fill", fill)
 	_vent_material.set_shader_parameter(&"vent_fill", fill)
 
 ## Lights the vents: the upper row in `upper` (the diagonal lasers' colour), the lower in `left` or `right` (the
@@ -453,6 +464,9 @@ func set_vent_colors(upper: Color, left: Color, right: Color) -> void:
 		_vent_glow[i] = _vent_glow[i].lerp(target[i], step)
 		_vent_material.set_shader_parameter(VENT_GLOW_PARAMS[i], _vent_glow[i])
 	_shaft_material.set_shader_parameter(&"light_color", _vent_glow[0])
+	_glow_material.set_shader_parameter(&"upper_light", _vent_glow[0])
+	_glow_material.set_shader_parameter(&"left_light", _vent_glow[1])
+	_glow_material.set_shader_parameter(&"right_light", _vent_glow[2])
 	_shafts.visible = _vent_glow[0].get_luminance() > SHAFT_DARK
 
 ## Forgets the last song's light: the vents start this one dark.
@@ -471,6 +485,28 @@ func _add_shafts() -> void:
 	_shaft_material.set_shader_parameter(&"lean", SHAFT_LEAN)
 	_shaft_material.set_shader_parameter(&"size", SHAFT_SIZE)
 	_shafts = _add_multimesh(_shaft_mesh(), places, _shaft_material)
+
+## Adds the air's glow round the louvers (VentGlow.gdshader): a ribbon of cells down each wall, UV.x across it and UV.y how
+## much of the glow is there.
+func _add_vent_glow() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side: float in [-1.0, 1.0]:
+		for i in AIR_GLOW_CELLS:
+			for c: Vector2i in [Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(0, 1)]:
+				var z := lerpf(AIR_GLOW_Z.x, AIR_GLOW_Z.y, float(i + c.x) / AIR_GLOW_CELLS)
+				var from_end := minf(AIR_GLOW_Z.x - z, z - AIR_GLOW_Z.y)
+				st.set_uv(Vector2(c.y, smoothstep(0.0, AIR_GLOW_FADE, from_end)))
+				st.add_vertex(Vector3(side * WALL_X.x, AIR_GLOW_Y, z))
+	_glow_material = ShaderMaterial.new()
+	_glow_material.shader = AIR_GLOW
+	var instance := MeshInstance3D.new()
+	instance.mesh = st.commit()
+	instance.material_override = _glow_material
+	# the shader widens it: the hall's own bounds
+	instance.custom_aabb = AABB(Vector3(-WALL_X.y, 0.0, AIR_GLOW_Z.y), Vector3(WALL_X.y * 2.0, WALL_TOP + VAULT_RUN, AIR_GLOW_Z.x - AIR_GLOW_Z.y))
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(instance)
 
 ## A shaft of window light about its panel's foot on a wall facing +x: its four sides as grids facing out (UV.x 0) and
 ## the pool it lands in on the floor (UV.x 1).
@@ -503,7 +539,9 @@ static func _add_face(st: SurfaceTool, across: int, down: int, place: Callable) 
 ## Runs the windows' light down the hall toward the player: `along` 0 at the far window to 1 past the near one, `strength`
 ## 0 (all windows lit alike) to 1.
 func run_windows(along: float, strength: float) -> void:
-	_shaft_material.set_shader_parameter(&"run", Vector2(lerpf(BAY_Z[-1], BAY_Z[0], along), strength))
+	var run := Vector2(lerpf(BAY_Z[-1], BAY_Z[0], along), strength)
+	_shaft_material.set_shader_parameter(&"run", run)
+	_glow_material.set_shader_parameter(&"run", run)
 
 ## Moves the wall panels for the song's `beat` at `bpm` and the show's `intensity` (0 to 1).
 func breathe(beat: float, bpm: float, intensity: float) -> void:
