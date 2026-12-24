@@ -108,7 +108,9 @@ Pulse Void (the giant receiving dish)
 - `EnvSolidSeams.gdshader`: EnvSolid with `SEAMS` (layer 13), the dish panels (`panel_material`): the seam strips' light on
   the panels either side, given the same `light_color`, `level` and `drop` as the strips (`EventDriver._update_strips`); and `BEACONS`
   (layer 15): the left and right waving lasers' light in from the rim, each on its half of the dish (`EventDriver._wash`).
-- `PulseVoidSky.gdshader`: dark space with a glow down the track, computed from view direction (no texture).
+- `PulseVoidSky.gdshader`: dark space with a low glow along the horizon either side of the track's end, computed from view
+  direction (no texture); its two lights behind the notes come eased (`core_light`, `halo_light`: `EventDriver._wash`) and
+  thin out round the lane, without an edge. `PulseVoidBeam.gdshader`: the drop's beam, additive, fading in with height.
 
 Henge (24 monoliths round the player, for 90/360 maps; BLOCKOUT 2026-10-29)
 - `HengeRig.gd` (tool, `HengeRig`): `SLAB_COUNT` black slabs (unlit, silhouettes) `RING_RADIUS` out, `QUADRANTS`

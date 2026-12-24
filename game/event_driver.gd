@@ -755,6 +755,9 @@ func _process(delta: float) -> void:
 		pulse_void.panel_material.set_shader_parameter(&"beacon_left", _wash(EventInfo.TYPE_LEFT_WAVING_LASERS, delta))
 		pulse_void.panel_material.set_shader_parameter(&"beacon_right", _wash(EventInfo.TYPE_RIGHT_WAVING_LASERS, delta))
 		pulse_void.drop_beam.visible = _drop
+		pulse_void.beam_material.set_shader_parameter(&"light_color", pulse_void.seam_material.get_shader_parameter(&"light_color"))
+		sphere_material.set_shader_parameter(&"core_light", _wash(EventInfo.TYPE_FLOOR_LIGHTS, delta))
+		sphere_material.set_shader_parameter(&"halo_light", _wash(EventInfo.TYPE_DIAGONAL_LASERS, delta))
 	if environment == "classic" and classic_rig.rib_strip_material:
 		_update_rib_strips(delta)
 	_follow_frames()

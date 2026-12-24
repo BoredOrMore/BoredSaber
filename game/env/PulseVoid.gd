@@ -16,6 +16,7 @@ const ENV_SOLID_SEAMS := preload("res://game/env/EnvSolidSeams.gdshader")
 ## a see-through copy of the rim's segments that softens its outline against the sky (EnvSolid layer 10)
 const ENV_SOLID_SHELL := preload("res://game/env/EnvSolidShell.gdshader")
 const ARCH_STRIP := preload("res://game/env/ArchStrip.gdshader")
+const DROP_BEAM_SHADER := preload("res://game/env/PulseVoidBeam.gdshader")
 ## a dish panel (doc/assets/dish_panel/spec.md): a unit piece, its face's top at +0.5, scaled to each ring's panel
 const DISH_PANEL := preload("res://game/models/dish_panel.glb")
 ## the feed cabin with its horn and the maintenance beam to 61 m ahead (doc/assets/feed_cabin/spec.md): origin at the
@@ -84,6 +85,7 @@ var seam_material: ShaderMaterial
 ## the dish panels' material, lit by the seam strips: the same light_color, level and drop
 var panel_material: ShaderMaterial
 var drop_beam: MeshInstance3D
+var beam_material: ShaderMaterial
 
 func _ready() -> void:
 	var boxes: Array[Transform3D] = []
@@ -250,7 +252,9 @@ func _add_seams() -> void:
 	drop_beam = MeshInstance3D.new()
 	drop_beam.mesh = BoxMesh.new()
 	drop_beam.transform = _box(STATION + Vector3(0.0, DROP_BEAM.y * 0.5, 0.0), Vector3(DROP_BEAM.x, DROP_BEAM.y, DROP_BEAM.x))
-	drop_beam.material_override = seam_material
+	beam_material = ShaderMaterial.new()
+	beam_material.shader = DROP_BEAM_SHADER
+	drop_beam.material_override = beam_material
 	drop_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	drop_beam.visible = false
 	add_child(drop_beam)
