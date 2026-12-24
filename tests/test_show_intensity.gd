@@ -1,7 +1,8 @@
 extends Node
 # Headless checks for the show's intensity curve (EventDriver.intensity_curve), which builds the stage as the song builds,
 # and for the track's turn on 90/360 maps (EventDriver.Turn): eased in and out, never jerking when a new turn comes;
-# and for the drops (SongDrops): held through the intensity's flicker at the threshold, and on the song's own jump.
+# for the lights that must not jump or flash (EventDriver._set_laser_speed, _glide), and for the drops (SongDrops): held
+# through the intensity's flicker at the threshold, and on the song's own jump.
 # Run: godot --headless --path . res://tests/test_show_intensity.tscn
 
 var failures := 0
@@ -93,6 +94,7 @@ func _ready() -> void:
 
 	check_turn()
 	check_drops()
+	check_lights()
 	print("%d failure(s)" % failures)
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -127,6 +129,34 @@ func check_turn() -> void:
 	turn.step(deg_to_rad(345.0), dt)
 	check(not turn.step(deg_to_rad(345.0), 10.0) or absf(angle_difference(turn.angle, deg_to_rad(-15.0))) < 1e-4,
 		"345 degrees is where -15 already is: no turn the long way round")
+
+## A lit beam never jumps when the map changes its speed, a dark one starts from a new place; and the air is well on its
+## way to a new colour before the next beat, never passing through a mix of the two.
+func check_lights() -> void:
+	var driver := (load("res://game/event_driver.tscn") as PackedScene).instantiate() as EventDriver
+	add_child(driver)
+	driver.update_left_color(Color.RED)
+	driver.update_right_color(Color.BLUE)
+	var player := driver.left_laser_anim_player
+	driver.turn_light_on(EventInfo.TYPE_LEFT_WAVING_LASERS, Color.RED)
+	var at := player.current_animation_position
+	driver.process_event(EventInfo.new(0.0, 12, 8, 1.0))
+	check(player.current_animation_position == at, "a lit beam goes on from where it is at a new speed")
+	driver.turn_light_off(EventInfo.TYPE_LEFT_WAVING_LASERS)
+	var places := {}
+	for i in 5:
+		driver.process_event(EventInfo.new(0.0, 12, 8, 1.0))
+		places[player.current_animation_position] = true
+	check(places.size() > 1, "a dark beam starts from a new place")
+	driver.turn_light_on(EventInfo.TYPE_SQUARE_LASERS, Color.BLUE)
+	var dt := 1.0 / 72.0
+	var light := Color.RED
+	var mixed := false
+	for i in roundi(0.4 / dt):
+		light = driver._glide(light, Color.BLUE, dt)
+		mixed = mixed or minf(light.r, light.b) > 0.01
+	check(light.b > 0.6 and not mixed, "0.4 s after red the air is mostly blue (%.2f), never purple" % light.b)
+	driver.free()
 
 ## A curve (120 BPM, a step every quarter second) of `parts`, each [seconds, intensity].
 func curve_of(parts: Array) -> PackedFloat32Array:

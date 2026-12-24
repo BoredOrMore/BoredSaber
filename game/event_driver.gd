@@ -515,15 +515,16 @@ const RIB_QUIET := 0.2
 const RIB_SWEEP_SECONDS := 1.2
 const RIB_FADE_SECONDS := 4.0
 ## Classic's light rooms fill much of the view, so their light glides to the square bars' instead of jumping: over this
-## time a light blinking 3 times a second moves them by about a seventh of its swing, and the fog is dim and the
-## lamps narrow, so it stays short of a flash (WCAG 2.3.1: a change of a tenth of full white or more, over a quarter of the central view);
-## untuned.
-const ROOM_EASE_SECONDS := 0.6
+## time a light blinking 3 times a second moves them by about a quarter of its swing, and the fog is dim and the
+## lamps narrow, so it stays short of a flash (WCAG 2.3.1: a change of a tenth of full white or more, over a quarter of the central view).
+## Halved with ROOM_SWAP_AT raised (owner, 2026-12-25): a new colour was at nine tenths only after 1.3 s, when many songs
+## had already changed it again; now after 0.6 s. Untuned.
+const ROOM_EASE_SECONDS := 0.3
 ## Faster when the map turns every light off, so the dark before a drop reads as dark. Untuned.
 const ROOM_DARK_SECONDS := 0.15
 ## To another hue they dip at that pace to this part of the new light, take its hue there and rise: eased straight across,
 ## red to blue passes through purple. Hues whose directions agree by less than ROOM_SAME_HUE are another hue. Untuned.
-const ROOM_SWAP_AT := 0.35
+const ROOM_SWAP_AT := 0.5
 const ROOM_SAME_HUE := 0.9
 ## how much brighter than the menus' dim house light the rooms are there, so the tunnel shows (untuned)
 const ROOM_MENU_GAIN := 2.5
@@ -755,6 +756,8 @@ func _process(delta: float) -> void:
 			delta / (COMBO_RISE_SECONDS if _combo_target > _combo_level else COMBO_FALL_SECONDS))
 	if menu_focus:
 		_breathe(delta)
+	left_laser_anim_player.speed_scale = move_toward(left_laser_anim_player.speed_scale, _laser_speeds[0], LASER_SPEED_EASE * delta)
+	right_laser_anim_player.speed_scale = move_toward(right_laser_anim_player.speed_scale, _laser_speeds[1], LASER_SPEED_EASE * delta)
 	_since_event += delta
 	var quiet := not menu_focus and Settings.atmosphere == "Eerie" and _since_event > QUIET_AFTER_SECONDS
 	_quiet = move_toward(_quiet, 1.0 if quiet else 0.0, delta / (QUIET_FADE_SECONDS if quiet else QUIET_RISE_SECONDS))
@@ -1171,8 +1174,7 @@ func set_menu_focus(on: bool) -> void:
 		if not disabled:
 			for type in 5:
 				turn_light_off(type)
-		left_laser_anim_player.speed_scale = 1.0
-		right_laser_anim_player.speed_scale = 1.0
+		_laser_speeds = [1.0, 1.0]
 		return
 	_menu_time = 0.0
 	# between songs the rig stands complete and the pistons rest raised
@@ -1181,8 +1183,9 @@ func set_menu_focus(on: bool) -> void:
 	stage_smoke.refill()
 	_combo_target = 0.0
 	ring_rot_speed = 0.0
-	for player: AnimationPlayer in [left_laser_anim_player, right_laser_anim_player]:
-		player.speed_scale = player.current_animation_length / MENU_LASER_SWEEP_SECONDS
+	for side in 2:
+		var player := [left_laser_anim_player, right_laser_anim_player][side] as AnimationPlayer
+		_laser_speeds[side] = player.current_animation_length / MENU_LASER_SWEEP_SECONDS
 		player.seek(randf_range(0.0, player.current_animation_length), true)
 	_apply_menu_lights()
 
@@ -1293,13 +1296,24 @@ func process_event(data: EventInfo) -> void:
 				ring_anim_player.play(&"out" if rings_in else &"in")
 				rings_in = not rings_in
 			12:
-				var val := float(data.value) * 0.125
-				left_laser_anim_player.speed_scale = val
-				left_laser_anim_player.seek(randf_range(0.0, left_laser_anim_player.current_animation_length), true)
+				_set_laser_speed(0, float(data.value) * 0.125)
 			13:
-				var val := float(data.value) * 0.125
-				right_laser_anim_player.speed_scale = val
-				right_laser_anim_player.seek(randf_range(0.0, right_laser_anim_player.current_animation_length), true)
+				_set_laser_speed(1, float(data.value) * 0.125)
+
+## How fast the left and right waving lasers sweep (animation speed), and how much that changes a second on the way
+## to a new speed: heads turn like machines (AGENTS.md "Light", rule 7). Untuned.
+const LASER_SPEED_EASE := 4.0
+var _laser_speeds: Array[float] = [1.0, 1.0]
+
+## The map gives the waving lasers of `side` (0 left, 1 right) a new speed. Dark, they also start from a new place, so
+## the two sides don't sweep alike; lit, they sweep on from where they are: a lit beam never jumps (owner, 2026-12-25).
+func _set_laser_speed(side: int, speed: float) -> void:
+	_laser_speeds[side] = speed
+	if _current_color(EventInfo.TYPE_LEFT_WAVING_LASERS + side).get_luminance() > 0.01:
+		return
+	var player := left_laser_anim_player if side == 0 else right_laser_anim_player
+	player.speed_scale = speed
+	player.seek(randf_range(0.0, player.current_animation_length), true)
 
 var prev_tweeners: Array[Tween] = [null,null,null,null,null]
 
