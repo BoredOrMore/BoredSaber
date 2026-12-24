@@ -26,10 +26,30 @@ const float ROUND_BEVEL_START = 0.16;
 const float ROUND_BEVEL_FULL = 0.21;
 const float DOT_RADIUS = 0.065;
 const float DOT_EDGE = 0.01;
+// the arrow, drawn from its shape (a signed distance) so its edge stays sharp however close the note comes; the texture
+// only gives the halo. In the texture's UVs (traced from BeepCubeEmission.png, the same chevron): its middle, half its
+// width, how steeply the V falls, the point at the bottom, the inner corner on top, and the flat top of the wings
+const float ARROW_CENTRE_X = 0.25;
+const float ARROW_HALF_WIDTH = 0.1875;
+const float ARROW_SLOPE = 0.5;
+const float ARROW_TIP_Y = 0.1875;
+const float ARROW_NOTCH_Y = 0.1016;
+const float ARROW_TOP_Y = 0.0625;
 
 // the middle one of the three values
 float middle(vec3 v) {
 	return v.x + v.y + v.z - max(v.x, max(v.y, v.z)) - min(v.x, min(v.y, v.z));
+}
+
+// how far uv is outside the arrow, in UV units (negative inside)
+float arrow_distance(vec2 uv) {
+	float x = abs(uv.x - ARROW_CENTRE_X);
+	float slope_len = sqrt(1.0 + ARROW_SLOPE * ARROW_SLOPE);
+	float side = x - ARROW_HALF_WIDTH;
+	float bottom = (uv.y + ARROW_SLOPE * x - ARROW_TIP_Y) / slope_len;
+	float top = ARROW_TOP_Y - uv.y;
+	float notch = (ARROW_NOTCH_Y - ARROW_SLOPE * x - uv.y) / slope_len;
+	return max(max(side, bottom), max(top, notch));
 }
 
 uniform vec4 color : source_color;
@@ -69,6 +89,8 @@ void vertex() {
 }
 
 void fragment() {
+	// one screen pixel in UV units, for the arrow's edge; taken before any branch or discard
+	vec2 uv_pixel = fwidth(UV);
 	// Discard all pixels "in the cut"
 	if (
 		(cutted && cut_interp < 0.0)
@@ -89,7 +111,7 @@ void fragment() {
 			vec2 dot_uv = vec2(UV.x+0.5, UV.y);
 			vec2 mark_uv = is_dot ? dot_uv : UV;
 			float mark = is_dot ? smoothstep(DOT_RADIUS + DOT_EDGE, DOT_RADIUS, distance(dot_uv, DOT_CENTRE))
-				: texture(texture_emission, mark_uv).r;
+				: clamp(0.5 - arrow_distance(mark_uv) / max(uv_pixel.x, uv_pixel.y), 0.0, 1.0);
 			float halo = texture(texture_emission, mark_uv, ARROW_HALO_BLUR).r;
 			base += body * halo * MARK_HALO;
 			base = mix(base, mix(body, vec3(1.0), MARK_WHITE) * MARK_GAIN, mark);
