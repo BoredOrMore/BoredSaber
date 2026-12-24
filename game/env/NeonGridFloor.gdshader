@@ -26,9 +26,10 @@ const float MIN_LINE_PIXELS = 1.0;
 const float LINE_GAIN = 1.2;
 // how bright a cut's wave runs along the lines (player_light.gdshaderinc)
 const float CUT_WAVE_GAIN = 2.0;
-// the floor lines are a big area, so they stay part grey (AGENTS.md "Light", rule 3). Untuned.
-const float LINE_DESATURATE = 0.4;
-const float GROUND_SHADE = 0.3;
+// the floor lines are a big area, so they stay part grey (AGENTS.md "Light", rule 3); the ground between them near black,
+// so the colour lives in the lines and a hue change doesn't repaint the whole plain (stage review, 2026-12-24). Untuned.
+const float LINE_DESATURATE = 0.25;
+const float GROUND_SHADE = 0.12;
 const float FADE_DISTANCE = 60.0;
 // metres from the player where the lines start fading, and where they are gone
 const float LINE_FADE_START = 8.0;
