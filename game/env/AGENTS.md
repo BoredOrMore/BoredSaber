@@ -164,8 +164,8 @@ the Auto pool; BLOCKOUT 2026-10-31; cloud sea and hills from GPT, owner 2026-11-
   line at least `MIN_PIXELS` wide: edges in the left/right lasers' colours, `SEAMS` seams in the square bars' lit from
   the foot by `lit`, a slit up the middle open to `slit` in the floor lights' colour (no strip on the ledge: owner, 2026-10-31)
   (`EventDriver._update_monolith`: `_built` x `MONOLITH_BUILT_SHARE`, a drop opens the
-  slit, it closes to `MONOLITH_SLIT_REST`); `ledge_sheet`: the diagonal lasers' light as a sheet up the face from the
-  ledge (`EventDriver._wash`). Soft far edges not on yet: planned for the slab's outline, never its lines.
+  slit, it closes to `MONOLITH_SLIT_REST`); `lamp_sheet`: the diagonal lasers' light as a sheet up the face from lamps
+  hidden in the clouds (`LAMP_HEIGHT`; owner, 2026-12-25; `EventDriver._wash`). Soft far edges not on yet: planned for the slab's outline, never its lines.
 - `MonolithFloor.gdshader`: the valley and pillar: dark ground with a neutral `BASE`, the horizon's glow on the far
   ground toward the slab, steep faces darker than treads (slope from screen derivatives, no normals), the slab's shadow
   falling toward the player as a widening wedge. `MonolithSky.gdshader`:
@@ -276,7 +276,7 @@ Light carriers
   `FOLLOW_SPOT` via `set_kind`); flare quad in front of the lens; heads rest nose-down after 2 s dark.
 - `LaserFixture.gdshader`: fixture body/yoke, lens lit by per-instance custom colour. `LaserFlare.gdshader`: additive
   eye-facing glow at the lens, white-hot core.
-- `LightStrip.gdshader`: flush strip, white-hot facing the eye (`top_white`: its top too), colour on turned faces,
+- `LightStrip.gdshader`: flush strip, white-hot facing the eye (`top_white`: its top too; `far_dim`: the track's dim toward the lane's end), colour on turned faces,
   `min_pixels` floor for thin far strips; materials `floor_lights.tres`
   (track edges) and `platform_lights.tres` (platform border, always right colour).
 - `ArchStrip.gdshader`: segmented strips lit by `level` against `INSTANCE_CUSTOM.x` (height/ring), `drop` for all;
