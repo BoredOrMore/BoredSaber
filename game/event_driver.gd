@@ -536,6 +536,24 @@ var _rib_sweep := 0.0
 ## the canyon's windows: how many the menu shows lit and how bright, and how bright they stay in a song's quiet parts
 const MENU_WINDOWS := 0.35
 const WINDOWS_QUIET := 0.4
+## In a song the canyon's windows take the live light of a group each (left the diagonal lasers, right the right waving
+## ones), eased, and keep WINDOWS_FLOOR of its last colour while it is off: on the notes' colours they hid the notes
+## (stage review, 2026-12-24). Untuned.
+const WINDOWS_FLOOR := 0.15
+var _window_last: Array[Color] = [Color.BLACK, Color.BLACK]
+var _windows: Array[Color] = [Color.BLACK, Color.BLACK]
+
+## The light of the windows on side `side` (0 left, 1 right) now, from light group `type` (see WINDOWS_FLOOR).
+func _window_light(side: int, type: int, delta: float) -> Color:
+	var color := _current_color(type)
+	if color.get_luminance() > 0.01:
+		_window_last[side] = color
+	else:
+		var last := _window_last[side] if _window_last[side].get_luminance() > 0.01 else (left_color if side == 0 else right_color)
+		color = last * WINDOWS_FLOOR
+	_windows[side] = _glide(_windows[side], color, delta)
+	return _windows[side]
+
 ## Neon Grid's arch strips and Pulse Void's dish seams: how far up (in from the rim) they are lit (how far the show has
 ## built, all of arch B or the whole dish on the drop) and their light, never dark.
 func _update_strips(material: ShaderMaterial) -> void:
@@ -758,7 +776,11 @@ func _process(delta: float) -> void:
 		# the canyon's windows: the rooms the show has built light up (the menu shows a few), dimmer in quiet parts
 		var level := MENU_WINDOWS if menu_focus else _built
 		var glow := MENU_WINDOWS if menu_focus else lerpf(WINDOWS_QUIET, 1.0, _intensity)
-		night_city_rig.set_windows(left_color, right_color, level, glow)
+		if menu_focus:
+			night_city_rig.set_windows(left_color, right_color, level, glow)
+		else:
+			night_city_rig.set_windows(_window_light(0, EventInfo.TYPE_DIAGONAL_LASERS, delta),
+				_window_light(1, EventInfo.TYPE_RIGHT_WAVING_LASERS, delta), level, glow)
 		# the signs burn in the square bars' light
 		if night_city_rig.sign_material:
 			night_city_rig.sign_material.set_shader_parameter(&"light_color",

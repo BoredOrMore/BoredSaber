@@ -205,9 +205,10 @@ const vec4 WINDOW_RECT = vec4(0.125, 0.25, 0.875, 0.85);
 const vec2 WINDOW_FAR = vec2(90.0, 150.0);
 const float WINDOW_OCCUPIED = 0.65;
 const vec3 ROOM_WARM = vec3(1.0, 0.8, 0.6);
-const float ROOM_WARMTH = 0.25;
+const float ROOM_WARMTH = 0.5;
 // at most about the notes' own body (0.55, note_gloss.gdshaderinc), so they stay the brightest (Light rule 1)
-const float WINDOW_LIGHT = 0.6;
+// 0.35 since the stage review (2026-12-24): at 0.6, warmed only a quarter, the windows matched the notes
+const float WINDOW_LIGHT = 0.35;
 // how the build-up orders the rooms: height, distance along the track (over WINDOW_REACH metres) and chance
 const vec3 WINDOW_ORDER = vec3(0.6, 0.3, 0.1);
 const float WINDOW_REACH = 200.0;
