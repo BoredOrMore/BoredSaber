@@ -42,6 +42,10 @@ varying vec3 haze_v;
 // where it is from the lane's way (lane_air_place)
 varying vec3 lane_at;
 varying vec3 world;
+// the lighting runs round from straight ahead to this far either side (radians, 60 deg), everything beyond lit with
+// the last: round to behind, the build-up played out where the player can't see it (stage review, 2026-12-24)
+const float VIEW_REACH = 1.0471976;
+
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	haze_v = fog_lit(env_haze.rgb, world - CAMERA_POSITION_WORLD);
@@ -54,7 +58,7 @@ vec3 strip_light() {
 	float in_from_ring = RING_RADIUS - length(from_player);
 	float pool = in_from_ring > 0.0 ? exp(-in_from_ring / STRIP_REACH) : exp(in_from_ring / STRIP_BEHIND);
 	vec3 color = track_xz(world).x < 0.0 ? left_color.rgb : right_color.rgb;
-	float around = abs(atan(world.x, TRACK_PIVOT_Z - world.z)) / 3.14159265359;
+	float around = min(abs(atan(world.x, TRACK_PIVOT_Z - world.z)) / VIEW_REACH, 1.0);
 	return color * (clamp((lit * (1.0 + 1.0 / SIDE_SLABS) - around) * SIDE_SLABS, 0.0, 1.0) * pool * STRIP_LIGHT);
 }
 
