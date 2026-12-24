@@ -74,7 +74,8 @@ Classic (the giant test tunnel)
   grids; keep the work out of `fragment()` (per pixel it cost over 3x). `DebugView.LIGHT_ROOMS` hides them. The air breaks
   into vapour per pixel (`vapour.gdshaderinc`, `VAPOUR_*`).
 - `FloorPatch.gdshader`: soft patches flat on the floor (`_add_floor_patches`, one MultiMesh): the shade under each prop
-  (`SHADES`, move it with the prop in `classic_props.py`) and the rooms' light at the near ribs' feet (`POOL_Z`, `POOL`).
+  (`SHADES`, move it with the prop in `classic_props.py`), the rooms' light at the near ribs' feet (`POOL_Z`, `POOL`) and
+  the dark joints between the floor's plates (`PLATE`, gone past `SEAM_FADE`).
 - Rib strips within `RIB_DIM_DEG` of the lane's end keep `LANE_REST` of their light (`ArchStrip`, custom data z).
 - `EnvSolidRooms.gdshader`: EnvSolid with `ROOMS` (layer 12), the rooms' light landing on the tunnel.
 

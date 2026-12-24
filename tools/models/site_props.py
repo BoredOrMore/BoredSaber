@@ -29,6 +29,9 @@ BODY_CUTS = 5
 # the barriers: (Godot x, z, turn in degrees); length, height, foot and top width, the profile's knee height
 BARRIERS = [(5.0, -2.0, 2.0), (5.2, -4.4, -4.0), (5.7, -7.0, 7.0)]
 BARRIER = (2.0, 0.81, 0.61, 0.15, 0.25)
+# cast in two halves with an open joint between them, the top's long edges cut off at a slant that catches the light
+BARRIER_JOINT = 0.04
+BARRIER_CHAMFER = 0.04
 SLOT = (0.12, 0.06, 0.4)
 # the beams: (Godot x, z, height of its bottom, turn in degrees, length); the I-profile (depth, width, flange, web)
 BEAMS = [(9.6, -12.0, 0.0, 0.0, 12.0), (10.0, -12.3, 0.0, 1.5, 11.0), (10.4, -11.6, 0.0, -1.0, 12.0),
@@ -79,18 +82,20 @@ def container(bm):
 def barrier(bm, x, z, turn):
 	length, height, foot, top, knee = BARRIER
 	# the Jersey profile across the barrier (x across, z up), extruded along its length (y)
-	profile = [(-foot * 0.5, 0.0), (foot * 0.5, 0.0), (foot * 0.5, 0.08), (top * 1.6, knee), (top * 0.5, height),
-		(-top * 0.5, height), (-top * 1.6, knee), (-foot * 0.5, 0.08)]
-	verts_a = [bm.verts.new((px, -length * 0.5, pz)) for px, pz in profile]
-	verts_b = [bm.verts.new((px, length * 0.5, pz)) for px, pz in profile]
-	faces = [bm.faces.new(verts_a[::-1]), bm.faces.new(verts_b)]
-	n = len(profile)
-	for i in range(n):
-		faces.append(bm.faces.new((verts_a[i], verts_a[(i + 1) % n], verts_b[(i + 1) % n], verts_b[i])))
+	profile = [(-foot * 0.5, 0.0), (foot * 0.5, 0.0), (foot * 0.5, 0.08), (top * 1.6, knee), (top * 0.5 + BARRIER_CHAMFER * 0.5, height - BARRIER_CHAMFER),
+		(top * 0.5 - BARRIER_CHAMFER * 0.5, height), (-top * 0.5 + BARRIER_CHAMFER * 0.5, height),
+		(-top * 0.5 - BARRIER_CHAMFER * 0.5, height - BARRIER_CHAMFER), (-top * 1.6, knee), (-foot * 0.5, 0.08)]
 	rot = Matrix.Rotation(math.radians(turn), 3, "Z")
-	verts = verts_a + verts_b
-	bmesh.ops.rotate(bm, verts=verts, cent=(0.0, 0.0, 0.0), matrix=rot)
-	bmesh.ops.translate(bm, verts=verts, vec=godot(x, z))
+	n = len(profile)
+	for start, end in ((-length * 0.5, -BARRIER_JOINT * 0.5), (BARRIER_JOINT * 0.5, length * 0.5)):
+		verts_a = [bm.verts.new((px, start, pz)) for px, pz in profile]
+		verts_b = [bm.verts.new((px, end, pz)) for px, pz in profile]
+		bm.faces.new(verts_a[::-1])
+		bm.faces.new(verts_b)
+		for i in range(n):
+			bm.faces.new((verts_a[i], verts_a[(i + 1) % n], verts_b[(i + 1) % n], verts_b[i]))
+		bmesh.ops.rotate(bm, verts=verts_a + verts_b, cent=(0.0, 0.0, 0.0), matrix=rot)
+		bmesh.ops.translate(bm, verts=verts_a + verts_b, vec=godot(x, z))
 	# the lifting slots: dark blocks sunk into the top near each end
 	for end in (-1, 1):
 		box(bm, (SLOT[0], SLOT[2], SLOT[1]), godot(x, z, height - SLOT[1] * 0.4) + rot @ Vector((0.0, end * length * 0.3, 0.0)), rot)

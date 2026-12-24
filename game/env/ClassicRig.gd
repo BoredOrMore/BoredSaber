@@ -79,6 +79,11 @@ const SHADES: Array[Vector4] = [Vector4(-7.0, -3.5, 1.9, 1.7), Vector4(-8.0, -12
 const POOL_Z := Vector2(-20.0, -125.0)
 const POOL := Vector2(5.0, 4.0)
 const PATCH_LIFT := 0.02
+## the floor's plates (stage review, 2026-12-24): dark joints across it every PLATE.y metres from PLATE_Z.x to PLATE_Z.y and
+## along it PLATE.x either side, SEAM_WIDTH wide; past 30 m they would only shimmer (FloorPatch.gdshader SEAM_FADE). Untuned.
+const PLATE := Vector2(5.5, 6.25)
+const PLATE_Z := Vector2(0.0, -37.5)
+const SEAM_WIDTH := 0.12
 ## Building the scaffolds during a song: each scaffold is flown in on its own share of the show's build-up (EventDriver),
 ## the far ones first, from FIRST_FRAME_AT to LAST_FRAME_AT; when its share is reached it comes down FLY metres from
 ## near the ceiling over RISE_SECONDS, and stays (owner, 2026-10-27: from above, so it never crosses the player's view;
@@ -173,7 +178,7 @@ func _ready() -> void:
 	_add_floor_patches()
 	_add_light_rooms()
 
-## Adds the floor's patches, one MultiMesh: custom data x how dark a shade is, y how lit a pool.
+## Adds the floor's patches, one MultiMesh: custom data x how dark a shade is, y how lit a pool, z how dark a joint.
 func _add_floor_patches() -> void:
 	var places: Array[Transform3D] = []
 	var data: Array[Color] = []
@@ -189,6 +194,17 @@ func _add_floor_patches() -> void:
 					Vector3(side * (foot + POOL.x * 0.2), FLOOR_Y + PATCH_LIFT, z)))
 				data.append(Color(0.0, 1.0, 0.0, 0.0))
 		z -= RIB_STEP
+	z = PLATE_Z.x
+	while z >= PLATE_Z.y:
+		for side: float in [-1.0, 1.0]:
+			# a joint's width runs along its patch's z
+			places.append(Transform3D(Basis.from_scale(Vector3(foot * 0.5, 1.0, SEAM_WIDTH * 0.5)),
+				Vector3(side * foot * 0.5, FLOOR_Y + PATCH_LIFT * 0.5, z)))
+			data.append(Color(0.0, 0.0, 1.0, 0.0))
+			places.append(Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis.from_scale(Vector3(PLATE.y * 0.5, 1.0, SEAM_WIDTH * 0.5)),
+				Vector3(side * PLATE.x, FLOOR_Y + PATCH_LIFT * 0.5, z - PLATE.y * 0.5)))
+			data.append(Color(0.0, 0.0, 1.0, 0.0))
+		z -= PLATE.y
 	var patch := PlaneMesh.new()
 	patch.size = Vector2(2.0, 2.0)
 	var multimesh := MultiMesh.new()
@@ -425,6 +441,13 @@ static func moving_head_spot(i: int, count: int) -> Vector3:
 	var scaffold := FRAME_Z.size() - 1 - (j % (FRAME_Z.size() - 1))
 	return Vector3(side * (5.0 + 3.0 * (j % 2)), SCAFFOLD_Y + FIXTURE_ABOVE, FRAME_Z[scaffold])
 
+## Where the lit railing beside follow spot i of `count` is, from the spot: on the catwalk's open side, right below the lamp
+## as the player sees it.
+static func lit_rail_offset(i: int, count: int) -> Vector3:
+	var spot := follow_spot(i, count)
+	var across := CATWALK.y * 0.5
+	return Vector3(-signf(spot.x) * across, LIT_RAIL_UP - FOLLOW_SPOT_PIVOT, (Constants.PLAYER_Z - spot.z) / absf(spot.x) * across)
+
 ## Where follow spot i of `count` stands: on a wall catwalk, the first half on the left.
 static func follow_spot(i: int, count: int) -> Vector3:
 	@warning_ignore("integer_division")
@@ -441,13 +464,6 @@ func set_built(built: float) -> void:
 		# FRAME_Z runs near to far; the far scaffolds go up first
 		var share := lerpf(FIRST_FRAME_AT, LAST_FRAME_AT, float(count - 1 - i) / maxf(count - 1, 1))
 		_target[i] = 1.0 if built >= share else 0.0
-## Where the lit railing beside follow spot i of `count` is, from the spot: on the catwalk's open side, right below the lamp
-## as the player sees it.
-static func lit_rail_offset(i: int, count: int) -> Vector3:
-	var spot := follow_spot(i, count)
-	var across := CATWALK.y * 0.5
-	return Vector3(-signf(spot.x) * across, LIT_RAIL_UP - FOLLOW_SPOT_PIVOT, (Constants.PLAYER_Z - spot.z) / absf(spot.x) * across)
-
 
 func _process(delta: float) -> void:
 	for i in _lift.size():

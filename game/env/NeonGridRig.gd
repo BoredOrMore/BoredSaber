@@ -32,6 +32,9 @@ const DROP_FROM := 760.0
 ## the props beside the player: darker than the scenery, as grey concrete they were the lightest thing at the player's
 ## side (stage review, 2026-12-24)
 const PROPS_ALBEDO := Color(0.05, 0.05, 0.055)
+## how much of the lights' colour they take (EnvSolid light_spill, 1 elsewhere): big plain faces right beside the lane, so
+## less than the scenery, or in red light they read as something to dodge. Untuned.
+const PROPS_SPILL := 0.7
 var strip_material: ShaderMaterial
 ## the arches' and the crane's material: the diagonal lasers' light from the footings up, the right ones' from the crane
 ## down (footing_light, crane_light, set each frame by EventDriver)
@@ -117,6 +120,7 @@ func _ready() -> void:
 	props.mesh = LaserFixtures._model_mesh(SITE_PROPS)
 	var props_material := material.duplicate() as ShaderMaterial
 	props_material.set_shader_parameter(&"albedo", PROPS_ALBEDO)
+	props_material.set_shader_parameter(&"light_spill", PROPS_SPILL)
 	props.material_override = props_material
 	props.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(props)
