@@ -77,12 +77,17 @@ const HOUSE_COLOR := Color(0.62, 0.64, 0.68)
 ## (the sky most) and near things keep their own colour. A fail kills the stage lights and brings the danger colour in
 ## at FAIL_HAZE_LEVEL (about half way at 20 m); a clear warms the air (CLEAR_WARM at CLEAR_HAZE_LEVEL) and bursts
 ## CLEAR_SPARKS sparks in the note colours and white over the stage, once. Fades in over RESULT_FADE_IN_SECONDS (never a
-## flash, WCAG 2.3.1), holds RESULT_HOLD_SECONDS (owner: about 4 s), eases back over RESULT_FADE_OUT_SECONDS. Untuned.
+## flash, WCAG 2.3.1), holds RESULT_HOLD_SECONDS (owner: about 4 s), eases back over RESULT_FADE_OUT_SECONDS. A clear's
+## air is no darker than a fail's and leans to the house light (CLEAR_HOUSE_MIX), or it read as a power cut on every stage
+## (stage review, 2026-12-24); the scenery goes at most
+## CLEAR_AIR_MOST of the way into it, so the stage shows; a fail's goes all the way, as the owner picked. Untuned.
 const FAIL_HAZE_LEVEL := 0.35
 const FAIL_AIR_DENSITY := 0.035
 const CLEAR_WARM := Color(1.0, 0.78, 0.5)
-const CLEAR_HAZE_LEVEL := 0.15
+const CLEAR_HOUSE_MIX := 0.4
+const CLEAR_HAZE_LEVEL := 0.25
 const CLEAR_AIR_DENSITY := 0.02
+const CLEAR_AIR_MOST := 0.6
 const RESULT_FADE_IN_SECONDS := 1.0
 const RESULT_HOLD_SECONDS := 4.0
 const RESULT_FADE_OUT_SECONDS := 3.0
@@ -179,6 +184,8 @@ var _mistake_dip := 0.0
 ## the result's air colour and thickness (result_air) and seconds since result_mood (-1: none)
 var _result_color := Color.BLACK
 var _result_density := 0.0
+## how far into that air the scenery goes at most (CLEAR_AIR_MOST)
+var _result_most := 1.0
 var _result_time := -1.0
 const MISTAKE_DIP := 0.5
 const MISTAKE_DIP_SECONDS := 0.6
@@ -818,6 +825,7 @@ func _update_haze(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set(&"env_haze", haze)
 	var air := _result_density * _result_weight()
 	RenderingServer.global_shader_parameter_set(&"result_air", Vector4(_result_color.r, _result_color.g, _result_color.b, air))
+	RenderingServer.global_shader_parameter_set(&"result_air_most", _result_most)
 	light = light.clamp()
 	light.a = 1.0
 	RenderingServer.global_shader_parameter_set(&"env_light", light)
@@ -857,10 +865,12 @@ func result_mood(failed: bool) -> void:
 	if failed:
 		_result_color = Constants.DANGER_COLOR * FAIL_HAZE_LEVEL
 		_result_density = FAIL_AIR_DENSITY
+		_result_most = 1.0
 		set_all_off()
 		return
-	_result_color = CLEAR_WARM * CLEAR_HAZE_LEVEL
+	_result_color = CLEAR_WARM.lerp(HOUSE_COLOR, CLEAR_HOUSE_MIX) * CLEAR_HAZE_LEVEL
 	_result_density = CLEAR_AIR_DENSITY
+	_result_most = CLEAR_AIR_MOST
 	for i in CLEAR_SPARK_PLACES.size():
 		_spark_burst(CLEAR_SPARK_PLACES[i], Map.color_left if i == 0 else Map.color_right)
 

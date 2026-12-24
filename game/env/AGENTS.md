@@ -308,7 +308,7 @@ Air
   EventDriver.
 - One MultiMesh per mesh/material (boxes, each glb model, strips, fixtures, bars); a new repeated piece joins one
   instead of adding nodes. Tool scripts build children without owner: never saved into `event_driver.tscn`.
-- Shader globals `env_haze`, `env_light`, `combo_glow`, `cut_waves`, `fog_key`, `lane_air`, `fog_dither_on`, `result_air`, `debug_view`,
+- Shader globals `env_haze`, `env_light`, `combo_glow`, `cut_waves`, `fog_key`, `lane_air`, `fog_dither_on`, `result_air`, `result_air_most`, `debug_view`,
   `atmosphere_eerie`, `left/right_saber(_color)` must be declared in `project.godot [shader_globals]`; a new
   `global uniform` needs an entry there or the shader fails to compile.
 - `LaserFixtures`: yoke basis fixed per place (recomputed when its laser moves, or when its beam leaves the yoke's
