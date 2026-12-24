@@ -457,17 +457,24 @@ func _apply_stinger_room(id: String) -> void:
 
 ## Build-up sweep (owner, 2026-10-28, after Beat Saber's beams rushing over the player before a drop, PC version
 ## recording): in the BUILD_UP_SECONDS before the show reaches its drop (the intensity curve passing STRIP_DROP), the
-## moving heads turn from their own aim toward a point SWEEP_TARGET over the player's head and pan side to side,
-## SWEEP_HALF_WIDTH either way, faster as the drop nears (SWEEP_PERIOD_START to SWEEP_PERIOD_END seconds a sweep). Each
+## moving heads turn from their own aim toward a point over the player's head (SWEEPS) and pan side to side,
+## a set width either way, faster as the drop nears (SWEEP_PERIOD_START to SWEEP_PERIOD_END seconds a sweep). Each
 ## head pans on its own phase (SWEEP_PHASE_STEP), on a sine, so it eases at both ends like a machine; the beams keep
 ## their colour and events (no extra flashes). The heads turn back over SWEEP_EASE_SECONDS once the drop hits or the
 ## build-up ends. Over the head, not into the note corridor: the heads stand 20 m up (Classic) and the beams come down
-## to SWEEP_TARGET's height. Only on SWEEP_STAGES so far: on Night City the heads on the low roofs stand close, and
-## their beams crossed the view thick and bright (stage_capture --build-up 0.7, 2026-10-28). Untuned.
-const SWEEP_STAGES: Array[String] = ["classic"]
+## to the target's height. Every stage with beams has its own sweep in SWEEPS (stage review, 2026-12-24): the point the
+## heads turn toward, how far they pan either way, and the lowest head that sweeps. On Night City the heads on the low
+## roofs stand close and their beams crossed the view thick and bright (stage_capture --build-up 0.7, 2026-10-28), so only
+## the wall-platform heads high up sweep there. Metal Factory has no beams (its vents carry them). Untuned.
+const SWEEPS: Dictionary[String, Dictionary] = {
+	"classic": {"target": Vector3(0.0, 4.0, 1.0), "half_width": 6.0, "min_height": -INF},
+	"neon_grid": {"target": Vector3(0.0, 250.0, -400.0), "half_width": 60.0, "min_height": -INF},
+	"night_city": {"target": Vector3(0.0, 110.0, -60.0), "half_width": 20.0, "min_height": 15.0},
+	"pulse_void": {"target": Vector3(0.0, 30.0, -20.0), "half_width": 12.0, "min_height": -INF},
+	"henge": {"target": Vector3(0.0, 250.0, Constants.PLAYER_Z), "half_width": 40.0, "min_height": -INF},
+	"monolith": {"target": Vector3(0.0, 250.0, -350.0), "half_width": 60.0, "min_height": -INF},
+}
 const BUILD_UP_SECONDS := 8.0
-const SWEEP_TARGET := Vector3(0.0, 4.0, 1.0)
-const SWEEP_HALF_WIDTH := 6.0
 const SWEEP_PERIOD_START := 4.0
 const SWEEP_PERIOD_END := 1.5
 const SWEEP_PHASE_STEP := 0.13
@@ -1013,11 +1020,11 @@ static func build_up(curve: PackedFloat32Array, beat: float, bpm: float) -> floa
 			return 1.0 - float(k) / steps
 	return 0.0
 
-## Turns the moving heads toward the build-up sweep and back (see BUILD_UP_SECONDS), on SWEEP_STAGES.
+## Turns the moving heads toward the build-up sweep and back (see BUILD_UP_SECONDS), on the stages in SWEEPS.
 func _update_sweep(delta: float) -> void:
-	var sweeping := environment in SWEEP_STAGES and not menu_focus and _intensity <= STRIP_DROP
+	var sweeping := environment in SWEEPS and not menu_focus and _intensity <= STRIP_DROP
 	var target := build_up(_intensity_curve, show_beat, _show_bpm) if sweeping else 0.0
-	if environment in SWEEP_STAGES and DebugView.flags & DebugView.FORCE_SWEEP != 0:
+	if environment in SWEEPS and DebugView.flags & DebugView.FORCE_SWEEP != 0:
 		target = 1.0
 	_sweep = move_toward(_sweep, target, delta / SWEEP_EASE_SECONDS)
 	if _sweep == 0.0:
@@ -1025,16 +1032,20 @@ func _update_sweep(delta: float) -> void:
 			laser.global_transform = _sweep_rest[laser]
 		_sweep_rest.clear()
 		return
+	var sweep: Dictionary = SWEEPS[environment]
 	if _sweep_rest.is_empty():
 		for laser: Node3D in diagonal_lasers:
-			_sweep_rest[laser] = laser.global_transform
+			if laser.global_position.y >= sweep["min_height"]:
+				_sweep_rest[laser] = laser.global_transform
 	_sweep_phase = fmod(_sweep_phase + delta / lerpf(SWEEP_PERIOD_START, SWEEP_PERIOD_END, _sweep), 1.0)
 	var turn := smoothstep(0.0, 1.0, _sweep)
 	for i in diagonal_lasers.size():
 		var laser: Node3D = diagonal_lasers[i]
+		if not _sweep_rest.has(laser):
+			continue
 		var rest: Transform3D = _sweep_rest[laser]
-		var pan := sin(TAU * (_sweep_phase + i * SWEEP_PHASE_STEP)) * SWEEP_HALF_WIDTH
-		var toward := (SWEEP_TARGET + Vector3(pan, 0.0, 0.0) - rest.origin).normalized()
+		var pan := sin(TAU * (_sweep_phase + i * SWEEP_PHASE_STEP)) * float(sweep["half_width"])
+		var toward := (Vector3(sweep["target"]) + Vector3(pan, 0.0, 0.0) - rest.origin).normalized()
 		LightRig.aim(laser, rest.origin, (-rest.basis.z.normalized()).slerp(toward, turn))
 
 ## In Classic the moving heads stand on the hanging scaffolds: a scaffold that isn't in place yet has no lights on it, so
