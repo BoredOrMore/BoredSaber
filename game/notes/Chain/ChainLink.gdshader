@@ -11,6 +11,9 @@ render_mode unshaded, cull_disabled, fog_disabled;
 // Darker Notes: the body colour's HSV value is capped here, so hue and saturation stay (1.0 = off)
 global uniform float note_max_value;
 const float cut_white_margin = 0.04;
+// the link's half size (ChainLink.glb) and how wide its face's lines are against a note's
+const vec3 LINK_SIZE = vec3(0.25, 0.05, 0.25);
+const float LINK_LINES = 0.3;
 
 uniform vec4 color : source_color;
 uniform bool cutted = false;
@@ -31,7 +34,13 @@ mat3 rotation3dZ(float angle) {
 }
 
 varying float cut_interp;
+varying vec3 local_pos;
+// toward the eye, along the link's own axes
+varying vec3 local_eye;
+
 void vertex() {
+	local_pos = VERTEX;
+	local_eye = (CAMERA_POSITION_WORLD - (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz) * mat3(MODEL_MATRIX);
 	if (cutted) {
 		float cut_line = cut_dist_from_center+(VERTEX*rotation3dZ(cut_angle)).x;
 		cut_interp = cut_line - cut_vanish;
@@ -42,6 +51,8 @@ void vertex() {
 }
 
 void fragment() {
+	// one screen pixel on the link; taken before the discard
+	vec3 pixel = fwidth(local_pos);
 	// Discard all pixels "in the cut"
 	if (cut_interp < 0.0) {
 		discard;
@@ -56,7 +67,8 @@ void fragment() {
 			ALBEDO = vec3(1.0);
 		} else {
 			vec3 world_normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-			vec3 base = note_gloss(body, world_normal, normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz), 0.0);
+			float light = note_face(local_pos, local_eye, LINK_SIZE, LINK_LINES, max(pixel.x, max(pixel.y, pixel.z)));
+			vec3 base = note_gloss(body, light, world_normal, normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz), 0.0);
 			if (cutted){
 				// soft white margin
 				base += vec3(smoothstep(cut_white_margin+0.01,cut_white_margin,cut_interp));

@@ -31,7 +31,8 @@ shader does the same.
   (`CutPiece` RigidBody halves, `MAX_LIFETIME` 0.3 s), `BeepCube_SliceParticles.gd/.tscn` (GPU particles freed
   on Android/Web), `BeepCube.gdshader` (`color`, `is_dot`, `arrows_enabled`, `is_chain_head`, cut uniforms; the
   arrow is drawn from its shape, `arrow_distance`, and `BeepCubeEmission.png` only gives its halo),
-  `note_gloss.gdshaderinc` (the glossy note look, shared with `ChainLink.gdshader`).
+  `note_gloss.gdshaderinc` (the glossy note look, shared with `ChainLink.gdshader`; `note_face`: each face a glass panel
+  in a frame, a dark groove between them, owner's pick 2026-12-25 from Beat Saber's trailer; the arrow stays our V).
   `BeepCubeTest.tscn` is a standalone test scene.
 - `Chain/` — `ChainLink.gd` (bezier link placement, lenient hitbox, link scoring), shader, mesh.
 - `Arc/` — `Arc.gd` (mesh from `ArcInfo.mesh_arrays`, magnet material on head cut), `Arc.gdshader`
