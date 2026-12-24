@@ -14,6 +14,9 @@ global uniform int debug_view;
 const float SKY_HAZE = 0.02;
 const float HORIZON_GLOW = 1.5;
 const float GLOW_FALLOFF = 8.0;
+// how fast it falls off once the glow stands high (`rise` 1): a song's second drop on (EventDriver._encore)
+const float GLOW_FALLOFF_HIGH = 3.2;
+uniform float rise = 0.0;
 
 varying vec3 haze_v;
 // where it is from the lane's way (lane_air_place)
@@ -28,6 +31,6 @@ void vertex() {
 
 void fragment() {
 	float up = normalize(dir).y;
-	float glow = HORIZON_GLOW * exp(-abs(up) * GLOW_FALLOFF);
+	float glow = HORIZON_GLOW * exp(-abs(up) * mix(GLOW_FALLOFF, GLOW_FALLOFF_HIGH, rise));
 	ALBEDO = (debug_view & 16) != 0 ? vec3(0.0) : fog_dither(fog_result(lane_air_lit(haze_v, lane_at) * (SKY_HAZE + glow), VERTEX), FRAGCOORD.xy);
 }

@@ -224,6 +224,24 @@ var show_beat := 0.0
 const DROP_RISE_SECONDS := 0.25
 var _drops := PackedByteArray()
 var _drop := false
+## The show saves one thing for a song's second drop on (ENCORE_FROM), a different one on each stage, so a drop that comes
+## back isn't the first one again (stage review, 2026-12-24; owner, 2026-12-25): Classic's and Pulse Void's beams open as a
+## mirrored fan (ENCORE_FANS), light runs down Neon Grid's floor from the sun, up Night City's towers, down Metal
+## Factory's windows and out over Monolith's clouds, and Henge's horizon stands high. It eases in and out over ENCORE_SECONDS; what
+## runs takes a whole number of bars, at least ENCORE_PASS_SECONDS (ENCORE_GROUND_SECONDS over the ground, slow enough not to feel like moving), so
+## it never pulses near 3 a second. Untuned.
+const ENCORE_FROM := 2
+const ENCORE_SECONDS := 1.5
+const ENCORE_PASS_SECONDS := 2.0
+const ENCORE_GROUND_SECONDS := 4.0
+## how far the band of light goes over Monolith's clouds from the slab's foot: past the player (metres)
+const ENCORE_CLOUD_REACH := 650.0
+## how far up Night City's towers it goes (degrees over the horizon): what a player looking at the notes sees
+const ENCORE_TOWER_TOP := 45.0
+## how far ahead the light on Neon Grid's floor starts (metres)
+const ENCORE_GRID_FROM := 60.0
+var _encore := 0.0
+var _encore_drop := false
 ## the song the show plays, the song decoded last with its jumps (SongDrops.jumps), and the workers still decoding
 var _drops_stream: AudioStream
 var _jumps_stream: AudioStream
@@ -310,6 +328,7 @@ var _heads_hoisted := false
 
 @onready var sphere_material := ($Level/Sphere as MeshInstance3D).material_override as ShaderMaterial
 @onready var classic_sky_material := sphere_material
+@onready var neon_floor_material := ($Level/NeonGrid/GridFloor as MeshInstance3D).material_override as ShaderMaterial
 @onready var neon_grid := $Level/NeonGrid as Node3D
 @onready var pulse_void := $Level/PulseVoid as PulseVoid
 @onready var diagonal_lasers_material := ($Level/DiagonalLasers/laser1/Bar7 as MeshInstance3D).material_override as ShaderMaterial
@@ -387,8 +406,7 @@ func _ready() -> void:
 				(sphere_material.get_shader_parameter(shader_param) as float) * 2.2
 			)
 	# Neon Grid's terrain stays flat under the arches' footings
-	(($Level/NeonGrid/GridFloor as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter(
-			&"flat_spots", NeonGridRig.ground_spots())
+	neon_floor_material.set_shader_parameter(&"flat_spots", NeonGridRig.ground_spots())
 	# set_environment skips the current environment, and it starts as "classic": apply that one in full (its rig's
 	# lights placed, the old rings left out) as the stage capture does
 	var start := environment
@@ -437,6 +455,8 @@ static func map_environment(map: MapInfo) -> String:
 func set_environment(id: String) -> void:
 	if id == environment:
 		return
+	_encore = 0.0
+	_show_encore()
 	environment = id
 	if SKY_SHADERS.has(id) and not _sky_materials.has(id):
 		var material := ShaderMaterial.new()
@@ -495,6 +515,12 @@ const SWEEPS: Dictionary[String, Dictionary] = {
 	"pulse_void": {"target": Vector3(0.0, 30.0, -20.0), "half_width": 12.0, "min_height": -INF},
 	"henge": {"target": Vector3(0.0, 250.0, Constants.PLAYER_Z), "half_width": 40.0, "min_height": -INF},
 	"monolith": {"target": Vector3(0.0, 250.0, -350.0), "half_width": 60.0, "min_height": -INF},
+}
+## Where the heads turn on a song's second drop on (_encore), the stages whose beams answer it: a mirrored fan from the
+## nearest head to the farthest, degrees off straight up, away from the track on both sides.
+const ENCORE_FANS: Dictionary[String, Vector2] = {
+	"classic": Vector2(20.0, 65.0),
+	"pulse_void": Vector2(25.0, 60.0),
 }
 const BUILD_UP_SECONDS := 8.0
 const SWEEP_PERIOD_START := 4.0
@@ -970,6 +996,9 @@ func start_show(events: Array[EventInfo], bpm: float) -> void:
 	_intensity = 0.0
 	_built = 0.0
 	_drop = false
+	_encore_drop = false
+	_encore = 0.0
+	_show_encore()
 	_henge_flood = 0.0
 	_monolith_slit = 0.0
 	show_beat = 0.0
@@ -1003,11 +1032,16 @@ func _exit_tree() -> void:
 	SongDrops.stopping = false
 
 func _update_show(delta: float) -> void:
+	var was_drop := _drop
 	_drop = false
 	if menu_focus or _intensity_curve.is_empty():
+		_update_encore(delta)
 		return
 	var step := clampi(int(show_beat / INTENSITY_STEP), 0, _intensity_curve.size() - 1)
 	_drop = _drops[step] == 1
+	if _drop and not was_drop:
+		_encore_drop = drop_number(_drops, step) >= ENCORE_FROM
+	_update_encore(delta)
 	var target := 1.0 if _drop else _intensity_curve[step]
 	var seconds := DROP_RISE_SECONDS if _drop else (INTENSITY_RISE_SECONDS if target > _intensity else INTENSITY_FALL_SECONDS)
 	_intensity = move_toward(_intensity, target, delta / seconds)
@@ -1018,6 +1052,46 @@ func _update_show(delta: float) -> void:
 		metal_factory_rig.slam(show_beat, _show_bpm, _intensity)
 		metal_factory_rig.turn_gears(delta, _intensity)
 		metal_factory_rig.breathe(show_beat, _show_bpm, _intensity)
+
+## Which of the song's drops (SongDrops.find) the one on at `step` is, 1 for the first; 0 before any.
+static func drop_number(drops: PackedByteArray, step: int) -> int:
+	var number := 0
+	for i in step + 1:
+		if drops[i] == 1 and (i == 0 or drops[i - 1] == 0):
+			number += 1
+	return number
+
+## How far the light that runs during an encore is on its way, 0 to 1: a pass takes 4 beats, doubled until it is at least
+## `seconds` long.
+func _encore_pass(seconds: float) -> float:
+	if _show_bpm <= 0.0:
+		return 0.0
+	var beats := 4.0
+	while beats * 60.0 / _show_bpm < seconds:
+		beats *= 2.0
+	return fposmod(show_beat / beats, 1.0)
+
+## Eases what the stage saves for the second drop in and out (see ENCORE_FROM); the fans are _update_sweep's.
+func _update_encore(delta: float) -> void:
+	var was := _encore
+	_encore = move_toward(_encore, 1.0 if _drop and _encore_drop else 0.0, delta / ENCORE_SECONDS)
+	if _encore != 0.0 or was != 0.0:
+		_show_encore()
+
+## Shows what the stage saves for the second drop as far as it has eased in (_encore).
+func _show_encore() -> void:
+	var level := smoothstep(0.0, 1.0, _encore)
+	var along := _encore_pass(ENCORE_PASS_SECONDS)
+	match environment:
+		"neon_grid":
+			var down := _encore_pass(ENCORE_GROUND_SECONDS)
+			neon_floor_material.set_shader_parameter(&"grid_run", Vector2(ENCORE_GRID_FROM * (1.0 - down), level * sin(PI * down)))
+		"night_city":
+			sphere_material.set_shader_parameter(&"window_run", Vector2(along * ENCORE_TOWER_TOP, level * sin(PI * along)))
+		"metal_factory":
+			metal_factory_rig.run_windows(along * 1.3 - 0.15, level)
+		"henge":
+			sphere_material.set_shader_parameter(&"rise", level)
 
 ## Henge's show (doc/world/GAME_BIBLE.md: held breath, then release), from the show's intensity (intensity_curve, the
 ## map's light events): the slabs' edges light one by one from straight ahead out to both sides as the show builds (HENGE_BUILT_SHARE of the
@@ -1075,7 +1149,9 @@ func _update_monolith(delta: float) -> void:
 	face.set_shader_parameter(&"floor_color", track_lights_material.get_shader_parameter(&"light_color"))
 	var lamps := _wash(EventInfo.TYPE_DIAGONAL_LASERS, delta)
 	face.set_shader_parameter(&"ledge_light", lamps)
-	monolith_rig.set_cloud_light(lamps, Vector2.ZERO)
+	# the encore's band leaves the slab's foot and fades out past the player
+	var along := _encore_pass(ENCORE_GROUND_SECONDS)
+	monolith_rig.set_cloud_light(lamps, Vector2(along * ENCORE_CLOUD_REACH, _encore * sin(PI * along)))
 	face.set_shader_parameter(&"lit", lit)
 	face.set_shader_parameter(&"slit", _monolith_slit)
 
@@ -1100,7 +1176,8 @@ func _update_sweep(delta: float) -> void:
 	if environment in SWEEPS and DebugView.flags & DebugView.FORCE_SWEEP != 0:
 		target = 1.0
 	_sweep = move_toward(_sweep, target, delta / SWEEP_EASE_SECONDS) if environment in SWEEPS else 0.0
-	if _sweep == 0.0:
+	var fan := smoothstep(0.0, 1.0, _encore) if environment in ENCORE_FANS else 0.0
+	if _sweep == 0.0 and fan == 0.0:
 		for laser: Node3D in _sweep_rest:
 			laser.global_transform = _sweep_rest[laser]
 		_sweep_rest.clear()
@@ -1119,7 +1196,25 @@ func _update_sweep(delta: float) -> void:
 		var rest: Transform3D = _sweep_rest[laser]
 		var pan := sin(TAU * (_sweep_phase + i * SWEEP_PHASE_STEP)) * float(sweep["half_width"])
 		var toward := (Vector3(sweep["target"]) + Vector3(pan, 0.0, 0.0) - rest.origin).normalized()
-		LightRig.aim(laser, rest.origin, (-rest.basis.z.normalized()).slerp(toward, turn))
+		var direction := (-rest.basis.z.normalized()).slerp(toward, turn)
+		if fan > 0.0:
+			direction = direction.slerp(_encore_aim(rest.origin), fan).normalized()
+		LightRig.aim(laser, rest.origin, direction)
+
+## Which way `laser`, a diagonal laser at rest at `from`, points on a song's second drop (ENCORE_FANS): by its place among
+## the heads on its side, near to far, so both sides mirror each other whatever order the stage hung them in.
+func _encore_aim(from: Vector3) -> Vector3:
+	var place := 0
+	var count := 0
+	for laser: Node3D in _sweep_rest:
+		var other: Vector3 = _sweep_rest[laser].origin
+		if signf(other.x) == signf(from.x):
+			count += 1
+			if other.z > from.z + 0.01 or (absf(other.z - from.z) <= 0.01 and absf(other.x) < absf(from.x) - 0.01):
+				place += 1
+	var angles := ENCORE_FANS[environment]
+	var angle := deg_to_rad(lerpf(angles.x, angles.y, float(place) / maxi(count - 1, 1)))
+	return Vector3(signf(from.x) * sin(angle), cos(angle), 0.0)
 
 ## In Classic the moving heads stand on the hanging scaffolds: a scaffold that isn't in place yet has no lights on it, so
 ## its heads are hidden until it is.

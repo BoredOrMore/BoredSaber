@@ -25,12 +25,12 @@ All four parse `--key value` pairs after `--` (`OS.get_cmdline_user_args()`), so
 - `stage_capture.gd` / `stage_capture.tscn`: a stage as seen from the player's eye with the game's environment
   (`game/event_driver.tscn`), WorldEnvironment, floor and shaders. Writes `--out` (default
   `user://stage_capture.png`), prints `stage_capture OK -> path`, exits 1 on save or `--map` failure. Full option
-  list with meanings in its header (`stage_capture.gd:7-31`); code reads exactly:
+  list with meanings in its header (`stage_capture.gd:7-33`); code reads exactly:
   `--out --size WxH(1920x1080) --seconds(2.5) --env classic|neon_grid|night_city|pulse_void|metal_factory --built 0..1
   --lights on|off|menu --left/--right RRGGBB --danger RRGGBB --eye(1.6) --pitch --yaw --fov(90) --beat --animate
   --map <folder|song name> --difficulty --start --at --notes 1 --note left|right --note-yaw --note-pitch --dot 1
   --wall 1 --wall-z(3) --wall-x --saber left|right --saber-dist(0.35)
-  --bomb 1|classic --bomb-dist(0.8) --stats 1 --audit 1 --build-up 0..1 --result fail|clear --failed-word 1`.
+  --bomb 1|classic --bomb-dist(0.8) --stats 1 --audit 1 --build-up 0..1 --encore 0..1 --result fail|clear --failed-word 1`.
   With `--map` it runs to song end unless `--seconds` or `--at`. `--saber` holds `default_saber.tscn` (`:222`).
   Example: `godot --path . res://tools/capture/stage_capture.tscn -- --out /tmp/stage.png --env night_city`
 - `endscore_capture.gd` / `endscore_capture.tscn`: renders `game/ui/EndScore.tscn` to check text fits its board.

@@ -95,6 +95,7 @@ func _ready() -> void:
 	check_turn()
 	check_drops()
 	check_lights()
+	check_encore()
 	print("%d failure(s)" % failures)
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -156,6 +157,45 @@ func check_lights() -> void:
 		light = driver._glide(light, Color.BLUE, dt)
 		mixed = mixed or minf(light.r, light.b) > 0.01
 	check(light.b > 0.6 and not mixed, "0.4 s after red the air is mostly blue (%.2f), never purple" % light.b)
+	driver.free()
+
+## The first drop never shows what the stage saves for the second (EventDriver.ENCORE_FROM); from the second on it eases
+## in and out, and a pass of running light takes whole bars, at least as long as asked. Classic's fan mirrors.
+func check_encore() -> void:
+	var drops := PackedByteArray([0, 1, 1, 0, 1, 0, 1])
+	check(EventDriver.drop_number(drops, 2) == 1 and EventDriver.drop_number(drops, 4) == 2 \
+			and EventDriver.drop_number(drops, 6) == 3, "drops are counted by where each begins")
+	var driver := (load("res://game/event_driver.tscn") as PackedScene).instantiate() as EventDriver
+	add_child(driver)
+	driver.set_environment("neon_grid")
+	driver.set_environment("classic")
+	var beats := 40.0
+	driver._drops = PackedByteArray()
+	driver._drops.resize(int(beats / EventDriver.INTENSITY_STEP))
+	for i in driver._drops.size():
+		driver._drops[i] = 1 if i in range(8, 32) or i in range(48, 72) else 0
+	driver._intensity_curve.resize(driver._drops.size())
+	driver._show_bpm = 120.0
+	var dt := 1.0 / 72.0
+	var most := {}
+	while driver.show_beat < beats - 1.0:
+		driver.show_beat += dt * 2.0
+		driver._process(dt)
+		var part := "first" if driver.show_beat < 24.0 else "second"
+		most[part] = maxf(most.get(part, 0.0), driver._encore)
+		if driver.show_beat < 35.0 and driver._encore == 1.0:
+			var left := 0
+			for laser: Node3D in driver.diagonal_lasers:
+				var out := -laser.global_transform.basis.z
+				check(signf(out.x) == signf(laser.global_position.x), "a fanned head points away from the track")
+				left += 1 if out.x < 0.0 else 0
+			check(left * 2 == driver.diagonal_lasers.size(), "the fan has as many heads on each side")
+			driver.show_beat = 35.0
+	check(most["first"] == 0.0, "the first drop doesn't show the second's")
+	check(most["second"] == 1.0 and driver._encore == 0.0, "the second does, and it is gone after it")
+	driver._show_bpm = 200.0
+	driver.show_beat = 7.9
+	check(driver._encore_pass(2.0) > 0.98, "at 200 BPM a pass of 2 s or more takes 8 beats")
 	driver.free()
 
 ## A curve (120 BPM, a step every quarter second) of `parts`, each [seconds, intensity].

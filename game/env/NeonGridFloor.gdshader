@@ -34,6 +34,12 @@ const float FADE_DISTANCE = 60.0;
 // metres from the player where the lines start fading, and where they are gone
 const float LINE_FADE_START = 8.0;
 const float LINE_FADE_END = 25.0;
+// a band of light coming down the still grid from the sun toward the player on a song's second drop on (EventDriver._encore):
+// how many metres ahead it is and how strong (0 to 1); half its depth in metres, how much brighter its lines burn. The
+// lines it lights show past LINE_FADE_END. Untuned.
+uniform vec2 grid_run = vec2(0.0);
+const float RUN_DEPTH = 9.0;
+const float RUN_GAIN = 5.0;
 // the skies' haze at the horizon (SKY_HAZE + 1 in both), so the floor meets the sky without a seam
 const float HORIZON_HAZE = 1.25;
 const float HILL_HEIGHT = 60.0;
@@ -89,9 +95,16 @@ void fragment() {
 	vec2 half_width = max(vec2(LINE_WIDTH * 0.5), px * MIN_LINE_PIXELS * 0.5);
 	vec2 lines = (1.0 - smoothstep(half_width - px, half_width + px, to_line)) * (LINE_WIDTH * 0.5 / half_width);
 	float line = max(lines.x, lines.y);
-	line *= 1.0 - smoothstep(LINE_FADE_START, LINE_FADE_END, length(world.xz - CAMERA_POSITION_WORLD.xz));
+	float away = length(world.xz - CAMERA_POSITION_WORLD.xz);
+	float run = 0.0;
+	// a uniform branch: free while nothing runs
+	if (grid_run.y > 0.0) {
+		float from_run = (away - grid_run.x) / RUN_DEPTH;
+		run = grid_run.y * exp(-from_run * from_run);
+	}
+	line *= mix(1.0 - smoothstep(LINE_FADE_START, LINE_FADE_END, away), 1.0, run);
 	vec3 line_col = mix(haze, vec3(max(env_haze.r, max(env_haze.g, env_haze.b))), LINE_DESATURATE);
-	vec3 near = mix(haze * GROUND_SHADE, line_col * LINE_GAIN + cut_wave_light(world) * CUT_WAVE_GAIN, line);
+	vec3 near = mix(haze * GROUND_SHADE, line_col * (LINE_GAIN * (1.0 + RUN_GAIN * run)) + cut_wave_light(world) * CUT_WAVE_GAIN, line);
 	ALBEDO = mix(haze * HORIZON_HAZE, near, fade) * (1.0 - HILL_SHADE * hill);
 	ALBEDO = mix(ALBEDO, haze * HEIGHT_FOG_GLOW, ground_fog);
 	ALBEDO = fog_dither(fog_result(ALBEDO, VERTEX), FRAGCOORD.xy);

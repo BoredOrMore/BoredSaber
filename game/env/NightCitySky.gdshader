@@ -39,6 +39,13 @@ const float WINDOW_LIGHT = 0.9;
 const float WINDOW_HAZE = 1.0;
 const float WINDOWS_ON = 0.7;
 const float WINDOW_PERIOD = 6.0;
+// a soft band of brighter floors running up the towers on a song's second drop on (EventDriver._encore): its middle
+// (degrees over the horizon) and strength (0 to 1); half its height (degrees), how much brighter its windows burn and how
+// much of their light the others keep. Untuned.
+uniform vec2 window_run = vec2(0.0);
+const float RUN_HALF = 7.0;
+const float RUN_GAIN = 2.2;
+const float RUN_REST = 0.45;
 
 // the haze lit from the key light, per vertex: the sky and the cloud sea are fine enough meshes that it looks the same
 // as per pixel, for less work (fog benchmark, 2026-10-25)
@@ -64,8 +71,15 @@ void fragment() {
 		mediump float cycle = floor(TIME / WINDOW_PERIOD + sharp.b * 8.0);
 		mediump float on = step(fract(sharp.b * 91.7 + cycle * 0.618), WINDOWS_ON);
 		mediump vec3 window_light = mix(bg_2_tint.rgb * bg_2_intensity, bg_3_tint.rgb * bg_3_intensity, step(0.5, fract(sharp.b * 3.7)));
+		mediump float run = 1.0;
+		// a uniform branch: free while nothing runs
+		if (window_run.y > 0.0) {
+			mediump float from_run = ((0.5 - UV.y) * 180.0 - window_run.x) / RUN_HALF;
+			run = mix(1.0, mix(RUN_REST, RUN_GAIN, exp(-from_run * from_run)), window_run.y);
+		}
+		// the windows behind the notes dim with the air there
 		ALBEDO = haze * (sharp.r * HAZE_SCALE)
-				+ (window_light * WINDOW_LIGHT + haze * WINDOW_HAZE) * (sharp.g * on)
+				+ (lane_air_lit(window_light, lane_at) * WINDOW_LIGHT + haze * WINDOW_HAZE) * (sharp.g * on * run)
 				+ bg_1_tint.rgb * (bg_1_intensity * sharp.a * RIM_SCALE)
 				+ bg_0_tint.rgb * (bg_0_intensity * soft.r * BAND_SCALE)
 				+ bg_4_tint.rgb * (bg_4_intensity * soft.g * GLOW_SCALE);

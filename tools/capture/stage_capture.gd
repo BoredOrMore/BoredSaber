@@ -29,6 +29,8 @@ extends Node3D
 ##   particle system in view counted once, and every viewport that renders)
 ##   --build-up 0..1 (the moving heads' sweep before a drop, EventDriver.BUILD_UP_SECONDS: a made-up show whose drop is
 ##   that close, 1 = now; pair with --lights on)
+##   --encore 0..1 (what the stage saves for a song's second drop, EventDriver.ENCORE_FROM, held this far into 8 beats:
+##   what runs passes every 4, over Monolith's clouds every 8; pair with --lights on)
 ##   --result fail|clear (the result moment's mood, EventDriver.result_mood: the red or warm air, a clear's sparks; it
 ##   fades in over a second, so pair with --seconds 3, or 0.5 to catch the sparks)
 ##   --failed-word 1 (the big FAILED of a fail in the play space, ResultMoment; pair with --result fail)
@@ -111,6 +113,8 @@ func _ready() -> void:
 	stage.classic_rig.set_built(float(args.get("built", "1")))
 	if args.has("build-up"):
 		_fake_build_up(stage, float(args["build-up"]))
+	if args.has("encore"):
+		_fake_encore(stage, float(args["encore"]))
 	if args.has("result"):
 		stage.result_mood(args["result"] == "fail")
 	if args.get("failed-word", "0") == "1":
@@ -360,6 +364,16 @@ func _fake_build_up(stage: EventDriver, how_close: float) -> void:
 	stage._show_bpm = CAPTURE_BPM
 	stage.show_beat = 0.0
 	stage._sweep = how_close
+
+## Gives the stage a made-up show (CAPTURE_BPM) in its second drop, held `how_far` (0..1) into 8 beats of it.
+func _fake_encore(stage: EventDriver, how_far: float) -> void:
+	stage._drops = PackedByteArray([1, 0])
+	stage._drops.resize(roundi(16.0 / EventDriver.INTENSITY_STEP))
+	for i in range(2, stage._drops.size()):
+		stage._drops[i] = 1
+	stage._intensity_curve.resize(stage._drops.size())
+	stage._show_bpm = CAPTURE_BPM
+	stage.show_beat = 8.0 + minf(how_far, 0.99) * 8.0
 
 ## The folder in the game's Songs folder named `name`, or else of the first song whose name contains it (any case).
 func _find_song(name: String) -> String:
