@@ -584,7 +584,8 @@ var _washes: Array[Color] = [Color.BLACK, Color.BLACK, Color.BLACK, Color.BLACK,
 ## A light group's light for the wide areas it washes where its beams are too far off to be seen (Neon Grid's arches,
 ## Pulse Void's dish, Henge's slabs and gaps, Monolith's face): eased, as a large area must never flash, and out for the result moment.
 func _wash(type: int, delta: float) -> Color:
-	_washes[type] = _glide(_washes[type], _current_color(type) * (1.0 - _result_weight()), delta)
+	var color := _current_color(type) if type != EventInfo.TYPE_FLOOR_LIGHTS or _track_lit() else Color.BLACK
+	_washes[type] = _glide(_washes[type], color * (1.0 - _result_weight()), delta)
 	return _washes[type]
 
 ## The light of each of the map's groups now (black when off), the square bars' (Classic's rooms) first.
@@ -592,7 +593,7 @@ func _group_lights() -> Array[Color]:
 	var lights: Array[Color] = []
 	for m: ShaderMaterial in [square_lasers_material, diagonal_lasers_material, left_waving_lasers_material, right_waving_lasers_material]:
 		lights.append(m.get_shader_parameter(&"light_color"))
-	if track_lights_holder.visible:
+	if track_lights_holder.visible and _track_lit():
 		lights.append(floor_material.albedo_color)
 	return lights
 
@@ -1295,9 +1296,9 @@ func turn_light_off(type: int) -> void:
 			right_waving_lasers_holder.visible = false
 			right_waving_lasers_material.set_shader_parameter(&"light_color", Color.BLACK)
 		EventInfo.TYPE_FLOOR_LIGHTS:
-			track_lights_holder.visible = false
-			track_lights_material.set_shader_parameter(&"light_color", Color.BLACK)
-			floor_material.albedo_color = Color.BLACK
+			var rest := _track_rest(_current_color(type))
+			track_lights_material.set_shader_parameter(&"light_color", rest)
+			floor_material.albedo_color = rest
 	
 func turn_light_on(type: int, color: Color) -> void:
 	_set_light_param(StringName("bg_%d_tint" % type), color)
@@ -1372,8 +1373,25 @@ func _current_color(type: int) -> Color:
 		_:
 			return floor_material.albedo_color
 
+## The track lights never go out (stage review, 2026-12-24): off, they keep their last colour at this
+## brightness, so a blackout never takes the lane away. Untuned.
+const TRACK_LIGHT_FLOOR := 0.1
+
+## The track lights' colour when off, after `color` (see TRACK_LIGHT_FLOOR): the same however often they are turned off,
+## and black if they were never lit (a map without lights stays dark).
+func _track_rest(color: Color) -> Color:
+	return Color.from_hsv(color.h, color.s, minf(color.v, TRACK_LIGHT_FLOOR))
+
+## Whether the track lights are on, not just at rest (TRACK_LIGHT_FLOOR): at rest they light neither the air nor the
+## scenery, so a blackout stays one.
+func _track_lit() -> bool:
+	return floor_material.albedo_color.v > TRACK_LIGHT_FLOOR + 0.01
+
 func fade_light(type: int, from: Color, to: Color, turn_off_after_fade: bool, trans_type: Tween.TransitionType, ease_type: Tween.EaseType) -> void:
 	stop_prev_tween(type)
+	var track_off := type == EventInfo.TYPE_FLOOR_LIGHTS and turn_off_after_fade
+	if track_off:
+		to = _track_rest(from)
 	
 	var group: Node3D
 	var material: Array[Material] = []
@@ -1409,7 +1427,7 @@ func fade_light(type: int, from: Color, to: Color, turn_off_after_fade: bool, tr
 	prev_tweeners[type] = tween
 	await tween.finished
 	if turn_off_after_fade:
-		group.visible = false
+		group.visible = track_off
 		tween.kill()
 		_on_Tween_tween_step(Color.BLACK, type)
 
