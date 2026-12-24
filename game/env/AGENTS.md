@@ -86,7 +86,8 @@ Neon Grid
 - `NeonGridSky.gdshader`: sunset sky from baked masks `neon_grid_sky_sharp/soft.png` (`tools/bake_neon_grid_sky.py`;
   per-pixel version cost ~4.5 ms GPU). `sun()`: the disc keeps its light's own colour and darkens to near black at its foot (`SUN_RISE`), where
   the notes come out of it (owner, 2026-12-25), as the horizon line does by `lane_air_lit`; never brighter than the light itself (owner, 2026-12-23), never out (`SUN_FLOOR`).
-- `EnvSolidFloods.gdshader`: EnvSolid with `FLOODS` (layer 14), the arches, scaffold and crane (`flood_material`): the
+- `EnvSolidFloods.gdshader`: EnvSolid with `FLOODS` (layer 14), the arches, scaffold and crane (`flood_material`), each stone also lit by the strip under it (the
+  strips' `light_color`, `level`, `drop`, `run`): the
   diagonal lasers' light up from every footing, the right waving lasers' down arch C from the crane. Their beams start
   540-780 m out, too far to see, so the light is on the structure (`EventDriver._wash`, eased, for all such areas).
 
@@ -298,7 +299,8 @@ Light carriers
 - `LightStrip.gdshader`: flush strip, white-hot facing the eye (`top_white`: its top too; `far_dim`: the track's dim toward the lane's end), colour on turned faces,
   `min_pixels` floor for thin far strips; materials `floor_lights.tres`
   (track edges) and `platform_lights.tres` (platform border, always right colour).
-- `ArchStrip.gdshader`: segmented strips lit by `level` against `INSTANCE_CUSTOM.x` (height/ring), `drop` for all;
+- `ArchStrip.gdshader`: segmented strips lit by `level` against `INSTANCE_CUSTOM.x` (height/ring), the drop's run by `.y` (its turn; 0 never) up
+  to `drop`, a band of full light at `run` (`EventDriver._run_strips`: they climb again before a drop, `STRIP_CLIMB`);
   shared by Neon Grid arches, Pulse Void seams, Classic ribs.
 - `PlayerLight.gdshader` + `player_light.gdshaderinc`: saber light pools on the floor (`game/floor.gd`,
   `LightSaber.gd`) and the cut-wave ring (`cut_waves`) that other light shaders add.

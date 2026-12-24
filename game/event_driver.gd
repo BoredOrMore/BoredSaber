@@ -627,17 +627,42 @@ func _update_city(delta: float) -> void:
 	LightRig.aim(diagonal_lasers[diagonal_lasers.size() >> 1], LightRig.roof_beam_spot(0),
 			LightRig.ROOF_BEAM_LEAN.rotated(Vector3.BACK, out * NightCityRig.WALL_SIDE))
 
+## The strips' show (stage review, 2026-12-24): over the run-up to a drop they climb again from the footings (in from the
+## rim) to STRIP_CLIMB of the way, however far the show had lit them; the drop then runs along them in STRIP_RUN_SECONDS,
+## from the far arch to the near one (in from the rim). In Neon Grid a band of full light runs the same way once a bar
+## (STRIP_BAR beats) while the drop lasts. Pulse Void's keep STRIP_HIT_REST while the map has them off, as its fast hits
+## are on them. Untuned.
+const STRIP_CLIMB: Dictionary[String, float] = {"neon_grid": 0.7, "pulse_void": 0.3}
+const STRIP_RUN_SECONDS: Dictionary[String, float] = {"neon_grid": 0.8, "pulse_void": 0.5}
+const STRIP_LEVEL_SECONDS := 0.5
+const STRIP_BAR := 4.0
+const STRIP_HIT_REST := 0.5
+var _strip_level := STRIP_MIN
+var _strip_drop := 0.0
+
+## Moves the strips' show on by `delta` seconds.
+func _run_strips(delta: float) -> void:
+	_strip_drop = move_toward(_strip_drop, 1.0, delta / float(STRIP_RUN_SECONDS[environment])) if _drop else 0.0
+	var goal := maxf(STRIP_MIN, _built)
+	var near := 0.0 if menu_focus or _drop else build_up(_drops, show_beat, _show_bpm)
+	if near > 0.0:
+		goal = lerpf(STRIP_MIN, STRIP_CLIMB[environment], near)
+	elif _drop and _strip_drop < 1.0:
+		# the run does the lighting
+		goal = _strip_level
+	_strip_level = move_toward(_strip_level, goal, delta / STRIP_LEVEL_SECONDS)
+
 ## Neon Grid's arch strips and Pulse Void's dish seams: how far up (in from the rim) they are lit (how far the show has
 ## built, all of arch B or the whole dish on the drop) and their light, never dark.
 func _update_strips(material: ShaderMaterial) -> void:
-	material.set_shader_parameter(&"level", MENU_STRIPS if menu_focus else maxf(STRIP_MIN, _built))
-	material.set_shader_parameter(&"drop", 1.0 if _drop else 0.0)
+	material.set_shader_parameter(&"level", MENU_STRIPS if menu_focus else _strip_level)
+	material.set_shader_parameter(&"drop", _strip_drop)
 	var color: Color = square_lasers_material.get_shader_parameter(&"light_color")
 	if color.get_luminance() > 0.01:
 		_strip_last = color
 	else:
 		var last := _strip_last if _strip_last.get_luminance() > 0.01 else left_color
-		color = Color(last.r * STRIP_QUIET, last.g * STRIP_QUIET, last.b * STRIP_QUIET)
+		color = last * (STRIP_HIT_REST if environment == "pulse_void" and not menu_focus else STRIP_QUIET)
 	material.set_shader_parameter(&"light_color", color)
 
 ## Classic's light rooms and rib strips, the tunnel's test lights: in the square bars' light, never dark (as Neon Grid's
@@ -861,11 +886,16 @@ func _process(delta: float) -> void:
 		night_city_rig.set_street_light(_wash(EventInfo.TYPE_FLOOR_LIGHTS, delta))
 		_update_city(delta)
 	if environment == "neon_grid" and neon_grid_rig.strip_material:
-		_update_strips(neon_grid_rig.strip_material)
+		_run_strips(delta)
+		var run := Vector2(fposmod(show_beat / STRIP_BAR, 1.0), _strip_drop)
+		for material: ShaderMaterial in [neon_grid_rig.strip_material, neon_grid_rig.flood_material]:
+			_update_strips(material)
+			material.set_shader_parameter(&"run", run)
 		_update_glides(delta)
 		neon_grid_rig.flood_material.set_shader_parameter(&"footing_light", _wash(EventInfo.TYPE_DIAGONAL_LASERS, delta))
 		neon_grid_rig.flood_material.set_shader_parameter(&"crane_light", _wash(EventInfo.TYPE_RIGHT_WAVING_LASERS, delta))
 	if environment == "pulse_void" and pulse_void.seam_material:
+		_run_strips(delta)
 		_update_strips(pulse_void.seam_material)
 		_update_strips(pulse_void.panel_material)
 		_update_glides(delta)

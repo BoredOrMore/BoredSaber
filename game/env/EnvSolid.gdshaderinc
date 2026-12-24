@@ -175,8 +175,18 @@ uniform vec4 crane_light = vec4(0.0, 0.0, 0.0, 1.0);
 uniform vec3 crane_at = vec3(0.0);
 const float FOOTING_CARRY = 45.0;
 const float CRANE_CARRY = 170.0;
-const float FLOOD_WASH = 1.3;
+const float FLOOD_WASH = 0.9;
 const float FLOOD_AWAY = 0.25;
+// and the light of the strip under each arch stone on that stone (ArchStrip.gdshader's light_color, level, drop and run),
+// brightest beside it (stage review, 2026-12-24): how bright it lands and where the drop's run starts (NeonGridRig.DROP_FROM)
+uniform vec4 light_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+uniform float level = 0.0;
+uniform float drop = 0.0;
+uniform vec2 run = vec2(0.0);
+const float STRIP_WASH = 0.5;
+const float STRIP_FROM = 760.0;
+const float RUN_REST = 0.6;
+const float RUN_WIDTH = 0.18;
 #endif
 #ifdef BEACONS
 // 15. beacons: the left masts' light and the right ones' (eased: EventDriver._wash); how far it carries in from the rim,
@@ -450,7 +460,8 @@ void vertex() {
 	seam_length = length(MODEL_MATRIX[2].xyz);
 	seam_at = (VERTEX.z + 0.5) * seam_length;
 	float order = floor((seam_dish.x - length(MODEL_MATRIX[3].xz)) / seam_dish.y) * seam_dish.z;
-	seam_lit = max(step(vec2(order, order + seam_dish.z), vec2(level + SEAM_ORDER_SLACK)), vec2(drop));
+	vec2 turn = vec2(order, order + seam_dish.z);
+	seam_lit = max(step(turn, vec2(level + SEAM_ORDER_SLACK)), step(max(turn, vec2(0.01)), vec2(drop)));
 #endif
 
 #ifdef ROOMS
@@ -468,6 +479,15 @@ void vertex() {
 	float crane_near = length(world - crane_at) / CRANE_CARRY;
 	flood_v = (footing_light.rgb * exp(-max(world.y, 0.0) / FOOTING_CARRY) + crane_light.rgb * exp(-crane_near * crane_near))
 			* (flood_facing * FLOOD_WASH);
+	// the stone's own way along the curve gives its height on the arch; what stands upright is no stone (footings, crane)
+	vec3 curve = normalize(MODEL_MATRIX[1].xyz);
+	float turn = 1.0 + MODEL_MATRIX[3].z / STRIP_FROM;
+	float strip_on = max(step(sqrt(1.0 - curve.y * curve.y), level), step(turn, drop) * step(turn, 1.0)) * step(abs(curve.y), 0.9995);
+	float off_run = (turn - run.x) / RUN_WIDTH;
+	strip_on *= mix(1.0, mix(RUN_REST, 1.0, exp(-off_run * off_run)), run.y);
+	// the strip runs along the stone's inner face (NeonGridRig.ARCH_SECTION_AXES: inward is the model's -z)
+	float beside = clamp(0.5 - VERTEX.z, 0.0, 1.0);
+	flood_v += light_color.rgb * (strip_on * beside * beside * STRIP_WASH);
 #endif
 
 #ifdef BEACONS

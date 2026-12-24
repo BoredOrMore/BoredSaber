@@ -27,6 +27,11 @@ const ARCH_STRIP := preload("res://game/env/ArchStrip.gdshader")
 ## the arch's width) and thick; one MultiMesh, one draw call. EventDriver sets the material's light and level.
 const STRIP_WIDTH := 0.3
 const STRIP_THICK := 0.6
+## how far ahead the drop's run along the strips starts (EnvSolid layer 14 lights the arches by the same: STRIP_FROM)
+const DROP_FROM := 760.0
+## the props beside the player: darker than the scenery, as grey concrete they were the lightest thing at the player's
+## side (stage review, 2026-12-24)
+const PROPS_ALBEDO := Color(0.05, 0.05, 0.055)
 var strip_material: ShaderMaterial
 ## the arches' and the crane's material: the diagonal lasers' light from the footings up, the right ones' from the crane
 ## down (footing_light, crane_light, set each frame by EventDriver)
@@ -110,7 +115,9 @@ func _ready() -> void:
 	_add_arches(flood_material)
 	var props := MeshInstance3D.new()
 	props.mesh = LaserFixtures._model_mesh(SITE_PROPS)
-	props.material_override = material
+	var props_material := material.duplicate() as ShaderMaterial
+	props_material.set_shader_parameter(&"albedo", PROPS_ALBEDO)
+	props.material_override = props_material
 	props.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(props)
 	var crane := MeshInstance3D.new()
@@ -172,7 +179,7 @@ func _add_arches(material: ShaderMaterial) -> void:
 	scaffold.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(scaffold)
 
-## The strips' MultiMesh: a segment per arch box, custom data its height on the arch and whether the arch is B.
+## The strips' MultiMesh: a segment per arch box, custom data its height on the arch and its turn on the drop.
 func _add_strips() -> void:
 	var spots: Array[Transform3D] = []
 	var data: Array[Color] = []
@@ -185,8 +192,8 @@ func _add_strips() -> void:
 			var t := arch_point(arch, angle)
 			var size := Vector3(section.x * STRIP_WIDTH, STRIP_THICK, radius * step * 1.02)
 			spots.append(Transform3D(t.basis * Basis.from_scale(size), t.origin + t.basis.y * (section.y * 0.5 + STRIP_THICK * 0.5)))
-			# all of B and the gates light on the drop
-			data.append(Color(sin(angle), 0.0 if arch == ARCH_A or arch == ARCH_C else 1.0, 0.0, 0.0))
+			# its turn on the drop: from the farthest strip toward the player, none behind them
+			data.append(Color(sin(angle), maxf(1.0 + t.origin.z / DROP_FROM, 0.01) if t.origin.z < 0.0 else 0.0, 0.0, 0.0))
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_custom_data = true

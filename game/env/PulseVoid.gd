@@ -221,7 +221,7 @@ static func _leg_foot(k: int) -> Vector3:
 	return dish_point(LEG_REACH, deg_to_rad(45.0 + 90.0 * k))
 
 ## The seam strips' MultiMesh: a strip on each panel's outer edge, custom data x its order from the rim (0 the rim: lit
-## first as the show builds) and y 1 (all lit on the drop); and the drop's beam, in the same light, shown only then
+## first as the show builds) and y the same (their turn on the drop, never quite 0); and the drop's beam, in the same light, shown only then
 ## (EventDriver: unlit it would be a dark line across the pulsar).
 func _add_seams() -> void:
 	var spots: Array[Transform3D] = []
@@ -233,7 +233,8 @@ func _add_seams() -> void:
 			var t := _panel(r - SEAM.x, r, span * (s + 0.5), span * 0.96, SEAM.y)
 			t.origin += t.basis.y.normalized() * SEAM.y
 			spots.append(t)
-			data.append(Color(1.0 - float(ring + 1) / DISH_RINGS, 1.0, 0.0, 0.0))
+			var order := 1.0 - float(ring + 1) / DISH_RINGS
+			data.append(Color(order, maxf(order, 0.01), 0.0, 0.0))
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_custom_data = true
