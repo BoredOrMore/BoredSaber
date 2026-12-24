@@ -25,6 +25,13 @@ Engine-level checks that run without a headset or XR runtime. CI runs every one 
   list with pointer events pushed into a `SubViewport` (as the game's canvases receive them): 1:1, no pick after a
   drag, a short press still picks. It also checks that a numbered level name ("Expert+ 3") fits its button, that every stage has
   its two picker pictures, and that Delete's question (long name) and Exit's fit their buttons without growing.
+- `test_map_stats.tscn` / `.gd` - the difficulty rating (`doc/research/difficulty-rating.md`): `MapStats._swing_parts` on
+  made-up hands (no turns or crossing for clean down-up swings in each hand's lane, near columns half and far ones whole,
+  arms crossed, resets, the burst following the fast stretch), `MapStats.stars` (faster and crossing rate harder) and
+  `star_level`'s cut-offs; Get songs' `BeatSaverSongInfo.parse_stars` (unrated difficulties left out), `stars_at` between
+  BeatLeader's rated speeds, the rating (loading, then stars, or the estimate when BeatLeader has none for the mode or
+  can't be reached; the loading strip's size), the fallback estimate (`estimated_stars`: Gurenge Hard near its 5.51
+  stars, faster songs harder) and the level filter's notes-per-second windows, and Gurenge Hard moving from ≈Hard to Expert once its stars arrive.
 - `test_mr_portal.tscn` / `.gd` - `MRPortal`: the floating portal ahead stands on the floor, faces out along the track
   and spans the curbs; it grows to take the map's notes and walls (`map_extent`); a map whose lanes don't turn has no
   turns; `turn_portals` merges close directions, wraps round 360° and caps the count; a shared portal widens with the
