@@ -30,9 +30,11 @@ All four parse `--key value` pairs after `--` (`OS.get_cmdline_user_args()`), so
   --lights on|off|menu --left/--right RRGGBB --danger RRGGBB --eye(1.6) --pitch --yaw --fov(90) --beat --animate
   --map <folder|song name> --difficulty --start --at --notes 1 --note left|right --note-yaw --note-pitch --dot 1
   --wall 1 --wall-z(3) --wall-x --saber left|right --saber-dist(0.35)
-  --bomb 1|classic --bomb-dist(0.8) --stats 1 --audit 1 --build-up 0..1 --encore 0..1 --result fail|clear --failed-word 1`.
+  --bomb 1|classic --bomb-dist(0.8) --stats 1 --audit 1 --build-up 0..1 (1: the dark right before the drop) --encore 0..1 --result fail|clear --failed-word 1`.
   With `--map` it runs to song end unless `--seconds` or `--at`. `--saber` holds `default_saber.tscn` (`:222`).
   Example: `godot --path . res://tools/capture/stage_capture.tscn -- --out /tmp/stage.png --env night_city`
+  Black dots or holes in Neon Grid's hills are the desktop's depth prepass (its vertices land a hair off the colour pass's);
+  Godot turns the prepass off on the Pico's Adreno, so they never show there.
 - `endscore_capture.gd` / `endscore_capture.tscn`: renders `game/ui/EndScore.tscn` to check text fits its board.
   `--out(/tmp/end.png) --song --author --level --mapper --card <name card text> --card-change 1 ("Not you?") --percent(0.87)
   --record 1 --fc 1`;
