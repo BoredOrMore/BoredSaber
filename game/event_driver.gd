@@ -1136,7 +1136,7 @@ func _update_henge(delta: float) -> void:
 	henge_rig.floor_material.set_shader_parameter(&"flood", _henge_flood)
 	henge_rig.floor_material.set_shader_parameter(&"gap_light", _wash(EventInfo.TYPE_SQUARE_LASERS, delta))
 	henge_rig.slab_material.set_shader_parameter(&"foot_light", _wash(EventInfo.TYPE_DIAGONAL_LASERS, delta))
-	henge_rig.ring_material.set_shader_parameter(&"light_color", track_lights_material.get_shader_parameter(&"light_color"))
+	henge_rig.floor_material.set_shader_parameter(&"ring_color", track_lights_material.get_shader_parameter(&"light_color"))
 
 ## Monolith's show (doc/world/GAME_BIBLE.md: standing before something that was here before you), from the show's
 ## intensity like Henge's: the slab's seams light from its foot up as the show builds (MONOLITH_BUILT_SHARE of them by

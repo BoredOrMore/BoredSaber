@@ -6,7 +6,7 @@ extends Node3D
 ## floor disc, as silhouettes against a faint neutral glow on the horizon (HengeSky.gdshader). Nothing moves; only light
 ## does. Light only on the shapes (AGENTS.md "Light", rule 5): a strip up each slab's two inner vertical edges, lit in
 ## the map's left lasers' colour on the slabs left of where the track points and the right lasers' on the right
-## (HengeStrip.gdshader, by the track's turn); a ring strip on the floor in the floor lights' colour; beams up from the
+## (HengeStrip.gdshader, by the track's turn); a ring of light on the floor in the floor lights' colour; beams up from the
 ## slab tops (the diagonal lasers, LightRig), which also wash the slabs' faces from a lamp at their feet; the square
 ## bars' light comes through the gaps onto the floor. Bands of light from the gaps between the slabs rake across the floor
 ## toward the player, the slabs' shadows between, drawn in the floor's vertex colour (HengeFloor.gdshader), not per pixel.
@@ -16,7 +16,6 @@ extends Node3D
 
 const STRIP_SHADER := preload("res://game/env/HengeStrip.gdshader")
 const FLOOR_SHADER := preload("res://game/env/HengeFloor.gdshader")
-const RING_SHADER := preload("res://game/env/LightStrip.gdshader")
 ## a see-through copy of the slabs that softens their outlines against the sky (EnvSolid layer 10), black as they are
 const SHELL_SHADER := preload("res://game/env/EnvSolidShell.gdshader")
 ## the monoliths: how many round the circle, their inner faces' distance from the player, their size (across, up, deep);
@@ -34,18 +33,13 @@ const BAND_STEPS := 6
 ## how wide (radians round the player) the shadows' sides fade from shadow to band, as far edges blur in the air: the
 ## same angle as the slabs' soft outlines (EnvSolid.gdshaderinc SHELL_BLUR_ANGLE). Untuned.
 const SHADOW_BLUR := 0.007
-## the floor's ring strip in the floor lights' colour: its radius, width and height above the floor
-const RING_STRIP_RADIUS := 140.0
-const RING_STRIP := Vector2(0.6, 0.05)
-const RING_SEGMENTS := 192
 ## how many MultiMeshes the slabs and strips are split into round the circle, for culling
 const QUADRANTS := 4
 
-## the strips' material (left/right colours and the track's turn set each frame by EventDriver) and the floor ring's
+## the strips' material (left/right colours and the track's turn set each frame by EventDriver)
 var strip_material: ShaderMaterial
 ## the slabs' material, lit beside the strips: the same parameters as strip_material
 var slab_material: ShaderMaterial
-var ring_material: ShaderMaterial
 ## the floor's material, its drop flood set each frame by EventDriver
 var floor_material: ShaderMaterial
 
@@ -78,20 +72,6 @@ func _ready() -> void:
 	floor_disc.material_override = floor_material
 	floor_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(floor_disc)
-	var ring := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = RING_STRIP_RADIUS - RING_STRIP.x * 0.5
-	torus.outer_radius = RING_STRIP_RADIUS + RING_STRIP.x * 0.5
-	torus.rings = RING_SEGMENTS
-	torus.ring_segments = 4
-	ring.mesh = torus
-	ring.scale = Vector3(1.0, RING_STRIP.y / RING_STRIP.x, 1.0)
-	ring.position.y = FLOOR_Y
-	ring_material = ShaderMaterial.new()
-	ring_material.shader = RING_SHADER
-	ring.material_override = ring_material
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(ring)
 
 ## Slab `i`'s angle round the player (0 straight ahead, -z), turning right as the lanes do.
 static func slab_angle(i: int) -> float:

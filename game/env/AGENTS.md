@@ -123,15 +123,16 @@ Pulse Void (the giant receiving dish)
 Henge (24 monoliths round the player, for 90/360 maps; BLOCKOUT 2026-10-29)
 - `HengeRig.gd` (tool, `HengeRig`): `SLAB_COUNT` black slabs (unlit, silhouettes) `RING_RADIUS` out, `QUADRANTS`
   MultiMeshes of slabs and of inner-edge strips; a floor disc whose vertex colour draws the gaps' light bands
-  (`_floor_mesh`, `_band`); a floor ring strip (`ring_material`, the floor lights' colour, set by EventDriver).
+  (`_floor_mesh`, `_band`); no lights of its own beside the edge strips.
   `slab_top(i)` places the lasers (`LightRig` "henge": diagonal beams straight up, waving lasers between; no square bars).
 - `HengeStrip.gdshader`: the edge strips and the slabs they light (`slab_material`, `slab_width` above 0: black, lit beside each strip), left or right lasers' colour by which side of the track's turned line the
   slab stands (`track_turn.gdshaderinc`; `strip_material` params set each frame by EventDriver); `lit` lights the
   slabs one by one from straight ahead out to both sides alike, meeting behind (`EventDriver._update_henge`: `_built` x `HENGE_BUILT_SHARE`,
   all the way over a drop's run-up, `build_up`); no light events, dark.
-  On the slabs, `foot_light`: the diagonal lasers' lamp along each slab's foot and its wash up the face (`EventDriver._wash`).
+  The edges have no white core, fade out by `EDGE_TOP`, and the slab behind the lane's end stays black (`NOTE_ZONE`, by
+  `lane_air`). On the slabs, `foot_light`: the diagonal lasers' lamp along each slab's foot and its wash up the face (`EventDriver._wash`).
 - `HengeFloor.gdshader`: dark ground plus vertex-colour bands of the haze's colour; `flood` (the drop, eased) brightens
-  the bands and adds `FLOOD_LEVEL` grey, capped at `FLOOR_MAX` below the notes; `gap_light`: the square bars' light on the bands (`EventDriver._wash`). `HengeSky.gdshader`: dark with a
+  the bands and adds `FLOOD_LEVEL` grey, eased toward `FLOOR_MAX` below the notes; `ring_color`: a soft ring in the floor lights' colour (`RING_*`); `gap_light`: the square bars' light on the bands (`EventDriver._wash`). `HengeSky.gdshader`: dark with a
   neutral horizon glow (no `bg_<type>`; `rise`: it stands high in the encore). Picked only in the menu or for 90/360 maps; never by Follow map.
 
 Monolith (one colossal slab down a valley filled by a cloud sea between hills, seen from a tall pillar, abstract; in

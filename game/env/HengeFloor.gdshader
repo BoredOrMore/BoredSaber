@@ -32,6 +32,12 @@ uniform float lit = 1.0;
 uniform vec4 gap_light = vec4(0.0, 0.0, 0.0, 1.0);
 const float GAP_LIGHT = 0.4;
 const float GAP_FALLOFF = 0.7;
+// the ring of light on the ground in the floor lights' colour, metres from the player, how far it fades to each side and
+// how bright; as a strip 0.6 m wide it was under a pixel high from here and broke into loose dashes (stage review, 2026-12-24)
+uniform vec4 ring_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+const float RING_AT = 110.0;
+const float RING_REACH = 9.0;
+const float RING_LIGHT = 0.35;
 const float RING_RADIUS = 150.0;
 const float SIDE_SLABS = 12.0;
 const float STRIP_LIGHT = 0.2;
@@ -63,10 +69,15 @@ vec3 strip_light() {
 }
 
 void fragment() {
-	vec3 floor_light = lane_air_lit(haze_v, lane_at) * (GROUND + BAND * COLOR.r * (1.0 + FLOOD_GAIN * flood)) + vec3(FLOOD_LEVEL * COLOR.r * flood);
-	floor_light += gap_light.rgb * (pow(COLOR.r, GAP_FALLOFF) * GAP_LIGHT);
-	floor_light += strip_light();
-	// dimmed as a whole past FLOOR_MAX: clipping each channel by itself turned bright blue green
-	floor_light *= min(1.0, FLOOR_MAX / max(max(floor_light.r, max(floor_light.g, floor_light.b)), 1e-3));
+	// less light round the lane's end, where the notes come out
+	float aside = lane_air_lit(vec3(1.0), lane_at).r;
+	vec3 floor_light = haze_v * aside * (GROUND + BAND * COLOR.r * (1.0 + FLOOD_GAIN * flood)) + vec3(FLOOD_LEVEL * COLOR.r * flood);
+	floor_light += gap_light.rgb * (aside * pow(COLOR.r, GAP_FALLOFF) * GAP_LIGHT);
+	floor_light += strip_light() * aside;
+	floor_light += ring_color.rgb * (aside * exp(-abs(length(vec2(world.x, world.z - TRACK_PIVOT_Z)) - RING_AT) / RING_REACH) * RING_LIGHT);
+	// eased toward FLOOR_MAX as a whole: clipping each channel by itself turned bright blue green, and a plain limit drew a
+	// flat band with a hard edge under the horizon (stage review, 2026-12-24)
+	float peak = max(floor_light.r, max(floor_light.g, floor_light.b));
+	floor_light *= FLOOR_MAX / (FLOOR_MAX + peak);
 	ALBEDO = fog_dither(fog_result(floor_light, VERTEX), FRAGCOORD.xy);
 }
