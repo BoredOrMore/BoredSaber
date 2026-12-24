@@ -108,7 +108,10 @@ Night City (canyon)
 - `CloudSea.gdshader`: opaque heaving cloud plane below the roofs (no blending); EnvSolid's canyon fog meets it. The
   street under it shines through it and up the walls in the floor lights' colour (`set_street_light`, EnvSolid layer 16).
 - `NightCitySky.gdshader`: tower skyline from `night_city_sky_sharp/soft.png` (`tools/bake_night_city_sky.py`);
-  the windows dim round the lane's end with the air; `window_run`: the encore's band up the towers.
+  the windows dim round the lane's end with the air; `window_run`: the encore's band up the towers; `window_climb`:
+  floor by floor before a drop. `EventDriver._update_city` drives that, the signs' light (they keep `CITY_SIGN_REST`), the
+  beams' wait (`LightRig.dim_beams`) and the nearest roof beam's swing from the drop on; `ROOF_BEAM_ASIDE` keeps the roof
+  beams' feet off the lane's end; `NEAR_WINDOWS`: the wall beside the lane has dim, neutral windows.
 
 Pulse Void (the giant receiving dish)
 - `PulseVoid.gd` (tool, `PulseVoid`): dish panels, feed cabin, four legs, rim girder and masts, props (glb models); seam strips (`seam_material`,

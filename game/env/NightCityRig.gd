@@ -21,6 +21,9 @@ const LIGHT_SPILL := 0.3
 ## went half haze-grey). Untuned.
 const ALBEDO := Color(0.05, 0.05, 0.06)
 const FOG_DENSITY := 0.0075
+## the near wall's windows, beside the lane: how far they lean to grey and the share of their light they keep, so the
+## colour there is in the signs and the wall's wash (stage review, 2026-12-24; untuned)
+const NEAR_WINDOWS := Vector2(0.8, 0.6)
 
 ## The canyon (blockout; every size a proposal). The side the tower wall stands on (-1 left, 1 right); the low roofs
 ## and the far city are on the other.
@@ -199,8 +202,9 @@ func _ready() -> void:
 	build()
 
 ## The canyon's windows (EnvSolid layer 9): the map's light colours either side, how far the show has built them up
-## (0-1) and how bright they burn (never quite dark once lit).
+## (0-1) and how bright they burn (never quite dark once lit). The near wall's, on the left, are dim and nearly neutral.
 func set_windows(left: Color, right: Color, level: float, glow: float) -> void:
+	left = left.lerp(Color.WHITE * left.get_luminance(), NEAR_WINDOWS.x) * NEAR_WINDOWS.y
 	for material: ShaderMaterial in [_material, _landmark.material_override if _landmark else null]:
 		if material == null:
 			continue

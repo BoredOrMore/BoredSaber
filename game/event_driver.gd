@@ -582,6 +582,51 @@ func _window_light(side: int, type: int, delta: float) -> Color:
 	_windows[side] = _glide(_windows[side], color, delta)
 	return _windows[side]
 
+## Night City's show (stage review, 2026-12-24). Over the run-up to a drop the far towers light floor by floor up to
+## CITY_CLIMB_TOP degrees, while the signs and the beams wait at CITY_WAIT of their light; the drop brings everything at once
+## (CITY_DROP_SECONDS). From the drop on the nearest roof's beam, the brightest, swings slowly outward and back
+## (CITY_SWING radians, one way in CITY_SWING_SECONDS). The signs light at once, fade over CITY_SIGN_FADE_SECONDS and keep
+## CITY_SIGN_REST of their last light in the quiet. Untuned.
+const CITY_CLIMB_TOP := 45.0
+const CITY_WAIT := 0.4
+const CITY_IN_SECONDS := 1.0
+const CITY_DROP_SECONDS := 0.25
+const CITY_SWING := 0.6
+const CITY_SWING_SECONDS := 6.0
+const CITY_SIGN_FADE_SECONDS := 0.3
+const CITY_SIGN_REST := 0.1
+var _city_build := 0.0
+var _city_swing := 0.0
+var _city_swing_phase := 0.0
+var _city_sign := Color.BLACK
+var _city_sign_last := Color.BLACK
+
+## Moves Night City's show on by `delta` seconds.
+func _update_city(delta: float) -> void:
+	var near := 0.0 if menu_focus or _drop else build_up(_drops, show_beat, _show_bpm)
+	_city_build = move_toward(_city_build, 1.0 if near > 0.0 else 0.0, delta / (CITY_IN_SECONDS if near > 0.0 else CITY_DROP_SECONDS))
+	if near > 0.0:
+		sphere_material.set_shader_parameter(&"window_climb", Vector2(near * CITY_CLIMB_TOP, _city_build))
+	elif sphere_material.get_shader_parameter(&"window_climb") != Vector2.ZERO:
+		sphere_material.set_shader_parameter(&"window_climb", Vector2(CITY_CLIMB_TOP, _city_build) if _city_build > 0.0 else Vector2.ZERO)
+	var level := lerpf(1.0, CITY_WAIT, _city_build)
+	_rig.dim_beams(level)
+	# the signs burn in the square bars' light
+	var bars: Color = square_lasers_material.get_shader_parameter(&"light_color")
+	_city_sign_last = LightRig.hold_light(_city_sign_last, bars)
+	var goal := bars if bars.get_luminance() > _city_sign_last.get_luminance() * CITY_SIGN_REST else _city_sign_last * CITY_SIGN_REST
+	_city_sign = goal if goal.get_luminance() >= _city_sign.get_luminance() else _city_sign.lerp(goal, 1.0 - exp(-delta * 3.0 / CITY_SIGN_FADE_SECONDS))
+	if night_city_rig.sign_material:
+		night_city_rig.sign_material.set_shader_parameter(&"light_color", _city_sign * level)
+	_city_swing = move_toward(_city_swing, 1.0 if _drop else 0.0, delta / CITY_IN_SECONDS)
+	if _city_swing <= 0.0:
+		_city_swing_phase = 0.0
+		return
+	_city_swing_phase += delta / CITY_SWING_SECONDS
+	var out := (0.5 - 0.5 * cos(PI * _city_swing_phase)) * smoothstep(0.0, 1.0, _city_swing) * CITY_SWING
+	LightRig.aim(diagonal_lasers[diagonal_lasers.size() >> 1], LightRig.roof_beam_spot(0),
+			LightRig.ROOF_BEAM_LEAN.rotated(Vector3.BACK, out * NightCityRig.WALL_SIDE))
+
 ## Neon Grid's arch strips and Pulse Void's dish seams: how far up (in from the rim) they are lit (how far the show has
 ## built, all of arch B or the whole dish on the drop) and their light, never dark.
 func _update_strips(material: ShaderMaterial) -> void:
@@ -814,10 +859,7 @@ func _process(delta: float) -> void:
 				_window_light(1, EventInfo.TYPE_RIGHT_WAVING_LASERS, delta), level, glow)
 		# the street under the clouds in the floor lights'
 		night_city_rig.set_street_light(_wash(EventInfo.TYPE_FLOOR_LIGHTS, delta))
-		# the signs burn in the square bars' light
-		if night_city_rig.sign_material:
-			night_city_rig.sign_material.set_shader_parameter(&"light_color",
-				square_lasers_material.get_shader_parameter(&"light_color"))
+		_update_city(delta)
 	if environment == "neon_grid" and neon_grid_rig.strip_material:
 		_update_strips(neon_grid_rig.strip_material)
 		_update_glides(delta)
@@ -1002,6 +1044,7 @@ func start_show(events: Array[EventInfo], bpm: float) -> void:
 	_henge_flood = 0.0
 	_monolith_slit = 0.0
 	_monolith_last = [Color.BLACK, Color.BLACK]
+	_city_sign_last = Color.BLACK
 	show_beat = 0.0
 	classic_rig.set_built(0.0)
 	metal_factory_rig.forget_light()

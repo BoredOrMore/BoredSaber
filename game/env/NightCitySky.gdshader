@@ -46,6 +46,11 @@ uniform vec2 window_run = vec2(0.0);
 const float RUN_HALF = 7.0;
 const float RUN_GAIN = 2.2;
 const float RUN_REST = 0.45;
+// the run-up to a drop: the towers' windows light floor by floor up to this many degrees above the horizon (x), those above
+// keep CLIMB_REST of their light; how much of it shows (y; EventDriver._update_city)
+uniform vec2 window_climb = vec2(0.0);
+const float CLIMB_REST = 0.12;
+const float CLIMB_SOFT = 3.0;
 
 // the haze lit from the key light, per vertex: the sky and the cloud sea are fine enough meshes that it looks the same
 // as per pixel, for less work (fog benchmark, 2026-10-25)
@@ -76,6 +81,10 @@ void fragment() {
 		if (window_run.y > 0.0) {
 			mediump float from_run = ((0.5 - UV.y) * 180.0 - window_run.x) / RUN_HALF;
 			run = mix(1.0, mix(RUN_REST, RUN_GAIN, exp(-from_run * from_run)), window_run.y);
+		}
+		if (window_climb.y > 0.0) {
+			mediump float over = ((0.5 - UV.y) * 180.0 - window_climb.x) / CLIMB_SOFT;
+			run *= mix(1.0, mix(1.0, CLIMB_REST, clamp(over + 0.5, 0.0, 1.0)), window_climb.y);
 		}
 		// the windows behind the notes dim with the air there
 		ALBEDO = haze * (sharp.r * HAZE_SCALE)

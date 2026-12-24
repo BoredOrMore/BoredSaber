@@ -56,8 +56,7 @@ func _hang_canyon(waving: Array[Node3D]) -> void:
 			# on the maintenance platforms out of the tower wall (NightCityRig.wall_diagonal_spot)
 			aim(_d.diagonal_lasers[i], NightCityRig.wall_diagonal_spot(j, pairs), Vector3(o * 0.6, 1.0, -0.1))
 		else:
-			var r: Vector4 = roofs[j % roofs.size()]
-			aim(_d.diagonal_lasers[i], Vector3(o * r.x, r.w, lerpf(r.y, r.z, ROOF_BEAM_ALONG)), Vector3(w * 0.4, 1.0, 0.05))
+			aim(_d.diagonal_lasers[i], roof_beam_spot(j % roofs.size()), ROOF_BEAM_LEAN)
 	@warning_ignore("integer_division")
 	var half := waving.size() / 2
 	for i in waving.size():
@@ -107,6 +106,10 @@ const QUIET_BEAMS: Dictionary[String, Vector2] = {"pulse_void": Vector2(0.5, 0.5
 ## Night City's diagonal lasers on the low roofs stand this far along their roof (0 its near end, 1 its far end), so the
 ## nearest one isn't a thick bar beside the player that outshines the notes (untuned)
 const ROOF_BEAM_ALONG := 0.85
+## the least each roof's stands to the side of the lane's end, as across over ahead (stage review, 2026-12-24: 16 degrees for
+## the farthest, spread out to the nearest so they don't bunch up), and which way the beams lean: up and over the street
+const ROOF_BEAM_ASIDE: Array[float] = [0.4, 0.42, 0.35, 0.287]
+const ROOF_BEAM_LEAN := Vector3(0.4 * NightCityRig.WALL_SIDE, 1.0, 0.05)
 ## a light under this luminance counts as dark (hold_light)
 const LIT_FROM := 0.02
 ## each beam material's own width and brightness, put back on the other stages
@@ -129,6 +132,13 @@ func square_bars() -> Array[Node3D]:
 		out.append(node as Node3D)
 	return out
 
+## Where Night City's beam on low roof `roof` (of NightCityRig.LOW_ROOFS) stands: at the roof's edge over the street, or as
+## far in as keeps its foot ROOF_BEAM_ASIDE off the lane's end, where the notes come out.
+static func roof_beam_spot(roof: int) -> Vector3:
+	var r := NightCityRig.LOW_ROOFS[roof]
+	var z := lerpf(r.y, r.z, ROOF_BEAM_ALONG)
+	return Vector3(-NightCityRig.WALL_SIDE * maxf(r.x, (Constants.PLAYER_Z - z) * ROOF_BEAM_ASIDE[roof]), r.w, z)
+
 ## Aims a laser fixture from a point along a direction, keeping its beam length (local z scale).
 static func aim(laser: Node3D, from: Vector3, direction: Vector3) -> void:
 	var length := laser.global_transform.basis.z.length()
@@ -145,6 +155,12 @@ static func hold_light(last: Color, now: Color) -> Color:
 ## Sets the square bars to `level` of their brightness on this stage (Metal Factory's rail strips, EventDriver).
 func dim_bars(level: float) -> void:
 	_d.square_lasers_material.set_shader_parameter(&"brightness", float(_beam_rest[_d.square_lasers_material][1]) * level)
+
+## Sets the lasers' beams to `level` of their brightness on this stage (Night City before a drop, EventDriver).
+func dim_beams(level: float) -> void:
+	var quiet: Vector2 = QUIET_BEAMS.get(_d.environment, Vector2.ONE)
+	for material: ShaderMaterial in [_d.diagonal_lasers_material, _d.left_waving_lasers_material, _d.right_waving_lasers_material]:
+		material.set_shader_parameter(&"brightness", float(_beam_rest[material][1]) * quiet.y * level)
 
 ## Hangs the lights on the environment's rig (see RIG_FAN_MIN_DEG).
 func apply(id: String) -> void:
