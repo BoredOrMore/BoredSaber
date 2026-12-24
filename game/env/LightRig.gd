@@ -107,6 +107,8 @@ const QUIET_BEAMS: Dictionary[String, Vector2] = {"pulse_void": Vector2(0.5, 0.5
 ## Night City's diagonal lasers on the low roofs stand this far along their roof (0 its near end, 1 its far end), so the
 ## nearest one isn't a thick bar beside the player that outshines the notes (untuned)
 const ROOF_BEAM_ALONG := 0.85
+## a light under this luminance counts as dark (hold_light)
+const LIT_FROM := 0.02
 ## each beam material's own width and brightness, put back on the other stages
 var _beam_rest := {}
 
@@ -133,6 +135,12 @@ static func aim(laser: Node3D, from: Vector3, direction: Vector3) -> void:
 	var aim := Basis.looking_at(direction.normalized(), Vector3.UP if absf(direction.normalized().y) < 0.99 else Vector3.FORWARD)
 	laser.global_transform = Transform3D(Basis(aim.x, aim.y, aim.z * length), from)
 
+
+## A light to hold on to when it goes dark: `last`, the one held so far, in the hue of `now` while that is lit, as bright as
+## it has been. So a fade to black leaves the light at its brightest, not its last flicker.
+static func hold_light(last: Color, now: Color) -> Color:
+	var level := now.get_luminance()
+	return now * maxf(last.get_luminance() / level, 1.0) if level > LIT_FROM else last
 
 ## Sets the square bars to `level` of their brightness on this stage (Metal Factory's rail strips, EventDriver).
 func dim_bars(level: float) -> void:

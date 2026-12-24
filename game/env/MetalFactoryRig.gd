@@ -444,10 +444,10 @@ func set_vent_colors(upper: Color, left: Color, right: Color) -> void:
 	var step := 1.0 - exp(-get_process_delta_time() / VENT_GLOW_SECONDS)
 	var target: Array[Color] = [upper, left, right]
 	for i in 3:
-		if target[i].get_luminance() > SHAFT_DARK:
-			_vent_last[i] = target[i]
-		elif _vent_last[i] != Color.BLACK:
-			target[i] = _vent_last[i] * VENT_REST
+		_vent_last[i] = LightRig.hold_light(_vent_last[i], target[i])
+		var rest := _vent_last[i] * VENT_REST
+		if target[i].get_luminance() < rest.get_luminance():
+			target[i] = rest
 		_vent_glow[i] = _vent_glow[i].lerp(target[i], step)
 		_vent_material.set_shader_parameter(VENT_GLOW_PARAMS[i], _vent_glow[i])
 	_shaft_material.set_shader_parameter(&"light_color", _vent_glow[0])
