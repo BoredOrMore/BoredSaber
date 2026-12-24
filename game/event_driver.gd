@@ -1001,6 +1001,7 @@ func start_show(events: Array[EventInfo], bpm: float) -> void:
 	_show_encore()
 	_henge_flood = 0.0
 	_monolith_slit = 0.0
+	_monolith_last = [Color.BLACK, Color.BLACK]
 	show_beat = 0.0
 	classic_rig.set_built(0.0)
 	metal_factory_rig.forget_light()
@@ -1149,6 +1150,24 @@ const MONOLITH_SLIT_REST := 0.15
 const MONOLITH_SLIT_RISE_SECONDS := 1.5
 const MONOLITH_SLIT_FALL_SECONDS := 4.0
 var _monolith_slit := 0.0
+## The slab's outline is calm (stage review, 2026-12-24): it follows its lasers over MONOLITH_EDGE_SECONDS and, once lit in
+## a song, never falls under MONOLITH_EDGE_REST of its last colour, so the slab stays there in the quiet; the fast hits are
+## on the thin lines inside. Untuned.
+const MONOLITH_EDGE_SECONDS := 0.17
+const MONOLITH_EDGE_REST := 0.2
+## each edge's light now and the last colour it was lit in, left then right
+var _monolith_edges: Array[Color] = [Color.BLACK, Color.BLACK]
+var _monolith_last: Array[Color] = [Color.BLACK, Color.BLACK]
+
+## The light of the slab's edge `side` (0 left, 1 right) `delta` seconds on, following its lasers' `material`.
+func _monolith_edge(side: int, material: ShaderMaterial, delta: float) -> Color:
+	var color: Color = material.get_shader_parameter(&"light_color")
+	_monolith_last[side] = LightRig.hold_light(_monolith_last[side], color)
+	var rest := _monolith_last[side] * MONOLITH_EDGE_REST
+	if color.get_luminance() < rest.get_luminance():
+		color = rest
+	_monolith_edges[side] = _monolith_edges[side].lerp(color, 1.0 - exp(-delta / MONOLITH_EDGE_SECONDS))
+	return _monolith_edges[side]
 
 ## Lights the Monolith's face: its edges in the left and right lasers' colours, its seams in the square bars' with the
 ## build-up, its slit and foot strip in the floor lights' with the drop.
@@ -1159,8 +1178,10 @@ func _update_monolith(delta: float) -> void:
 	_monolith_slit = move_toward(_monolith_slit, 1.0 if _drop else MONOLITH_SLIT_REST,
 			delta / (MONOLITH_SLIT_RISE_SECONDS if _drop else MONOLITH_SLIT_FALL_SECONDS))
 	var face := monolith_rig.face_material
-	face.set_shader_parameter(&"left_color", left_waving_lasers_material.get_shader_parameter(&"light_color"))
-	face.set_shader_parameter(&"right_color", right_waving_lasers_material.get_shader_parameter(&"light_color"))
+	# the outline steps back while the seams climb toward a drop, and comes back with it
+	var outline := 1.0 if menu_focus or _drop else 1.0 - build_up(_drops, show_beat, _show_bpm)
+	face.set_shader_parameter(&"left_color", _monolith_edge(0, left_waving_lasers_material, delta) * outline)
+	face.set_shader_parameter(&"right_color", _monolith_edge(1, right_waving_lasers_material, delta) * outline)
 	face.set_shader_parameter(&"bar_color", square_lasers_material.get_shader_parameter(&"light_color"))
 	face.set_shader_parameter(&"floor_color", track_lights_material.get_shader_parameter(&"light_color"))
 	var lamps := _wash(EventInfo.TYPE_DIAGONAL_LASERS, delta)

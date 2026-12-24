@@ -141,7 +141,7 @@ the Auto pool; BLOCKOUT 2026-10-31; cloud sea and hills from GPT, owner 2026-11-
   its face to the player (`face_material`), standing on the floor of a valley `VALLEY_Y` below the platform that runs
   the same way; the player's pillar down to it; a flat valley floor out to `VALLEY_RADIUS` (valley and pillar share
   `floor_material`); the cloud sea (`MonolithCloudSea`) round the player; hills (`_hill_ring`): one smooth upright ring
-  per `HILL_RINGS` entry (380, 650, 950 m), low along the valley's line and high at its sides, flat `HILL_TONE` greys
+  per `HILL_RINGS` entry (380, 650, 950 m), low along the valley's line and high at its sides, `HILL_TONE` shares of the haze's colour
   (`MonolithHill.gdshader`), each bound to the sea so it sinks in. The cloud sea and hills were picked by the owner on
   the headset over our 3D banks and mountains (2026-11-01): made with GPT in the owner's `stylized-3d-agent` folder on
   the Mac (the hills ported from its review scene `tools/cloud_shading_review.gd`). The sea keeps those swells; its cloud
@@ -166,6 +166,8 @@ the Auto pool; BLOCKOUT 2026-10-31; cloud sea and hills from GPT, owner 2026-11-
   `mcloud_slab_glow`: the slab's lamps on the clouds round its foot and the encore's band over them
   (`MonolithRig.set_cloud_light`, through `MonolithCloudSea.set_parameter`). `mcloud_output` encodes the tones to sRGB (the sea and the hills; the slab and floor keep the stage's convention).
   `MonolithCloudSea.gdshader`: the sea's body (masked to the portals in mixed reality, `portal_mask.gdshaderinc`). `MonolithHill.gdshader`: the hills.
+- `EventDriver._monolith_edge` eases the outline and keeps `MONOLITH_EDGE_REST` of its last light; it steps back in a drop's
+  run-up. A red one has no white core (`RED_FROM`), so it doesn't read as a wall.
 - `MonolithFace.gdshader`: the slab's lights drawn on its front face (strip meshes would z-fight 500-1000 m out), each
   line at least `MIN_PIXELS` wide: edges in the left/right lasers' colours, `SEAMS` seams in the square bars' lit from
   the foot by `lit`, a slit up the middle open to `slit` in the floor lights' colour (no strip on the ledge: owner, 2026-10-31)

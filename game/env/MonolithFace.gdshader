@@ -33,6 +33,8 @@ const float CORE = 0.45;
 const float EDGE_REACH = 5.0;
 const float SEAM_REACH = 3.0;
 const float SLIT_REACH = 4.0;
+// how red an edge is before it starts to lose its white core (0 none, 1 pure red)
+const float RED_FROM = 0.4;
 // the lamps' height up the face, just under the lowest cloud the player sees in front of it, so the row of glows rises out
 // of the clouds instead of starting at a hard line up the slab (owner, 2026-12-25), and their count, how far up their
 // light carries and how soon neighbours' light runs together, in metres, and how bright it lands
@@ -62,11 +64,12 @@ float line(float d, float width) {
 }
 
 // A light line's own light and what it throws on the slab beside it, `d` metres from its middle.
-vec3 lit_line(vec3 color, float d, float width, float reach) {
+// `calm` (0 to 1) takes its white core away and half its light on the slab.
+vec3 lit_line(vec3 color, float d, float width, float reach, float calm) {
 	float peak = max(color.r, max(color.g, color.b));
 	float body = line(d, width);
-	return mix(color, vec3(peak), STRIP_WHITE * min(line(d, width * CORE) / max(body, 1e-3), 1.0)) * body
-			+ strip_glow(color, d - width * 0.5, reach) * (1.0 - body);
+	return mix(color, vec3(peak), STRIP_WHITE * (1.0 - calm) * min(line(d, width * CORE) / max(body, 1e-3), 1.0)) * body
+			+ strip_glow(color, d - width * 0.5, reach) * ((1.0 - body) * (1.0 - 0.5 * calm));
 }
 
 // The sheet of light the lamps in the clouds throw up the face (none on the ledge: owner, 2026-10-31), `x` metres from its
@@ -81,14 +84,17 @@ vec3 lamp_sheet(float x, float up) {
 void fragment() {
 	float x = local.x;
 	float y = local.y + size.y * 0.5;
-	vec3 color = lit_line(x < 0.0 ? left_color.rgb : right_color.rgb,
-			abs(size.x * 0.5 - EDGE_WIDTH * 0.5 - abs(x)), EDGE_WIDTH, EDGE_REACH);
+	vec3 edge = x < 0.0 ? left_color.rgb : right_color.rgb;
+	// a red outline would read as a wall to dodge (AGENTS.md, colour rules): how far its red stands over its other colours
+	float peak = max(edge.r, max(edge.g, edge.b));
+	float red = smoothstep(RED_FROM, 1.0, (edge.r - max(edge.g, edge.b)) / max(peak, 1e-3));
+	vec3 color = lit_line(edge, abs(size.x * 0.5 - EDGE_WIDTH * 0.5 - abs(x)), EDGE_WIDTH, EDGE_REACH, red);
 	float step_height = size.y / (SEAMS + 1.0);
 	float seam = round(y / step_height);
 	float seam_on = seam >= 1.0 && seam <= SEAMS ? clamp(lit * SEAMS - (seam - 1.0), 0.0, 1.0) : 0.0;
-	color += lit_line(bar_color.rgb, abs(y - seam * step_height), SEAM_WIDTH, SEAM_REACH) * seam_on;
+	color += lit_line(bar_color.rgb, abs(y - seam * step_height), SEAM_WIDTH, SEAM_REACH, 0.0) * seam_on;
 	float slit_on = 1.0 - smoothstep(slit * size.y - 4.0, slit * size.y, y);
-	color += lit_line(floor_color.rgb, abs(x), SLIT_WIDTH, SLIT_REACH) * slit_on;
+	color += lit_line(floor_color.rgb, abs(x), SLIT_WIDTH, SLIT_REACH, 0.0) * slit_on;
 	color += lamp_sheet(x, y - LAMP_HEIGHT);
 	color *= front;
 	// its foot sinks into the clouds (monolith_cloud_sea.gdshaderinc)

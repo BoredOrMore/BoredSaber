@@ -44,14 +44,14 @@ const VALLEY_RADIUS := 980.0
 ## upright ring per entry of HILL_RINGS (radius, the top's height down the valley, its height at the valley's sides),
 ## all beyond the notes' fly-in (r 320 m); between the valley's line and its sides the top follows |sin| of the angle
 ## off the valley to the power HILL_VALLEY_POWER, plus a wobble of HILL_WOBBLE of the ring's height range HILL_WOBBLES
-## times round. Each ring has HILL_SEGMENTS segments, stands from the valley floor and is a flat grey, HILL_TONE.x for
-## the nearest and HILL_TONE.y more per ring out.
+## times round. Each ring has HILL_SEGMENTS segments, stands from the valley floor and takes a share of the haze's
+## colour, HILL_TONE.x for the nearest and HILL_TONE.y more per ring out.
 const HILL_RINGS := [Vector3(380.0, -30.0, 100.0), Vector3(650.0, -10.0, 220.0), Vector3(950.0, 10.0, 380.0)]
 const HILL_VALLEY_POWER := 1.5
 const HILL_WOBBLE := 0.08
 const HILL_WOBBLES := 17.0
 const HILL_SEGMENTS := 128
-const HILL_TONE := Vector2(0.006, 0.007)
+const HILL_TONE := Vector2(0.015, 0.025)
 
 ## the slab face's material (light colours, build-up and slit set each frame by EventDriver) and the floor's
 var face_material: ShaderMaterial
