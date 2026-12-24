@@ -33,7 +33,7 @@ const SINK := 1.0
 ## the factory floor either side of the track (the track floor is about 7 m wide): from x INNER to OUTER, from z
 ## NEAR to FAR, where the drive gears' pit opens
 const FLOOR_X := Vector2(3.6, 18.0)
-const FLOOR_Z := Vector2(4.0, -56.0)
+const FLOOR_Z := Vector2(22.0, -56.0)
 ## The factory floor also runs under the track and the player's platform, this far below their surface, so no sky shows
 ## between or past them.
 const UNDER_TRACK := 0.02
@@ -104,6 +104,9 @@ const RAIL_X := 4.0
 const RAIL_TOP := 0.3
 const RAIL_WIDTH := 0.4
 const RAIL_Z := Vector2(2.0, -48.0)
+## The hall runs on behind the player to WALL_Z.x and closes there with a back wall BACK_WALL thick, up into the vault:
+## before, the first look round showed the void (stage review, 2026-12-24).
+const BACK_WALL := 1.0
 ## Machinery walls: a solid wall from x WALL_X.x to WALL_X.y, up to the vault's springline (WALL_TOP); a catwalk ledge along its inner face
 ## (a walkway along the machinery). Against the wall's face, the wall kit (tools/models/wall_kit.py,
 ## doc/assets/wall_kit): an I-beam column at every COLUMN_Z, and in each bay between (BAY_Z) a framed, louvered panel
@@ -111,7 +114,7 @@ const RAIL_Z := Vector2(2.0, -48.0)
 ## floor, tall and low in turn. Each piece's front faces the track: the right wall's are turned half round.
 const WALL_X := Vector2(18.0, 20.0)
 const WALL_TOP := 17.0
-const WALL_Z := Vector2(6.0, -68.0)
+const WALL_Z := Vector2(22.0, -68.0)
 const LEDGE_X := 16.0
 const LEDGE_TOP := 8.0
 const LEDGE_THICKNESS := 0.6
@@ -200,6 +203,7 @@ func _ready() -> void:
 	for side in [-1.0, 1.0]:
 		_side(boxes, side)
 	_vault(boxes)
+	boxes.append(_span(Vector3(-WALL_X.y, -FLOOR_THICKNESS, WALL_Z.x), Vector3(WALL_X.y, WALL_TOP + VAULT_RUN + VAULT_SHELL, WALL_Z.x + BACK_WALL)))
 	for gear in LARGE_GEARS + SMALL_GEARS:
 		var axle_end := FOUNDATION.z
 		boxes.append(_box(Vector3(gear.x, gear.y, (gear.z + axle_end) * 0.5), Vector3(AXLE, AXLE, gear.z - axle_end)))
