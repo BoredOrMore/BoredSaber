@@ -19,7 +19,8 @@ extends Node3D
 ##   --note left|right (one note held still NOTE_AHEAD in front of the eye, to look at its shading; pair with
 ##   --seconds 600 to keep the window open)  --note-yaw 0 --note-pitch 0 (degrees, turn it to see its sides and top)
 ##   --wall 1 (with --map: the map's walls; otherwise a wall held still: WALL_SIZE, its near face --wall-z metres ahead of the eye (default 3; 0.5 to see the
-##   near fade), --wall-x 0.6 to its centre's side)  --danger RRGGBB
+##   near fade), --wall-x 0.6 to its centre's side)  --danger RRGGBB  --near-walls 1 (with --map: keep the walls within
+##   NEAR_WALL of the eye, hidden otherwise)
 ##   --saber left|right (the default saber turned on, held --saber-dist metres in front of the eye, default 0.35, its
 ##   blade leaning away to the side, to look at it up close)
 ##   --bomb 1|classic (with --map: the map's bombs, classic = the two-mesh bomb; otherwise two bombs held still, one
@@ -64,6 +65,9 @@ const BOMB_SCENE := preload("res://game/notes/Bomb/Bomb.tscn")
 const SABER_SCENE := preload("res://game/sabers/default/default_saber.tscn")
 ## --wall: the held wall's size (metres)
 const WALL_SIZE := Vector3(1.2, 1.6, 3.0)
+## a map's wall closer to the fixed camera than this (m) is hidden in the shot: a player would have dodged it, and its
+## edges read as a laser down the lane (stage review, 2026-12-24); --near-walls 1 keeps them
+const NEAR_WALL := 2.0
 const WALL_SCENE := preload("res://game/notes/Wall/Wall.tscn")
 ## --note: how far in front of the eye the note is held, metres
 const NOTE_AHEAD := 0.9
@@ -149,6 +153,9 @@ func _ready() -> void:
 		await _song.finished
 	else:
 		await get_tree().create_timer(float(args.get("seconds", "2.5"))).timeout
+	if args.has("map") and args.get("near-walls", "0") != "1":
+		_hide_near_walls(camera)
+		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	if args.get("stats", "0") == "1":
 		var vp := get_viewport().get_viewport_rid()
@@ -329,6 +336,16 @@ func _add_notes(stage: EventDriver, start_beat: float) -> void:
 		while not stack.is_empty() and stack[-1].head_beat < start_beat:
 			stack.pop_back()
 	_notes = true
+
+## Hides the map's walls within NEAR_WALL of `camera`.
+func _hide_near_walls(camera: Camera3D) -> void:
+	for w: Node in get_tree().get_nodes_in_group(&"wall"):
+		if not w is Wall:
+			continue
+		var mesh := w.get_node(^"WallMeshOrientation/WallMesh") as MeshInstance3D
+		var box := (mesh.global_transform * mesh.get_aabb()).grow(NEAR_WALL)
+		if box.has_point(camera.global_position):
+			(w as Node3D).visible = false
 
 ## Gives the stage a made-up show (CAPTURE_BPM) whose drop comes `how_close` (0..1) through EventDriver's build-up
 ## window, and turns the moving heads that far into their sweep at once.
