@@ -63,6 +63,18 @@ const FIXTURE_ABOVE := 0.84
 ## circle from the floor), this wide and thick on the rib's inner face
 const RIB_STRIP_FROM := 0.15
 const RIB_STRIP := Vector2(0.5, 0.4)
+## the strips dim toward the lane's end, where the notes come out (ArchStrip's LANE_REST): all the way within x degrees of it,
+## not at all from y on, seen from a standing eye EYE_Y up (stage review, 2026-12-24)
+const RIB_DIM_DEG := Vector2(6.0, 14.0)
+const EYE_Y := 1.6
+## Patches on the floor (FloorPatch.gdshader; stage review, 2026-12-24: things seemed to float and the floor had no light of
+## its own): the shade where something stands, (x, z, half width, half depth) of each, and a soft pool of the rooms' light
+## under the feet of the ribs from POOL_Z.x to POOL_Z.y, POOL its half size, PATCH_LIFT over the floor. Untuned.
+const FLOOR_PATCH := preload("res://game/env/FloorPatch.gdshader")
+const SHADES: Array[Vector4] = [Vector4(-7.0, -3.5, 1.9, 1.7), Vector4(-8.0, -12.0, 1.1, 1.0), Vector4(9.0, -16.0, 1.4, 2.0)]
+const POOL_Z := Vector2(-20.0, -125.0)
+const POOL := Vector2(5.0, 4.0)
+const PATCH_LIFT := 0.02
 ## Building the scaffolds during a song: each scaffold is flown in on its own share of the show's build-up (EventDriver),
 ## the far ones first, from FIRST_FRAME_AT to LAST_FRAME_AT; when its share is reached it comes down FLY metres from
 ## near the ceiling over RISE_SECONDS, and stays (owner, 2026-10-27: from above, so it never crosses the player's view;
@@ -102,6 +114,8 @@ const TUNNEL_ALBEDO := Color(0.035, 0.035, 0.035)
 const TUNNEL_SPILL := 0.4
 
 var rib_strip_material: ShaderMaterial
+## the floor patches' material, their pools in the rooms' light
+var _patch_material: ShaderMaterial
 var light_room_material: ShaderMaterial
 var _light_rooms: MultiMesh
 var _solid_material: ShaderMaterial
@@ -158,7 +172,42 @@ func _ready() -> void:
 	_add_model(TUNNEL_LINING, _lining(), material)
 	_add_model(WALL_CATWALK, _catwalks(), material)
 	_add_rib_strips()
+	_add_floor_patches()
 	_add_light_rooms()
+
+## Adds the floor's patches, one MultiMesh: custom data x how dark a shade is, y how lit a pool.
+func _add_floor_patches() -> void:
+	var places: Array[Transform3D] = []
+	var data: Array[Color] = []
+	for s in SHADES:
+		places.append(Transform3D(Basis.from_scale(Vector3(s.z, 1.0, s.w)), Vector3(s.x, FLOOR_Y + PATCH_LIFT, s.y)))
+		data.append(Color(1.0, 0.0, 0.0, 0.0))
+	var foot := bore_half_width(FLOOR_Y)
+	var z := RIB_NEAR
+	while z >= POOL_Z.y:
+		if z <= POOL_Z.x:
+			for side: float in [-1.0, 1.0]:
+				places.append(Transform3D(Basis.from_scale(Vector3(POOL.x, 1.0, POOL.y)),
+					Vector3(side * (foot + POOL.x * 0.2), FLOOR_Y + PATCH_LIFT, z)))
+				data.append(Color(0.0, 1.0, 0.0, 0.0))
+		z -= RIB_STEP
+	var patch := PlaneMesh.new()
+	patch.size = Vector2(2.0, 2.0)
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_custom_data = true
+	multimesh.mesh = patch
+	multimesh.instance_count = places.size()
+	for i in places.size():
+		multimesh.set_instance_transform(i, places[i])
+		multimesh.set_instance_custom_data(i, data[i])
+	_patch_material = ShaderMaterial.new()
+	_patch_material.shader = FLOOR_PATCH
+	var instance := MultiMeshInstance3D.new()
+	instance.multimesh = multimesh
+	instance.material_override = _patch_material
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(instance)
 
 ## One MultiMesh of a model at these places, with the scenery's material.
 func _add_model(model: PackedScene, places: Array[Transform3D], material: Material) -> MultiMesh:
@@ -287,7 +336,9 @@ func _add_rib_strips() -> void:
 			var inward := t.basis.y.normalized()
 			var basis := Basis(t.basis.x.normalized() * length * 0.9, inward * RIB_STRIP.y, Vector3(0.0, 0.0, RIB_STRIP.x))
 			spots.append(Transform3D(basis, t.origin + inward * (RIB.x * 0.5 + RIB_STRIP.y * 0.5)))
-			data.append(Color(1.0 - float(n) / maxf(count - 1, 1), 0.0, 0.0, 0.0))
+			var from_eye := t.origin - Vector3(0.0, EYE_Y, Constants.PLAYER_Z)
+			var off_lane := rad_to_deg(from_eye.angle_to(Vector3.FORWARD))
+			data.append(Color(1.0 - float(n) / maxf(count - 1, 1), 0.0, 1.0 - smoothstep(RIB_DIM_DEG.x, RIB_DIM_DEG.y, off_lane), 0.0))
 		z -= RIB_STEP
 		n += 1
 	var multimesh := MultiMesh.new()
@@ -449,6 +500,7 @@ func set_room_light(color: Color) -> void:
 	for i in LIGHT_ROOMS:
 		lit += smoothstep(LIGHT_ROOM_FROM, 1.0, _lift[i]) / LIGHT_ROOMS.size()
 	_solid_material.set_shader_parameter(&"room_light", color * lit)
+	_patch_material.set_shader_parameter(&"light_color", color * lit)
 
 ## True while every scaffold is hoisted.
 func standing() -> bool:

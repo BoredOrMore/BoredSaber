@@ -74,6 +74,9 @@ Classic (the giant test tunnel)
   into vapour per pixel (`VAPOUR_*`, owner, 2026-12-25): two reads of `ClassicRig._vapour_noise` at two depths, on the
   pixels the air covers anyway, so no see-through layer is added; off in the menus (`vapour_on`). Untuned; about
   0.2-0.5 ms, estimated.
+- `FloorPatch.gdshader`: soft patches flat on the floor (`_add_floor_patches`, one MultiMesh): the shade under each prop
+  (`SHADES`, move it with the prop in `classic_props.py`) and the rooms' light at the near ribs' feet (`POOL_Z`, `POOL`).
+- Rib strips within `RIB_DIM_DEG` of the lane's end keep `LANE_REST` of their light (`ArchStrip`, custom data z).
 - `EnvSolidRooms.gdshader`: EnvSolid with `ROOMS` (layer 12), the rooms' light landing on the tunnel.
 
 Neon Grid

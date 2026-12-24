@@ -17,11 +17,15 @@ const float RUN_REST = 0.6;
 const float RUN_WIDTH = 0.18;
 const vec3 UNLIT = vec3(0.01);
 
+// how far the strips by the lane's end are dimmed (INSTANCE_CUSTOM.z, 0 to 1): what they keep there
+const float LANE_REST = 0.3;
+
 varying float lit;
 varying float across;
 
 void vertex() {
 	lit = max(step(INSTANCE_CUSTOM.x, level), step(0.001, INSTANCE_CUSTOM.y) * step(INSTANCE_CUSTOM.y, drop));
+	lit *= mix(1.0, LANE_REST, INSTANCE_CUSTOM.z);
 	float off_run = (INSTANCE_CUSTOM.y - run.x) / RUN_WIDTH;
 	lit *= mix(1.0, mix(RUN_REST, 1.0, exp(-off_run * off_run)), run.y);
 	// across the strip: of the box face's two sides, the shorter. The faces of its thickness are all colour: a white line
