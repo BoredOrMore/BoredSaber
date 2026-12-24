@@ -12,6 +12,8 @@ const BACKGROUNDS := ["LeftPanel", "CentrePanel", "RightPanel"]
 ## 32 degree comfort zone, about 5 rows).
 const MIN_VISIBLE_ROWS := 5
 const TEST_HIGHSCORES := "user://test_menu_highscores.json"
+## Where Settings saves during this test, so the players and names set here don't reach the next tests' config.ini.
+const TEST_CONFIG := "user://test_menu_config.ini"
 const LONG_NAME := "Wolfgang Amadeus Mozart and the Very Long Band Name"
 ## Seconds a test song preview may take to decode once its START_DELAY_SECONDS have passed, before it counts as not playing.
 const PREVIEW_DECODE_SECONDS := 2.0
@@ -29,6 +31,7 @@ func check(ok: bool, what: String) -> void:
 var _port := SubViewport.new()
 
 func _ready() -> void:
+	Settings.CONFIG_PATH = TEST_CONFIG
 	var normal: Dictionary = Settings.GRAPHICS_PRESETS["Normal"]
 	check(normal.keys().all(func(key: StringName) -> bool: return Settings.default_values[key] == normal[key]),
 			"first-run effects are the Normal graphics preset")
