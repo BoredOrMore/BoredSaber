@@ -438,6 +438,9 @@ func set_environment(id: String) -> void:
 				sky.set_shader_parameter(param, value)
 	sphere_material = sky
 	($Level/Sphere as MeshInstance3D).material_override = sky
+	var sun: Variant = sky.get_shader_parameter(&"bg_4_tint")
+	_sun_goal = sun if sun != null else Color.BLACK
+	_sun_tint = _sun_goal
 	# the old Classic's rotating rings are retired (its new tunnel's ribs took their place, 2026-10-27)
 	rings_enabled = false
 	_apply_stinger_room(id)
@@ -748,11 +751,13 @@ func _process(delta: float) -> void:
 				square_lasers_material.get_shader_parameter(&"light_color"))
 	if environment == "neon_grid" and neon_grid_rig.strip_material:
 		_update_strips(neon_grid_rig.strip_material)
+		_update_glides(delta)
 		neon_grid_rig.flood_material.set_shader_parameter(&"footing_light", _wash(EventInfo.TYPE_DIAGONAL_LASERS, delta))
 		neon_grid_rig.flood_material.set_shader_parameter(&"crane_light", _wash(EventInfo.TYPE_RIGHT_WAVING_LASERS, delta))
 	if environment == "pulse_void" and pulse_void.seam_material:
 		_update_strips(pulse_void.seam_material)
 		_update_strips(pulse_void.panel_material)
+		_update_glides(delta)
 		pulse_void.panel_material.set_shader_parameter(&"beacon_left", _wash(EventInfo.TYPE_LEFT_WAVING_LASERS, delta))
 		pulse_void.panel_material.set_shader_parameter(&"beacon_right", _wash(EventInfo.TYPE_RIGHT_WAVING_LASERS, delta))
 		pulse_void.drop_beam.visible = not menu_focus and _intensity > STRIP_DROP
@@ -1397,4 +1402,26 @@ func _on_Tween_tween_step(value: Color, id: int) -> void:
 
 ## Sets one of the sky's light parameters.
 func _set_light_param(param: StringName, value: Variant) -> void:
+	if param == &"bg_4_tint" and environment == "neon_grid":
+		# Neon Grid's sun is a large area where the notes come out: its hue glides (_update_glides), its brightness
+		# keeps the events' beat
+		_sun_goal = value
+		return
 	sphere_material.set_shader_parameter(param, value)
+
+## Large areas whose colour came straight from the events glide to it instead (stage review, 2026-12-24: hue cuts every
+## half second on wide surfaces are a comfort risk; AGENTS.md "Light", rule 7): Neon Grid's sun and Pulse Void's glass.
+## Thin strips and beams still snap.
+var _sun_goal := Color.BLACK
+var _sun_tint := Color.BLACK
+var _panel_color := Color.BLACK
+
+## Eases the large areas' colours toward their goals (see _sun_goal).
+func _update_glides(delta: float) -> void:
+	if environment == "neon_grid":
+		_sun_tint = _glide(_sun_tint, _sun_goal, delta)
+		sphere_material.set_shader_parameter(&"bg_4_tint", _sun_tint)
+	if environment == "pulse_void" and pulse_void.panel_material:
+		var goal: Color = pulse_void.panel_material.get_shader_parameter(&"light_color")
+		_panel_color = _glide(_panel_color, goal, delta)
+		pulse_void.panel_material.set_shader_parameter(&"light_color", _panel_color)
