@@ -306,7 +306,9 @@ Light carriers
 - `LaserBatch.gd` (`LaserBatch`): `make(holder, parent)` strips each bar's mesh and redraws the group as one
   MultiMesh, copying bar transforms each frame (hidden bar = no instance). Bars stay the nodes you animate.
 - `LaserFixtures.gd` (`LaserFixtures`): a fixture at every laser pivot, MultiMesh per part and kind (`MOVING_HEAD`,
-  `FOLLOW_SPOT` via `set_kind`); flare quad in front of the lens; heads rest nose-down after 2 s dark.
+  `FOLLOW_SPOT` via `set_kind`); flare quad in front of the lens; heads rest nose-down after 2 s dark. `set_foot`: a box at its
+  foot lit in its light (Night City's housings, a length of Classic's railing). MultiMeshes here need `use_colors` with white:
+  with custom data only, Compatibility turns the mesh's vertex colours black.
 - `LaserFixture.gdshader`: fixture body/yoke, lens lit by per-instance custom colour. `LaserFlare.gdshader`: additive
   eye-facing glow at the lens, white-hot core.
 - `LightStrip.gdshader`: flush strip, white-hot facing the eye (`top_white`: its top too; `far_dim`: the track's dim toward the lane's end), colour on turned faces,

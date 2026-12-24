@@ -110,6 +110,10 @@ const ROOF_BEAM_ALONG := 0.85
 ## the farthest, spread out to the nearest so they don't bunch up), and which way the beams lean: up and over the street
 const ROOF_BEAM_ASIDE: Array[float] = [0.4, 0.42, 0.35, 0.287]
 const ROOF_BEAM_LEAN := Vector3(0.4 * NightCityRig.WALL_SIDE, 1.0, 0.05)
+## the lamp housing under each Night City beam (LaserFixtures.set_foot): its size, and how far under the beam's foot its
+## centre is. The roofs stand 40-200 m off, where the fixture alone is under a pixel. Untuned.
+const CITY_HOUSING := Vector3(1.4, 0.5, 1.4)
+const CITY_HOUSING_DOWN := 0.1
 ## a light under this luminance counts as dark (hold_light)
 const LIT_FROM := 0.02
 ## each beam material's own width and brightness, put back on the other stages
@@ -219,6 +223,7 @@ func apply(id: String) -> void:
 	# Classic's waving lasers leave from follow spots, every other laser from a moving head (LaserFixtures)
 	for i in waving.size():
 		_d._fixtures.set_kind(_d.diagonal_lasers.size() + i, LaserFixtures.FOLLOW_SPOT if id == "classic" else LaserFixtures.MOVING_HEAD)
+	_d._fixtures.clear_feet()
 	match id:
 		"classic":
 			# the giant test tunnel (ClassicRig): moving heads standing on the hanging scaffolds' decks, follow spots on the wall
@@ -228,6 +233,7 @@ func apply(id: String) -> void:
 				_d.diagonal_lasers[i].global_position = ClassicRig.moving_head_spot(i, _d.diagonal_lasers.size())
 			for i in waving.size():
 				waving[i].global_position = ClassicRig.follow_spot(i, waving.size())
+				_d._fixtures.set_foot(_d.diagonal_lasers.size() + i, ClassicRig.lit_rail_offset(i, waving.size()), ClassicRig.LIT_RAIL)
 			for bar in square_bars():
 				bar.visible = false
 		"neon_grid":
@@ -252,6 +258,8 @@ func apply(id: String) -> void:
 				bar.visible = false
 		"night_city":
 			_hang_canyon(waving)
+			for i in _d.diagonal_lasers.size() + waving.size():
+				_d._fixtures.set_foot(i, Vector3.DOWN * CITY_HOUSING_DOWN, CITY_HOUSING)
 		"pulse_void":
 			# the giant receiving dish (PulseVoid): floodlights on the feed legs, beacons on the rim masts; the dish's seam rows
 			# carry the square bars' light (_update_strips), so the bars are left out

@@ -57,6 +57,10 @@ const CABLE := 0.2
 const CATWALK := Vector4(8.0, 3.0, -8.0, -64.0)
 ## the follow spots' tilt axis this far above the catwalk's deck (follow_spot.py PIVOT: on a tripod)
 const FOLLOW_SPOT_PIVOT := 1.5
+## the length of catwalk railing beside each that is lit in its light (LaserFixtures.set_foot): the top rail's height over the
+## deck (tools/models/wall_catwalk.py RAILS), and its size, a little thicker than the rail it lies round
+const LIT_RAIL_UP := 1.1
+const LIT_RAIL := Vector3(0.08, 0.08, 1.2)
 ## the moving heads' tilt axis this far above the scaffold's deck (laser_fixture.py: yoke foot 0.54 under it)
 const FIXTURE_ABOVE := 0.84
 ## the rib strips: a segment on each rib box in the upper part of the ring (RIB_STRIP_FROM..1-RIB_STRIP_FROM of the
@@ -437,6 +441,13 @@ func set_built(built: float) -> void:
 		# FRAME_Z runs near to far; the far scaffolds go up first
 		var share := lerpf(FIRST_FRAME_AT, LAST_FRAME_AT, float(count - 1 - i) / maxf(count - 1, 1))
 		_target[i] = 1.0 if built >= share else 0.0
+## Where the lit railing beside follow spot i of `count` is, from the spot: on the catwalk's open side, right below the lamp
+## as the player sees it.
+static func lit_rail_offset(i: int, count: int) -> Vector3:
+	var spot := follow_spot(i, count)
+	var across := CATWALK.y * 0.5
+	return Vector3(-signf(spot.x) * across, LIT_RAIL_UP - FOLLOW_SPOT_PIVOT, (Constants.PLAYER_Z - spot.z) / absf(spot.x) * across)
+
 
 func _process(delta: float) -> void:
 	for i in _lift.size():
