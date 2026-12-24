@@ -68,7 +68,10 @@ Classic (the giant test tunnel)
   `_update_rib_strips`, the square bars' colour through `_glide`: eased over `ROOM_EASE_SECONDS` so a large area never flashes, faster to
   dark, and to another hue by way of a dip so red to blue never shows purple).
 - `LightRoom.gdshader`: a light room's crisp lamps (their edges are geometry, `_add_lamp`), soft lit fog and floor pool, summed per vertex on `_light_room_mesh`'s
-  grids; keep the work out of `fragment()` (per pixel it cost over 3x). `DebugView.LIGHT_ROOMS` hides them.
+  grids; keep the work out of `fragment()` (per pixel it cost over 3x). `DebugView.LIGHT_ROOMS` hides them. The air breaks
+  into vapour per pixel (`VAPOUR_*`, owner, 2026-12-25): two reads of `ClassicRig._vapour_noise` at two depths, on the
+  pixels the air covers anyway, so no see-through layer is added; off in the menus (`vapour_on`). Untuned; about
+  0.2-0.5 ms, estimated.
 - `EnvSolidRooms.gdshader`: EnvSolid with `ROOMS` (layer 12), the rooms' light landing on the tunnel.
 
 Neon Grid

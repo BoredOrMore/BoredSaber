@@ -12,17 +12,25 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shado
 //      sight through the block, AIR_STEPS samples. After Wronski, "Volumetric fog" (SIGGRAPH 2014), light times fog
 //      density summed along the view, but at the vertices, as the light is too smooth to need every pixel
 //   3. fog mass: slow crossing waves in the air's density, two sizes, so it reads as fog that hangs there, not as glass
-//   4. pool (POOL): the light that lands on the floor
+//   4. vapour: the air breaks up into slow wisps (owner, 2026-12-25: fog like vapour, yet with volume). Two noise reads
+//      at two depths of the block, drifting apart, so they slide over each other as the head moves; the near one bends the
+//      far one, so the wisps curl. Drawn in the pixels the air covers anyway: no see-through layer is added. Only in a
+//      song: the menus stay as clear as can be (owner, 2026-10-27)
+//   5. pool (POOL): the light that lands on the floor
 // The notes' corridor stays clear: a dark arch is left in the light round the track, and the arch turns with the track on
-// 90/360 maps (track_turn.gdshaderinc). Everything is worked out per vertex; a pixel only fades and dithers it: per pixel
-// it came to 488 instructions over most of the view (Adreno compiler, 2026-12-23), over 3 times the cost. Values untuned on the
-// headset.
+// 90/360 maps (track_turn.gdshaderinc). The light is worked out per vertex, and a pixel only adds the vapour and the
+// dither: all of it per pixel came to 488 instructions over most of the view (Adreno compiler, 2026-12-23), over 3 times
+// the cost. Values untuned on the headset.
 #include "res://game/env/fog_light.gdshaderinc"
 #include "res://game/env/track_turn.gdshaderinc"
 
 uniform vec4 light_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 // half the room's size (metres), set with the mesh
 uniform vec3 half_size = vec3(1.0);
+// tiling cloudy noise the vapour is read from (ClassicRig._vapour_noise)
+uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
+// the vapour on (1, in a song) or off (0, in the menus)
+uniform float vapour_on = 1.0;
 
 // DebugView.LASERS and DebugView.LIGHT_ROOMS leave the rooms out
 global uniform int debug_view;
@@ -56,12 +64,28 @@ const float MASS = 0.8;
 const vec3 MASS_SCALE = vec3(0.35, 0.3, 0.4);
 const float MASS_SMALL = 2.3;
 const float MASS_SPEED = 0.15;
-// 4. how bright the pool on the floor is
+// 4. the noise's repeats per metre across and up, and its drift per second, where the line of sight enters the block (xy)
+// and VAPOUR_DEPTH metres farther along the track (zw)
+const vec4 VAPOUR_SCALE = vec4(0.020, 0.034, 0.036, 0.055);
+const vec4 VAPOUR_DRIFT = vec4(0.006, -0.008, -0.009, -0.014);
+const float VAPOUR_DEPTH = 5.0;
+// how far a metre along the track shifts the noise across (metres), so the rooms differ, and how far the near wisps bend
+// the deep ones (parts of a repeat)
+const float VAPOUR_SHIFT = 0.37;
+const float VAPOUR_CURL = 0.25;
+// the noise values where a gap ends and where a wisp is full, and how much of its light the air has in a gap and in a
+// wisp (about 1 on average, so a room is as bright as without them)
+const vec2 VAPOUR_EDGE = vec2(0.2, 0.85);
+const vec2 VAPOUR_LIGHT = vec2(0.25, 1.75);
+// 5. how bright the pool on the floor is
 const float POOL_LIGHT = 0.22;
 // how much of the air and the pool is lost on the way to the eye, per metre (the lamps, small and hot, shine through)
 const float AIR_LOSS = 0.012;
 
 varying vec3 light;
+// where the noise is read, near (xy) and deep (zw), and how much of the vapour shows (only on the air)
+varying vec4 vapour_uv;
+varying float vapour_share;
 
 // How much of the light reaches this far across the room: none in the arch over the track, soft at the room's ends.
 // p from the room's centre, world the same point.
@@ -86,7 +110,16 @@ float air(vec3 p, vec3 world) {
 	return along * along * (exp(-down * AIR_FADE) + LOW_FOG * exp(-up * LOW_FOG_FADE)) * across(p, world) * mass;
 }
 
+// 4. How much of its light the air has at this pixel.
+float vapour() {
+	float near = texture(noise, vapour_uv.xy).r;
+	float deep = texture(noise, vapour_uv.zw + near * VAPOUR_CURL).r;
+	return mix(VAPOUR_LIGHT.x, VAPOUR_LIGHT.y, smoothstep(VAPOUR_EDGE.x, VAPOUR_EDGE.y, (near + deep) * 0.5));
+}
+
 void vertex() {
+	vapour_uv = vec4(0.0);
+	vapour_share = 0.0;
 	// INSTANCE_CUSTOM.x: how lit this room is (0 while its scaffold is hoisted)
 	float lit = INSTANCE_CUSTOM.x;
 	vec3 centre = MODEL_MATRIX[3].xyz;
@@ -102,6 +135,10 @@ void vertex() {
 			amount += air(VERTEX + along, world + along);
 		}
 		light = light_color.rgb * (amount * length(leg) * AIR_LIGHT);
+		vec3 deep = world + ray * (VAPOUR_DEPTH / max(abs(ray.z), 0.001));
+		vapour_uv = vec4(world.x + world.z * VAPOUR_SHIFT, world.y, deep.x + deep.z * VAPOUR_SHIFT, deep.y) * VAPOUR_SCALE
+				+ TIME * VAPOUR_DRIFT;
+		vapour_share = vapour_on;
 	} else if (UV.x == PANEL) {
 		float peak = max(light_color.r, max(light_color.g, light_color.b));
 		light = mix(light_color.rgb, vec3(peak), PANEL_WHITE * UV.y) * (PANEL_LIGHT * mix(PANEL_RIM, 1.0, UV.y));
@@ -116,6 +153,6 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = max(fog_dither(light, FRAGCOORD.xy), 0.0);
+	ALBEDO = max(fog_dither(light * mix(1.0, vapour(), vapour_share), FRAGCOORD.xy), 0.0);
 	ALPHA = 0.0;
 }

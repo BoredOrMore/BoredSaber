@@ -1163,6 +1163,7 @@ func set_menu_focus(on: bool) -> void:
 		_apply_menu_lights()
 		return
 	menu_focus = on
+	classic_rig.light_room_material.set_shader_parameter(&"vapour_on", 0.0 if on else 1.0)
 	if not on:
 		stage_smoke.dissipate()
 		# the show starts: every light goes dark, the song turns its own lights on (BeepSaber_Game.start_map)
