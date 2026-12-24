@@ -341,6 +341,7 @@ func _practice_play(at: float) -> void:
 			- Cuttable.FLY_SECONDS * Map.speed_percent() / 100.0)
 	event_driver.set_all_off()
 	event_driver.start_show(Map.event_stack, bpm)
+	event_driver.time_drops(song_player.stream)
 	for event in passed_events:
 		event_driver.process_event(event)
 	_clear_track()
@@ -509,6 +510,7 @@ func _start_map(info: MapInfo, map_difficulty: DifficultyInfo) -> void:
 			data.fill(0)
 			wav.set_data(data)
 			song_player.stream = wav
+	event_driver.time_drops(song_player.stream)
 	
 	timing.lap("audio")
 	_audio_synced_after_restart = false

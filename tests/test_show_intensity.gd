@@ -1,7 +1,7 @@
 extends Node
 # Headless checks for the show's intensity curve (EventDriver.intensity_curve), which builds the stage as the song builds,
 # and for the track's turn on 90/360 maps (EventDriver.Turn): eased in and out, never jerking when a new turn comes;
-# and for Henge's drop (EventDriver.henge_drop): held through the intensity's flicker at the threshold.
+# and for the drops (SongDrops): held through the intensity's flicker at the threshold, and on the song's own jump.
 # Run: godot --headless --path . res://tests/test_show_intensity.tscn
 
 var failures := 0
@@ -41,16 +41,15 @@ func _ready() -> void:
 	var rings_only: Array[EventInfo] = [EventInfo.new(4.0, 8, 0, 1.0), EventInfo.new(8.0, 8, 0, 1.0)]
 	check(EventDriver.intensity_curve(rings_only, 120.0).is_empty(), "a map without light events has no curve")
 
-	# the build-up sweep: nothing far from the drop (where the curve first passes STRIP_DROP), rising as it nears
-	var drop := 0.0
-	for i in curve.size():
-		if curve[i] > EventDriver.STRIP_DROP:
-			drop = i * EventDriver.INTENSITY_STEP
-			break
+	# the drop comes where the lights get dense (beat 64), not seconds later when enough of them have been counted
+	var drops := SongDrops.find(curve, PackedFloat32Array(), 120.0)
+	var drop := drops.find(1) * EventDriver.INTENSITY_STEP
+	check(absf(drop - 64.0) <= 1.0, "a drop comes as the lights get dense (beat %.1f)" % drop)
+	# the build-up: nothing far from the drop, rising as it nears
 	var window := EventDriver.BUILD_UP_SECONDS * 2.0
-	check(EventDriver.build_up(curve, drop - window * 1.5, 120.0) == 0.0, "no build-up far from the drop")
-	var nearing := EventDriver.build_up(curve, drop - window * 0.9, 120.0)
-	var arriving := EventDriver.build_up(curve, drop - window * 0.1, 120.0)
+	check(EventDriver.build_up(drops, drop - window * 1.5, 120.0) == 0.0, "no build-up far from the drop")
+	var nearing := EventDriver.build_up(drops, drop - window * 0.9, 120.0)
+	var arriving := EventDriver.build_up(drops, drop - window * 0.1, 120.0)
 	check(nearing > 0.0 and arriving > nearing, "the build-up rises toward the drop (%.2f then %.2f)" % [nearing, arriving])
 	var none: Array[EventInfo] = []
 	check(EventDriver.intensity_curve(none, 120.0).is_empty(), "an empty map has no curve")
@@ -93,7 +92,7 @@ func _ready() -> void:
 	check(Settings.ENVIRONMENTS.any(func(e: Array) -> bool: return e[0] == "metal_factory"), "the menu offers the Metal Factory")
 
 	check_turn()
-	check_henge_drop()
+	check_drops()
 	print("%d failure(s)" % failures)
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -129,16 +128,52 @@ func check_turn() -> void:
 	check(not turn.step(deg_to_rad(345.0), 10.0) or absf(angle_difference(turn.angle, deg_to_rad(-15.0))) < 1e-4,
 		"345 degrees is where -15 already is: no turn the long way round")
 
-## Henge's drop starts past STRIP_DROP, holds for HENGE_DROP_HOLD_SECONDS whatever the intensity does, then holds on
-## while it stays at HENGE_DROP_RELEASE or more and ends under it; a map without light events never builds or drops.
-func check_henge_drop() -> void:
-	check(not EventDriver.henge_drop(false, EventDriver.STRIP_DROP, 0.0), "no drop at the threshold itself")
-	check(EventDriver.henge_drop(false, EventDriver.STRIP_DROP + 0.05, 0.0), "a drop starts past STRIP_DROP")
-	check(EventDriver.henge_drop(true, 0.1, EventDriver.HENGE_DROP_HOLD_SECONDS - 0.1),
-		"a drop holds through a dip in its first HENGE_DROP_HOLD_SECONDS")
-	check(EventDriver.henge_drop(true, EventDriver.HENGE_DROP_RELEASE + 0.05, 30.0), "and on while the intensity stays up")
-	check(not EventDriver.henge_drop(true, EventDriver.HENGE_DROP_RELEASE - 0.05, EventDriver.HENGE_DROP_HOLD_SECONDS),
-		"and ends once it falls under HENGE_DROP_RELEASE after the hold")
+## A curve (120 BPM, a step every quarter second) of `parts`, each [seconds, intensity].
+func curve_of(parts: Array) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for part: Array in parts:
+		for i in int(part[0] * 4.0):
+			out.append(part[1])
+	return out
+
+## A drop needs the intensity past STRIP_DROP, holds for HOLD_SECONDS whatever the intensity does, then holds on while it
+## stays at RELEASE or more and ends under it; it moves onto the song's own jump when there is a clear one near; a map
+## without light events never builds or drops.
+func check_drops() -> void:
+	var silent := PackedFloat32Array()
+	var under := curve_of([[10, 0.0], [20, EventDriver.STRIP_DROP - 0.01]])
+	check(not SongDrops.find(under, silent, 120.0).has(1), "no drop just under the threshold")
+	var dip := SongDrops.find(curve_of([[10, 0.0], [1.5, 1.0], [30, 0.0]]), silent, 120.0)
+	var start := dip.find(1)
+	check(dip.slice(start, start + int(SongDrops.HOLD_SECONDS * 4.0)).count(0) == 0,
+		"a drop holds through a dip in its first HOLD_SECONDS")
+	check(dip[-1] == 0, "and ends once the intensity is under RELEASE after the hold")
+	var up := SongDrops.find(curve_of([[10, 0.0], [5, 1.0], [20, SongDrops.RELEASE + 0.05]]), silent, 120.0)
+	check(up[-1] == 1, "and stays on while the intensity stays up")
+
+	# a song that gets loud, bass and all, at 16 s
+	var song := AudioStreamWAV.new()
+	song.format = AudioStreamWAV.FORMAT_16_BITS
+	song.mix_rate = 11025
+	var data := PackedByteArray()
+	data.resize(song.mix_rate * 30 * 2)
+	for i in song.mix_rate * 30:
+		var t := float(i) / song.mix_rate
+		data.encode_s16(i * 2, int((sin(TAU * 400.0 * t) * 0.05 + (sin(TAU * 60.0 * t) * 0.6 if t >= 16.0 else 0.0)) * 32767.0))
+	song.data = data
+	var jumps := SongDrops.jumps(song)
+	var largest := 0
+	for i in jumps.size():
+		if jumps[i] > jumps[largest]:
+			largest = i
+	check(absf(largest * SongDrops.HOP_SECONDS - 16.0) <= 0.2 and jumps[largest] > SongDrops.CLEAR_JUMP,
+		"the song's jump is found where the bass comes in (%.1f s, %.1f dB)" % [largest * SongDrops.HOP_SECONDS, jumps[largest]])
+	# its lights' count passes the threshold 3 s late, or 3 s early
+	for late: float in [3.0, -3.0]:
+		var drops := SongDrops.find(curve_of([[16.0 + late, 0.0], [10, 1.0]]), jumps, 120.0)
+		check(absf(drops.find(1) / 4.0 - 16.0) <= 0.25, "a drop whose lights count %.0f s off comes with the song (%.2f s)"
+				% [late, drops.find(1) / 4.0])
+
 	var none: Array[EventInfo] = []
-	check(EventDriver.build_up(EventDriver.intensity_curve(none, 120.0), 4.0, 120.0) == 0.0,
-		"without light events nothing builds up: Henge stays dark")
+	var dark := SongDrops.find(EventDriver.intensity_curve(none, 120.0), jumps, 120.0)
+	check(EventDriver.build_up(dark, 4.0, 120.0) == 0.0, "without light events nothing builds up: Henge stays dark")

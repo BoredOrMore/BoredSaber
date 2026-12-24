@@ -41,8 +41,10 @@ Read the root `AGENTS.md` first ("Light", "Colour rules", "Pico 4 constraints").
 - Show intensity: `start_show(events, bpm)` (`BeepSaber_Game.gd:188`) builds `intensity_curve` (event rate over a
   4 s window, normalised to the song's own 20th-90th percentile); `_update_show` smooths it into `_intensity` and the
   never-falling `_built`. `_built` drives Classic's scaffolds (`set_built`), Neon Grid/Pulse Void strip `level`,
-  canyon windows; `_intensity > STRIP_DROP` is "the drop" (all strips, Pulse Void's `drop_beam`, Classic rib sweep).
-  `build_up(curve, beat, bpm)` looks `BUILD_UP_SECONDS` ahead for the next drop; `_update_sweep` turns the moving
+  canyon windows. `_drop` is "the drop" for every stage (all strips, Pulse Void's `drop_beam`, Classic's rib sweep, Henge's
+  flood, Monolith's slit) and takes `_intensity` to 1 (Metal Factory's hammers): `SongDrops.find` finds it where the
+  intensity passes `STRIP_DROP` and moves it onto the song's own bass and level jump (`time_drops(stream)`, on a worker).
+  `build_up(drops, beat, bpm)` looks `BUILD_UP_SECONDS` ahead for the next drop; `_update_sweep` turns the moving
   heads (`diagonal_lasers`) toward `SWEEP_TARGET` over the player and pans them, on `SWEEP_STAGES` (Classic so far).
 - Result moment: `result_mood(failed)` (from `BeepSaber_Game` at a fail and at a clear): a fail kills the lights and
   fades the danger colour into `result_air`, a clear a warm air and two spark bursts (`CLEAR_SPARK_PLACES`); fades in
@@ -116,8 +118,7 @@ Henge (24 monoliths round the player, for 90/360 maps; BLOCKOUT 2026-10-29)
 - `HengeStrip.gdshader`: the edge strips and the slabs they light (`slab_material`, `slab_width` above 0: black, lit beside each strip), left or right lasers' colour by which side of the track's turned line the
   slab stands (`track_turn.gdshaderinc`; `strip_material` params set each frame by EventDriver); `lit` lights the
   slabs one by one from straight ahead out to both sides alike, meeting behind (`EventDriver._update_henge`: `_built` x `HENGE_BUILT_SHARE`,
-  all the way over a drop's run-up, `build_up`). Drops come from the show intensity with a hold (`henge_drop`:
-  past `STRIP_DROP`, held `HENGE_DROP_HOLD_SECONDS`, released under `HENGE_DROP_RELEASE`); no light events, dark.
+  all the way over a drop's run-up, `build_up`); no light events, dark.
   On the slabs, `foot_light`: the diagonal lasers' lamp along each slab's foot and its wash up the face (`EventDriver._wash`).
 - `HengeFloor.gdshader`: dark ground plus vertex-colour bands of the haze's colour; `flood` (the drop, eased) brightens
   the bands and adds `FLOOD_LEVEL` grey, capped at `FLOOR_MAX` below the notes; `gap_light`: the square bars' light on the bands (`EventDriver._wash`). `HengeSky.gdshader`: dark with a
@@ -156,7 +157,7 @@ the Auto pool; BLOCKOUT 2026-10-31; cloud sea and hills from GPT, owner 2026-11-
 - `MonolithFace.gdshader`: the slab's lights drawn on its front face (strip meshes would z-fight 500-1000 m out), each
   line at least `MIN_PIXELS` wide: edges in the left/right lasers' colours, `SEAMS` seams in the square bars' lit from
   the foot by `lit`, a slit up the middle open to `slit` in the floor lights' colour (no strip on the ledge: owner, 2026-10-31)
-  (`EventDriver._update_monolith`: `_built` x `MONOLITH_BUILT_SHARE`, a drop by Henge's `henge_drop` rule opens the
+  (`EventDriver._update_monolith`: `_built` x `MONOLITH_BUILT_SHARE`, a drop opens the
   slit, it closes to `MONOLITH_SLIT_REST`); `ledge_sheet`: the diagonal lasers' light as a sheet up the face from the
   ledge (`EventDriver._wash`). Soft far edges not on yet: planned for the slab's outline, never its lines.
 - `MonolithFloor.gdshader`: the valley and pillar: dark ground with a neutral `BASE`, the horizon's glow on the far

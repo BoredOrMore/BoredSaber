@@ -64,6 +64,9 @@ Autoloads (`project.godot` `[autoload]`): `Utils`, `MixedReality`, `Highscores`,
   corners round (`COVER_CORNER`), for every cover `BackgroundImgLoader` loads and the Download page's cards.
 - `Loudness.gd` (class `Loudness`, all `static`) - plays songs at -14 LUFS: measures a song's BS.1770 loudness on a
   worker thread, caches it in `user://loudness.json`, and sets the Music/MusicPreview bus's `AudioEffectAmplify`.
+- `SongDrops.gd` (class `SongDrops`, all `static`) - when a song's drops come: `jumps` decodes the song (any thread) into how
+  much its bass and level step up at each moment, `find` turns the show's intensity into drops placed on those jumps.
+  Checked on 76 top-rated BeatSaver maps, 111 drops with a clear jump: within 1 s of the jump 14% -> 86%.
 - `MapStats.gd` - cached note count / length / NPS / swing parts per difficulty, menu filters, `count_all_async`. A
   difficulty's level (`level_of`) is its rating on BeatLeader's star scale (`stars`: the burst, how often the hands
   cross the body or each other, how often a swing turns; `_swing_parts`) cut at `Constants.STAR_LEVEL_TOPS`

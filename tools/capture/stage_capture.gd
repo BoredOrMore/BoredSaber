@@ -220,6 +220,7 @@ func _play_map(stage: EventDriver, args: Dictionary) -> bool:
 	stage.start_show(Map.event_stack, info.beats_per_minute)
 	_song = AudioStreamPlayer.new()
 	_song.stream = AudioStreamOggVorbis.load_from_file(info.filepath + info.song_filename)
+	stage.time_drops(_song.stream)
 	add_child(_song)
 	_song.play(float(args.get("start", "0")))
 	_show = stage
@@ -333,11 +334,12 @@ func _add_notes(stage: EventDriver, start_beat: float) -> void:
 ## window, and turns the moving heads that far into their sweep at once.
 func _fake_build_up(stage: EventDriver, how_close: float) -> void:
 	var steps := roundi(EventDriver.BUILD_UP_SECONDS * CAPTURE_BPM / 60.0 / EventDriver.INTENSITY_STEP)
-	var curve := PackedFloat32Array()
-	curve.resize(steps * 2)
-	for i in curve.size():
-		curve[i] = 1.0 if i >= maxi(1, roundi((1.0 - how_close) * steps)) else 0.0
-	stage._intensity_curve = curve
+	var drops := PackedByteArray()
+	drops.resize(steps * 2)
+	for i in drops.size():
+		drops[i] = 1 if i >= maxi(1, roundi((1.0 - how_close) * steps)) else 0
+	stage._intensity_curve.resize(drops.size())
+	stage._drops = drops
 	stage._show_bpm = CAPTURE_BPM
 	stage.show_beat = 0.0
 	stage._sweep = how_close

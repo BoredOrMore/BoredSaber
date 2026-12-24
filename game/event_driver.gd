@@ -210,6 +210,17 @@ const INTENSITY_RISE_SECONDS := 1.0
 const INTENSITY_FALL_SECONDS := 3.0
 ## the song's beat now, set by the Playing state; the curve and the smoothed intensity
 var show_beat := 0.0
+## The song's drops, whether one is on at each step of _intensity_curve (SongDrops.find), and whether one is on now.
+## A drop comes when the song's sound steps up (time_drops), not when the light events of the last seconds add up to
+## it; the show then jumps to full intensity over DROP_RISE_SECONDS, while the build-up before keeps its timing. Untuned.
+const DROP_RISE_SECONDS := 0.25
+var _drops := PackedByteArray()
+var _drop := false
+## the song the show plays, the song decoded last with its jumps (SongDrops.jumps), and the workers still decoding
+var _drops_stream: AudioStream
+var _jumps_stream: AudioStream
+var _song_jumps := PackedFloat32Array()
+var _drop_tasks := {}
 ## The track turns with the notes on 90/360 maps (owner, 2026-10-29; no lane floor there now, only the HUD and the
 ## turn cue turn): the deck (TrackDeck.turn), the edge
 ## light strips with the map's left and right lights in them (TrackTurn) turn about the player's standing point to where the map's lanes point now (Map.track_rotation), easing in
@@ -456,7 +467,7 @@ func _apply_stinger_room(id: String) -> void:
 			target.set(property, room[effect][property])
 
 ## Build-up sweep (owner, 2026-10-28, after Beat Saber's beams rushing over the player before a drop, PC version
-## recording): in the BUILD_UP_SECONDS before the show reaches its drop (the intensity curve passing STRIP_DROP), the
+## recording): in the BUILD_UP_SECONDS before the show reaches its drop (SongDrops), the
 ## moving heads turn from their own aim toward a point SWEEP_TARGET over the player's head and pan side to side,
 ## SWEEP_HALF_WIDTH either way, faster as the drop nears (SWEEP_PERIOD_START to SWEEP_PERIOD_END seconds a sweep). Each
 ## head pans on its own phase (SWEEP_PHASE_STEP), on a sine, so it eases at both ends like a machine; the beams keep
@@ -473,7 +484,7 @@ const SWEEP_PERIOD_END := 1.5
 const SWEEP_PHASE_STEP := 0.13
 const SWEEP_EASE_SECONDS := 1.5
 ## The arches' strips climb with the show (owner, 2026-10-26): a strip segment is lit once the show has built up to its
-## height on the arch (as Night City's windows, _built), at least STRIP_MIN; on the drop (show intensity over STRIP_DROP)
+## height on the arch (as Night City's windows, _built), at least STRIP_MIN; on the drop (_drop; the intensity passing STRIP_DROP tells there is one)
 ## all of arch B lights; when the square bars' light is off they keep STRIP_QUIET of their last colour (dim, never
 ## dark). They carry the square bars' light group (NeonGridRig's strips; the bars are left out there). Untuned.
 const STRIP_MIN := 0.25
@@ -512,7 +523,7 @@ const WINDOWS_QUIET := 0.4
 ## built, all of arch B or the whole dish on the drop) and their light, never dark.
 func _update_strips(material: ShaderMaterial) -> void:
 	material.set_shader_parameter(&"level", MENU_STRIPS if menu_focus else maxf(STRIP_MIN, _built))
-	material.set_shader_parameter(&"drop", 1.0 if not menu_focus and _intensity > STRIP_DROP else 0.0)
+	material.set_shader_parameter(&"drop", 1.0 if _drop else 0.0)
 	var color: Color = square_lasers_material.get_shader_parameter(&"light_color")
 	if color.get_luminance() > 0.01:
 		_strip_last = color
@@ -526,9 +537,8 @@ func _update_strips(material: ShaderMaterial) -> void:
 ## rooms go dark for the result moment, whose air has its own colour.
 func _update_rib_strips(delta: float) -> void:
 	var material := classic_rig.rib_strip_material
-	var drop := not menu_focus and _intensity > STRIP_DROP
 	var rest := MENU_STRIPS if menu_focus else RIB_QUIET
-	_rib_sweep = move_toward(_rib_sweep, 1.0 if drop else rest, delta / (RIB_SWEEP_SECONDS if drop else RIB_FADE_SECONDS))
+	_rib_sweep = move_toward(_rib_sweep, 1.0 if _drop else rest, delta / (RIB_SWEEP_SECONDS if _drop else RIB_FADE_SECONDS))
 	material.set_shader_parameter(&"level", _rib_sweep)
 	var color: Color = square_lasers_material.get_shader_parameter(&"light_color")
 	if color.get_luminance() > 0.01:
@@ -744,7 +754,7 @@ func _process(delta: float) -> void:
 		_update_strips(pulse_void.panel_material)
 		pulse_void.panel_material.set_shader_parameter(&"beacon_left", _wash(EventInfo.TYPE_LEFT_WAVING_LASERS, delta))
 		pulse_void.panel_material.set_shader_parameter(&"beacon_right", _wash(EventInfo.TYPE_RIGHT_WAVING_LASERS, delta))
-		pulse_void.drop_beam.visible = not menu_focus and _intensity > STRIP_DROP
+		pulse_void.drop_beam.visible = _drop
 	if environment == "classic" and classic_rig.rib_strip_material:
 		_update_rib_strips(delta)
 	_follow_frames()
@@ -894,25 +904,57 @@ func mistake_dip() -> void:
 func combo_pulse() -> void:
 	_combo_pulse = 1.0
 
-## A song starts: work out its intensity curve and take the stage down, to be built again as the song builds.
+## A song starts: work out its intensity curve and take the stage down, to be built again as the song builds. Its drops
+## come by the lights alone until time_drops has the song's sound.
 func start_show(events: Array[EventInfo], bpm: float) -> void:
 	_intensity_curve = intensity_curve(events, bpm)
+	_drops_stream = null
+	_drops = SongDrops.find(_intensity_curve, PackedFloat32Array(), bpm)
 	_result_time = -1.0
 	_show_bpm = bpm
 	_intensity = 0.0
 	_built = 0.0
-	_henge_drop = false
+	_drop = false
 	_henge_flood = 0.0
-	_monolith_drop = false
 	_monolith_slit = 0.0
 	show_beat = 0.0
 	classic_rig.set_built(0.0)
 
+## Moves the show's drops (start_show's) to where `stream`, the song about to play, steps up; decoded on a worker (0.5 s for a
+## 3 minute song on a desktop), or at once when it is the song decoded last (a restart).
+func time_drops(stream: AudioStream) -> void:
+	_drops_stream = stream
+	if _intensity_curve.is_empty():
+		return
+	if stream != _jumps_stream:
+		var decoded: Array[PackedFloat32Array] = []
+		var task := WorkerThreadPool.add_task(func() -> void: decoded.append(SongDrops.jumps(stream)), false, "SongDrops")
+		_drop_tasks[task] = true
+		while not WorkerThreadPool.is_task_completed(task):
+			await get_tree().process_frame
+		WorkerThreadPool.wait_for_task_completion(task)
+		_drop_tasks.erase(task)
+		if stream != _drops_stream:
+			return
+		_jumps_stream = stream
+		_song_jumps = decoded[0]
+	_drops = SongDrops.find(_intensity_curve, _song_jumps, _show_bpm)
+
+## Stops the decodes still running before the game closes.
+func _exit_tree() -> void:
+	SongDrops.stopping = true
+	for task: int in _drop_tasks:
+		WorkerThreadPool.wait_for_task_completion(task)
+	SongDrops.stopping = false
+
 func _update_show(delta: float) -> void:
+	_drop = false
 	if menu_focus or _intensity_curve.is_empty():
 		return
-	var target := _intensity_curve[clampi(int(show_beat / INTENSITY_STEP), 0, _intensity_curve.size() - 1)]
-	var seconds := INTENSITY_RISE_SECONDS if target > _intensity else INTENSITY_FALL_SECONDS
+	var step := clampi(int(show_beat / INTENSITY_STEP), 0, _intensity_curve.size() - 1)
+	_drop = _drops[step] == 1
+	var target := 1.0 if _drop else _intensity_curve[step]
+	var seconds := DROP_RISE_SECONDS if _drop else (INTENSITY_RISE_SECONDS if target > _intensity else INTENSITY_FALL_SECONDS)
 	_intensity = move_toward(_intensity, target, delta / seconds)
 	if _intensity > _built:
 		_built = _intensity
@@ -926,28 +968,20 @@ func _update_show(delta: float) -> void:
 ## map's light events): the slabs' edges light one by one from straight ahead out to both sides as the show builds (HENGE_BUILT_SHARE of the
 ## ring by _built) and all the way round over the run-up to a drop (build_up); on the drop every gap floods
 ## (HengeFloor.gdshader's flood), easing in over HENGE_FLOOD_RISE_SECONDS and out over HENGE_FLOOD_FALL_SECONDS, never
-## a flash. The intensity hovers at STRIP_DROP for a while (desktop run over 18 maps: drops of under a second, on and
-## off), so a drop holds on until it falls under HENGE_DROP_RELEASE and has lasted HENGE_DROP_HOLD_SECONDS
-## (henge_drop). A map without light events builds nothing: Henge stays dark (the owner's rule). Untuned.
+## a flash. A map without light events builds nothing: Henge stays dark (the owner's rule). Untuned.
 const HENGE_BUILT_SHARE := 0.5
 const HENGE_FLOOD_RISE_SECONDS := 0.6
 const HENGE_FLOOD_FALL_SECONDS := 2.5
-const HENGE_DROP_RELEASE := 0.6
-const HENGE_DROP_HOLD_SECONDS := 4.0
-var _henge_drop := false
-var _henge_drop_seconds := 0.0
 var _henge_flood := 0.0
 
 ## Lights Henge's slab edges (in the left and right lasers' colours, by where the track points) and the floor ring (in
 ## the floor lights'), with its build-up and drop (see HENGE_BUILT_SHARE).
 func _update_henge(delta: float) -> void:
-	_henge_drop_seconds = _henge_drop_seconds + delta if _henge_drop else 0.0
-	_henge_drop = not menu_focus and henge_drop(_henge_drop, _intensity, _henge_drop_seconds)
 	var lit := 1.0
 	if not menu_focus:
-		lit = 1.0 if _henge_drop else maxf(_built * HENGE_BUILT_SHARE, build_up(_intensity_curve, show_beat, _show_bpm))
-	_henge_flood = move_toward(_henge_flood, 1.0 if _henge_drop else 0.0,
-			delta / (HENGE_FLOOD_RISE_SECONDS if _henge_drop else HENGE_FLOOD_FALL_SECONDS))
+		lit = 1.0 if _drop else maxf(_built * HENGE_BUILT_SHARE, build_up(_drops, show_beat, _show_bpm))
+	_henge_flood = move_toward(_henge_flood, 1.0 if _drop else 0.0,
+			delta / (HENGE_FLOOD_RISE_SECONDS if _drop else HENGE_FLOOD_FALL_SECONDS))
 	# the strips, and the slabs and floor they light (HengeFloor.gdshader)
 	for material: ShaderMaterial in [henge_rig.strip_material, henge_rig.slab_material, henge_rig.floor_material]:
 		material.set_shader_parameter(&"left_color", left_waving_lasers_material.get_shader_parameter(&"light_color"))
@@ -959,16 +993,9 @@ func _update_henge(delta: float) -> void:
 	henge_rig.slab_material.set_shader_parameter(&"foot_light", _wash(EventInfo.TYPE_DIAGONAL_LASERS, delta))
 	henge_rig.ring_material.set_shader_parameter(&"light_color", track_lights_material.get_shader_parameter(&"light_color"))
 
-## Whether Henge's drop is on: it starts when `intensity` passes STRIP_DROP and, once on (`was`), holds until the
-## intensity falls under HENGE_DROP_RELEASE after HENGE_DROP_HOLD_SECONDS (`held`, seconds it has been on).
-static func henge_drop(was: bool, intensity: float, held: float) -> bool:
-	if intensity > STRIP_DROP:
-		return true
-	return was and (intensity >= HENGE_DROP_RELEASE or held < HENGE_DROP_HOLD_SECONDS)
-
 ## Monolith's show (doc/world/GAME_BIBLE.md: standing before something that was here before you), from the show's
 ## intensity like Henge's: the slab's seams light from its foot up as the show builds (MONOLITH_BUILT_SHARE of them by
-## _built) and all the way over the run-up to a drop (build_up); a drop (henge_drop's rule and hold) opens the slit up
+## _built) and all the way over the run-up to a drop (build_up); a drop opens the slit up
 ## its face to the top, easing over MONOLITH_SLIT_RISE_SECONDS and closing to MONOLITH_SLIT_REST over
 ## MONOLITH_SLIT_FALL_SECONDS after. A map without light events builds nothing: the slab stays dark (the owner's rule).
 ## Untuned.
@@ -976,20 +1003,16 @@ const MONOLITH_BUILT_SHARE := 0.5
 const MONOLITH_SLIT_REST := 0.15
 const MONOLITH_SLIT_RISE_SECONDS := 1.5
 const MONOLITH_SLIT_FALL_SECONDS := 4.0
-var _monolith_drop := false
-var _monolith_drop_seconds := 0.0
 var _monolith_slit := 0.0
 
 ## Lights the Monolith's face: its edges in the left and right lasers' colours, its seams in the square bars' with the
 ## build-up, its slit and foot strip in the floor lights' with the drop.
 func _update_monolith(delta: float) -> void:
-	_monolith_drop_seconds = _monolith_drop_seconds + delta if _monolith_drop else 0.0
-	_monolith_drop = not menu_focus and henge_drop(_monolith_drop, _intensity, _monolith_drop_seconds)
 	var lit := 1.0
 	if not menu_focus:
-		lit = 1.0 if _monolith_drop else maxf(_built * MONOLITH_BUILT_SHARE, build_up(_intensity_curve, show_beat, _show_bpm))
-	_monolith_slit = move_toward(_monolith_slit, 1.0 if _monolith_drop else MONOLITH_SLIT_REST,
-			delta / (MONOLITH_SLIT_RISE_SECONDS if _monolith_drop else MONOLITH_SLIT_FALL_SECONDS))
+		lit = 1.0 if _drop else maxf(_built * MONOLITH_BUILT_SHARE, build_up(_drops, show_beat, _show_bpm))
+	_monolith_slit = move_toward(_monolith_slit, 1.0 if _drop else MONOLITH_SLIT_REST,
+			delta / (MONOLITH_SLIT_RISE_SECONDS if _drop else MONOLITH_SLIT_FALL_SECONDS))
 	var face := monolith_rig.face_material
 	face.set_shader_parameter(&"left_color", left_waving_lasers_material.get_shader_parameter(&"light_color"))
 	face.set_shader_parameter(&"right_color", right_waving_lasers_material.get_shader_parameter(&"light_color"))
@@ -999,24 +1022,24 @@ func _update_monolith(delta: float) -> void:
 	face.set_shader_parameter(&"lit", lit)
 	face.set_shader_parameter(&"slit", _monolith_slit)
 
-## How close the drop after `beat` in `curve` (intensity_curve at `bpm`) is: 0 when none comes within BUILD_UP_SECONDS,
+## How close the drop after `beat` in `drops` (SongDrops.find at `bpm`) is: 0 when none comes within BUILD_UP_SECONDS,
 ## rising to 1 as it arrives.
-static func build_up(curve: PackedFloat32Array, beat: float, bpm: float) -> float:
-	if curve.is_empty() or bpm <= 0.0:
+static func build_up(drops: PackedByteArray, beat: float, bpm: float) -> float:
+	if drops.is_empty() or bpm <= 0.0:
 		return 0.0
 	var steps := maxi(1, roundi(BUILD_UP_SECONDS * bpm / 60.0 / INTENSITY_STEP))
 	var now := int(beat / INTENSITY_STEP)
 	for k in range(1, steps + 1):
-		if now + k >= curve.size():
+		if now + k >= drops.size():
 			break
-		if curve[now + k] > STRIP_DROP:
+		if drops[now + k] == 1:
 			return 1.0 - float(k) / steps
 	return 0.0
 
 ## Turns the moving heads toward the build-up sweep and back (see BUILD_UP_SECONDS), on SWEEP_STAGES.
 func _update_sweep(delta: float) -> void:
-	var sweeping := environment in SWEEP_STAGES and not menu_focus and _intensity <= STRIP_DROP
-	var target := build_up(_intensity_curve, show_beat, _show_bpm) if sweeping else 0.0
+	var sweeping := environment in SWEEP_STAGES and not menu_focus and not _drop
+	var target := build_up(_drops, show_beat, _show_bpm) if sweeping else 0.0
 	if environment in SWEEP_STAGES and DebugView.flags & DebugView.FORCE_SWEEP != 0:
 		target = 1.0
 	_sweep = move_toward(_sweep, target, delta / SWEEP_EASE_SECONDS)
