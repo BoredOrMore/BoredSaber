@@ -2,7 +2,8 @@ extends Panel
 class_name ProfilesPanel
 ## "Who's playing?": picks, adds, renames and deletes the players in Settings.players. Opened from the player
 ## button beside the song menu's gear, or from "Not you?" on the score screen with the keyboard already open to type
-## who played (start_naming_record); names are typed on the shared keyboard.
+## who played (start_naming_record), where a new name labels the records without becoming a player; names are typed
+## on the shared keyboard. With such a name current, no row is checked.
 
 ## The player asked to close the panel (Close, or a player was picked).
 signal close_requested()
@@ -20,7 +21,6 @@ const ADD_TEXT := "Add player"
 const FULL_TEXT := "%d players max"
 const NAME_PROMPT := "Type the new player's name"
 const RENAME_PROMPT := "Type a new name for %s"
-const FULL_PICK_TEXT := "%d players max: pick one, or delete one first"
 const RECORD_PROMPT := "Who played? Type a name, or pick one"
 
 @onready var _rows := $Margin/VBox/Rows as VBoxContainer
@@ -31,7 +31,8 @@ const RECORD_PROMPT := "Who played? Type a name, or pick one"
 var _typing := false
 var _renaming := ""
 ## The keyboard is open to name who played the run on the score screen: a player's row can still be picked, a
-## player's own name picks them, and the panel closes once a name is entered.
+## player's own name picks them, any other name is kept as the name alone (no player added), and the panel closes
+## once a name is entered.
 var _naming_record := false
 ## The player whose row asks to confirm deleting them, or "".
 var _deleting := ""
@@ -157,12 +158,18 @@ func _on_name_entered(text: String = "") -> void:
 		_pick(Settings.find_player(text).name)
 		return
 	var problem := Settings.player_name_problem(text, _renaming)
-	if not problem and not _renaming and Settings.players.size() >= Settings.MAX_PLAYERS:
-		problem = FULL_PICK_TEXT % Settings.MAX_PLAYERS
 	if problem:
 		_note.text = problem
 		keyboard.visible = true
 		_redraw()
+		return
+	if _naming_record:
+		# a name typed after playing is only a name, not a player (owner, 2026-12-24: more people play than
+		# MAX_PLAYERS): it labels the run's record and the next runs' until another name is typed or picked
+		Settings.player_name = text.strip_edges()
+		Settings.save()
+		_stop_typing()
+		close_requested.emit()
 		return
 	if _renaming:
 		var old_name: String = Settings.find_player(_renaming).name
@@ -170,10 +177,6 @@ func _on_name_entered(text: String = "") -> void:
 		Settings.rename_player(old_name, text)
 	else:
 		Settings.add_player(text)
-	if _naming_record:
-		_stop_typing()
-		close_requested.emit()
-		return
 	_stop_typing()
 
 ## Closes the keyboard and gives the rows back.

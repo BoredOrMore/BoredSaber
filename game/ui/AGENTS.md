@@ -36,8 +36,9 @@ Design and review UI with the repo skills `.claude/skills/vr-ui-design/SKILL.md`
   Picks, adds (max `Settings.MAX_PLAYERS`), renames (records too, `Highscores.rename_player`) and deletes players;
   names are typed on the menu's keyboard (`Keyboard_highscore`), which the menu ignores while its `_keyboard_for` is empty.
   From the score screen's "Not you?" it opens with the keyboard already up to type who played (`start_naming_record`,
-  owner 2026-12-24: names are typed after playing): a player's own name or row picks them, a new name adds them, and
-  the panel closes so the run's record moves to them.
+  owner 2026-12-24: names are typed after playing): a player's own name or row picks them; any other name becomes the
+  current name without adding a player (more people play than `MAX_PLAYERS`), so no row is checked and the next runs
+  keep it until another is typed or picked; the panel closes so the run's record moves to that name.
 - `BeatSaverPanel/`: browse/search/download maps from beatsaver.com (class `BeatSaverPanel`; credited by the `Source`
   label under the list, always shown). Its song list is
   `BeatSaverList.gd` (class `BeatSaverList`): the song list's rows (72 px cover, "Artist - Title") with the level strip
