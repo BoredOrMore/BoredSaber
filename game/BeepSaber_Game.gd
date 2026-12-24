@@ -982,7 +982,7 @@ func _ready() -> void:
 	var poll := Timer.new()
 	poll.wait_time = 2.0
 	poll.timeout.connect(func() -> void:
-		if gamestate != gamestate_mapselection:
+		if gamestate != gamestate_mapselection or _warming_up:
 			return
 		var mode: Variant = Benchmark.requested()
 		if mode != null:
@@ -1020,6 +1020,26 @@ func _ready() -> void:
 	set_background_texture()
 	
 	recenter()
+	if vr.inVR and not Settings.mixed_reality and StageWarmup.needed():
+		await _warm_up_stages()
+
+## true while _warm_up_stages runs
+var _warming_up := false
+
+## Draws every stage once behind the black (StageWarmup), with the song menu out of reach.
+func _warm_up_stages() -> void:
+	_warming_up = true
+	main_menu.disable_collision = true
+	_update_slash_block()
+	await _result_moment.fade_out(0.0)
+	var warmup := StageWarmup.new($XROrigin3D/XRCamera3D as Node3D)
+	await warmup.run(self)
+	warmup.queue_free()
+	await _until_smooth()
+	main_menu.disable_collision = false
+	_update_slash_block()
+	_warming_up = false
+	_result_moment.fade_in()
 
 ## Pauses when Android moves the app to the background.
 func _notification(what: int) -> void:

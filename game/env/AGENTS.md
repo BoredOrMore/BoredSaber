@@ -288,6 +288,13 @@ Air
   MultiMesh quads); `dissipate()` frees it in songs, `refill()` in menus; Eerie keeps a thinner floor layer.
 - `Dust.gd/.gdshader` (`Dust`): 260 additive specks in one draw call around the player, seeded RNG (seed 7).
 
+Loading
+- `StageWarmup.gd` (`StageWarmup`): draws one stand-in for every shader of the game's meshes, hidden ones too, and every
+  sky (`EventDriver.SKY_SHADERS`) behind the black at the first launch after a build changed a shader (`_stamp`), with
+  how far it got: the Pico takes about 0.3 s to compile one at its first draw, which froze a stage's first song for up to
+  1.6 s (headset log, 2026-12-24). It finds what is in the tree at launch, so a mesh or material made later (in a song)
+  still compiles in the song: build it at load, or add it to `_stand_ins`. In the headset only, not in mixed reality.
+
 ## Invariants and gotchas
 
 - Unshaded, faked lighting only: no `Light3D`, shadows, volumetric fog, glow/bloom or screen reads (copy per eye on

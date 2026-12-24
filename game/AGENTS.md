@@ -23,6 +23,8 @@ constraints apply here unchanged.
   (`_take_preload`, waiting if still reading). Nothing on the main thread waits for the read of a song scrolled past:
   each step through the list froze for the last song's read (owner, 2026-10-29). What an earlier read left is emptied by
   the next read's worker (`_stale_songs`): freeing a big map on the main thread held up the pick.
+- Stage shaders: at the first launch after a build changed them, `_warm_up_stages` draws them all behind the black
+  (`env/StageWarmup.gd`), so none is compiled in a song.
 - Start: menu signal `start_map` -> `start_map(info, difficulty)` (from the menu or a restart behind a black fade, `START_*`,
   which stays until the frames run smoothly, `_until_smooth`) ->
   `_start_map` -> `Map.load_beatmap()` (threaded
