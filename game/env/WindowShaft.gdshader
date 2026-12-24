@@ -9,8 +9,11 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_back, shadows_d
 //      drawn, so a pixel is lit once per window: each vertex adds up the light along its line of sight through the block,
 //      AIR_STEPS samples (as LightRoom.gdshader, after Wronski, "Volumetric fog", SIGGRAPH 2014)
 //   2. pool (POOL): the light that lands on the floor
-// Worked out per vertex, so a pixel only adds the dither. Values untuned on the headset.
+//   3. steam: the hall's steam climbs through the light in tall wisps (vapour.gdshaderinc), more of it the closer to the
+//      floor it comes from; only in a song
+// The light is worked out per vertex, so a pixel only adds the steam and the dither. Values untuned on the headset.
 #include "res://game/env/fog_light.gdshaderinc"
+#include "res://game/env/vapour.gdshaderinc"
 
 // the louvers' light, eased (MetalFactoryRig.set_vent_colors)
 uniform vec4 light_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
@@ -49,7 +52,18 @@ const float RUN_REACH = 9.0;
 const float FILL_REST = 0.15;
 const float FILL_SOFT = 8.0;
 
+// 3. the noise's repeats per metre along the hall and up (tall wisps), where the line of sight enters the block (xy) and
+// STEAM_DEPTH metres deeper (zw), its drift per second (it climbs, about 0.5 m/s near and 0.3 deep), and the share of it
+// that shows at the louvers and at the floor
+const vec4 STEAM_SCALE = vec4(0.055, 0.026, 0.085, 0.045);
+const vec4 STEAM_DRIFT = vec4(0.004, -0.013, -0.005, -0.014);
+const float STEAM_DEPTH = 2.0;
+const vec2 STEAM_SHARE = vec2(0.55, 1.0);
+
 varying vec3 light;
+// where the noise is read, near (xy) and deep (zw), and how much of the steam shows
+varying vec4 steam_uv;
+varying float steam_share;
 
 // How far down from the louvers (0) to the floor (1) p is.
 float down_at(vec3 p) {
@@ -81,6 +95,8 @@ void vertex() {
 	vec3 eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 	vec3 ray = VERTEX - eye;
 	float amount = haze_at(VERTEX) * POOL_LIGHT;
+	steam_uv = vec4(0.0);
+	steam_share = 0.0;
 	if (UV.x == AIR) {
 		// from the near face to where the line of sight leaves the block
 		vec4 here = inside(VERTEX);
@@ -94,6 +110,10 @@ void vertex() {
 			amount += haze_at(VERTEX + leg * (float(i) + 0.5));
 		}
 		amount *= length(leg) * AIR_LIGHT;
+		vec3 world = VERTEX + centre;
+		vec3 deep = VERTEX + ray * (STEAM_DEPTH / length(ray)) + centre;
+		steam_uv = vec4(world.z, world.y, deep.z, deep.y) * STEAM_SCALE + TIME * STEAM_DRIFT;
+		steam_share = mix(STEAM_SHARE.x, STEAM_SHARE.y, down_at(VERTEX));
 	}
 	float near = (centre.z - run.x) / RUN_REACH;
 	float running = mix(1.0, mix(RUN_REST, 1.0, exp(-near * near)), run.y);
@@ -105,6 +125,6 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = max(fog_dither(light, FRAGCOORD.xy), 0.0);
+	ALBEDO = max(fog_dither(light * vapour(steam_uv.xy, steam_uv.zw, steam_share), FRAGCOORD.xy), 0.0);
 	ALPHA = 0.0;
 }

@@ -59,7 +59,10 @@ headset: measure with `tools/bench.sh` before relying on it.
    out at the vertices of a coarse grid so a pixel only fades it (`LightRoom.gdshader`). Few and separated by dark, or
    they run together into a flat wash. Cost from the Adreno compiler's instruction counts, not measured: about as much as
    a third of the tunnel's own pixels a room.
-6. Real Godot lights, shadows, volumetric fog or post-processing bloom: not used (Light rule 10).
+6. Vapour (2026-12-25): the fog a stage already has breaks into slow wisps in a song, each in its own way: steam that climbs
+   (Metal Factory, Night City), mist on the slab (Monolith), a streaming signal wind (Pulse Void), low banks (Henge), flat
+   ground haze (Neon Grid), curls under the lamps (Classic). Never over the lane, never in the menus.
+7. Real Godot lights, shadows, volumetric fog or post-processing bloom: not used (Light rule 10).
 
 ## Prohibited
 Floating primitives, decoration without a purpose, glow that erases silhouettes, uncontrolled flashing, detail that

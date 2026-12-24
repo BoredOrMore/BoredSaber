@@ -97,12 +97,6 @@ const LIGHT_ROOM_FROM := 0.8
 const ROOM_BLOCK_OVER := 2.0
 ## the grids its light is worked out on: the air's cells across and up, the pool's cells along the track
 const LIGHT_ROOM_CELLS := Vector3i(28, 16, 8)
-## the noise its vapour is read from (_vapour_noise): its size (px, square), the clouds' frequency (per px), how many
-## finer sizes are added, and how far they are warped into curls (px)
-const VAPOUR_NOISE_SIZE := 256
-const VAPOUR_FREQUENCY := 0.012
-const VAPOUR_OCTAVES := 3
-const VAPOUR_WARP := 30.0
 ## the lamps in a row flush under its deck: how many, each one's size (across, along the track), the dark gap between
 ## two, and the width of the coloured rim round each one's core
 const LAMPS := 8
@@ -373,29 +367,11 @@ func _add_light_rooms() -> void:
 	light_room_material = ShaderMaterial.new()
 	light_room_material.shader = LIGHT_ROOM
 	light_room_material.set_shader_parameter(&"half_size", half)
-	light_room_material.set_shader_parameter(&"noise", _vapour_noise())
 	var instance := MultiMeshInstance3D.new()
 	instance.multimesh = multimesh
 	instance.material_override = light_room_material
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(instance)
-
-## The tiling cloudy noise the rooms' vapour is read from (LightRoom.gdshader): few octaves, so the wisps stay simple
-## soft shapes, warped so they curl.
-static func _vapour_noise() -> NoiseTexture2D:
-	var clouds := FastNoiseLite.new()
-	clouds.frequency = VAPOUR_FREQUENCY
-	clouds.fractal_octaves = VAPOUR_OCTAVES
-	clouds.domain_warp_enabled = true
-	clouds.domain_warp_amplitude = VAPOUR_WARP
-	clouds.domain_warp_frequency = VAPOUR_FREQUENCY
-	var noise := NoiseTexture2D.new()
-	noise.width = VAPOUR_NOISE_SIZE
-	noise.height = VAPOUR_NOISE_SIZE
-	noise.seamless = true
-	noise.generate_mipmaps = true
-	noise.noise = clouds
-	return noise
 
 ## A light room's mesh, `half` its size, about its centre: the grids the shader lights, UV.x telling them apart: the
 ## air's near face (0), the lamps under the deck (1, UV.y 0 on a lamp's outline and 1 on its core) and the pool just over the floor (2).

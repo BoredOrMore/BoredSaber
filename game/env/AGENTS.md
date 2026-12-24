@@ -71,9 +71,7 @@ Classic (the giant test tunnel)
   dark, and to another hue by way of a dip so red to blue never shows purple).
 - `LightRoom.gdshader`: a light room's crisp lamps (their edges are geometry, `_add_lamp`), soft lit fog and floor pool, summed per vertex on `_light_room_mesh`'s
   grids; keep the work out of `fragment()` (per pixel it cost over 3x). `DebugView.LIGHT_ROOMS` hides them. The air breaks
-  into vapour per pixel (`VAPOUR_*`, owner, 2026-12-25): two reads of `ClassicRig._vapour_noise` at two depths, on the
-  pixels the air covers anyway, so no see-through layer is added; off in the menus (`vapour_on`). Untuned; about
-  0.2-0.5 ms, estimated.
+  into vapour per pixel (`vapour.gdshaderinc`, `VAPOUR_*`).
 - `FloorPatch.gdshader`: soft patches flat on the floor (`_add_floor_patches`, one MultiMesh): the shade under each prop
   (`SHADES`, move it with the prop in `classic_props.py`) and the rooms' light at the near ribs' feet (`POOL_Z`, `POOL`).
 - Rib strips within `RIB_DIM_DEG` of the lane's end keep `LANE_REST` of their light (`ArchStrip`, custom data z).
@@ -265,6 +263,15 @@ Shared scenery
   sides) and `strip_glow` (its light on the surface beside it). Used by `HengeStrip`, `MonolithFace`, `ArchStrip`,
   `CitySign` and EnvSolid's layers 6 and 13; a new strip light starts from it, not from a flat colour.
 - `height_fog.gdshaderinc`: analytic exponential height fog per vertex, coloured by `env_haze`.
+- `vapour.gdshaderinc`: fog that breaks into slow wisps (owner, 2026-12-25): two reads of `vapour_noise.tres` at two
+  depths, on fog that is drawn anyway, so no see-through layer is added and its average brightness stays. Globals
+  `vapour_on` (0 in the menus, `EventDriver.set_menu_focus`) and `vapour_noise`. Each stage has its own kind; the scale,
+  drift and share are consts in its shader: Classic's rooms (`LightRoom`), Metal Factory's steam climbing in the window
+  light (`WindowShaft`), Night City's street steam (`CloudSea`, and up the walls: `EnvSolid` 16), Monolith's mist up the
+  slab in the lamps' light (`MonolithFace.lamp_sheet`), Pulse Void's streaks streaming out from the lane's end
+  (`PulseVoidSky`), Henge's banks behind the slabs (`HengeSky`), Neon Grid's ground haze on the hills (`NeonGridFloor`).
+  The skies and the plain leave it out where the lane runs (`lane_air_place`). Full contrast read as flames on Monolith
+  and as a sunset sky on Henge, so those keep a share. Untuned, cost estimated only.
 - `fog_light.gdshaderinc`: haze in-scattering toward the stage key light (`fog_key`) plus 8-bit dither
   (`fog_dither_on`), `lane_air_lit` (the air lit from the sides: haze thins toward where notes come from, `lane_air`, so notes
   read against dark without a sheet; only the haze's own light, never the sun, lamps or structure; owner, 2026-12-23), and `fog_result` (the result moment's air, `result_air`, by distance from the eye); included by every

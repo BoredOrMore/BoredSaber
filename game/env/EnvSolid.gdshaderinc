@@ -75,6 +75,9 @@ global uniform vec4 env_light;
 uniform bool portal_room_side = false;
 #endif
 #include "res://game/env/fog_light.gdshaderinc"
+#ifdef CANYON
+#include "res://game/env/vapour.gdshaderinc"
+#endif
 #include "res://game/env/height_fog.gdshaderinc"
 #if defined(VENTS) || defined(SEAMS)
 #include "res://game/env/strip_glow.gdshaderinc"
@@ -277,6 +280,16 @@ const float STREET_CARRY = 16.0;
 const float STREET_WASH = 0.3;
 const float STREET_FOG = 0.2;
 const float STREET_ALONG = 0.4;
+// 16. the steam climbing the walls in that light (vapour.gdshaderinc): the noise's repeats per metre along the wall and up,
+// two sizes (xy, zw), its drift per second (it climbs, about 0.6 m/s), and the share of the street's light under which no
+// steam is worked out
+const vec4 WALL_STEAM_SCALE = vec4(0.016, 0.014, 0.027, 0.024);
+const vec4 WALL_STEAM_DRIFT = vec4(0.003, -0.008, -0.004, -0.013);
+const float WALL_STEAM_FROM = 0.06;
+varying vec3 street_air;
+// where the steam is read, two sizes (xy, zw), and how much of the street's light is there
+varying vec4 steam_uv;
+varying float steam_from;
 const float ROLL_SCALE = 0.04;
 const float ROLL_SPEED = 0.12;
 #endif
@@ -509,7 +522,9 @@ void vertex() {
 	// 16. street light: strongest where the walls leave the clouds
 	float street_up = exp(-max(world.y - canyon_fog.x, 0.0) / STREET_CARRY);
 	flood_v = street_light.rgb * (street_up * STREET_WASH * mix(STREET_ALONG, 1.0, abs(normal.x)));
-	haze_v += street_light.rgb * (street_up * STREET_FOG);
+	street_air = street_light.rgb * (street_up * STREET_FOG);
+	steam_uv = vec4(world.x + world.z, world.y, world.x + world.z, world.y) * WALL_STEAM_SCALE + TIME * WALL_STEAM_DRIFT;
+	steam_from = street_up;
 #endif
 
 	// 7. ambient occlusion
@@ -575,7 +590,12 @@ void fragment() {
 		ALBEDO = albedo.rgb;
 	} else {
 		// the haze lit from the stage's key light, seen this way (fog_light.gdshaderinc)
+#ifdef CANYON
+		float steam = vapour(steam_uv.xy, steam_uv.zw, smoothstep(WALL_STEAM_FROM, WALL_STEAM_FROM * 4.0, steam_from));
+		vec3 haze = lane_air_lit(haze_v + street_air, lane_at) * steam;
+#else
 		vec3 haze = lane_air_lit(haze_v, lane_at);
+#endif
 		// light on top of the haze, which only dims it: the ring's lit edge and the vents
 		vec3 light = vec3(0.0);
 #ifdef RING

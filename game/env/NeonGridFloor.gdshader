@@ -13,9 +13,11 @@ render_mode unshaded, fog_disabled, shadows_disabled;
 // mirrored left and right, easing back to flat toward the floor's edge (EDGE_FLAT); flat again round each spot in
 // flat_spots (xz, radius: the arches' footings, set by EventDriver from NeonGridRig.ground_spots). Raised per vertex
 // (the plane is subdivided), and the hills darken with height (HILL_SHADE), so they read as dark shapes against the
-// glowing horizon past where the floor fades into the haze.
+// glowing horizon past where the floor fades into the haze. In a song that haze lies over the plain in flat, slow layers,
+// as ground haze does at sunset (vapour.gdshaderinc): the hills show through its gaps.
 global uniform vec4 env_haze;
 #include "res://game/env/fog_light.gdshaderinc"
+#include "res://game/env/vapour.gdshaderinc"
 #include "res://game/env/height_fog.gdshaderinc"
 #include "res://game/env/player_light.gdshaderinc"
 // metres between lines
@@ -42,6 +44,11 @@ const float RUN_DEPTH = 9.0;
 const float RUN_GAIN = 5.0;
 // the skies' haze at the horizon (SKY_HAZE + 1 in both), so the floor meets the sky without a seam
 const float HORIZON_HAZE = 1.25;
+// the ground haze's layers: the noise's repeats round the horizon (-1 to 1 from left to right ahead) and up or down from
+// it (the sine of the angle), near (xy) and deep (zw), and their drift per second (sideways, apart)
+const vec4 LAYER_SCALE = vec4(0.5, 3.2, 0.8, 5.0);
+const vec4 LAYER_DRIFT = vec4(0.004, 0.0, -0.003, 0.0012);
+const float LAYER_SHARE = 0.65;
 const float HILL_HEIGHT = 60.0;
 const float VALLEY_HALF = 120.0;
 const float VALLEY_RISE = 160.0;
@@ -88,7 +95,8 @@ void vertex() {
 void fragment() {
 	// the haze lit from the stage's key light, seen this way (fog_light.gdshaderinc)
 	vec3 from_eye = (INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz;
-	vec3 haze = lane_air_lit(fog_lit(env_haze.rgb, from_eye), lane_air_place(from_eye));
+	float lane = lane_air_lit(vec3(1.0), lane_air_place(from_eye)).x;
+	vec3 haze = fog_lit(env_haze.rgb, from_eye) * lane;
 	// metres to the nearest line along each axis
 	mediump vec2 to_line = abs(fract(world.xz / SPACING + 0.5) - 0.5) * SPACING;
 	vec2 px = fwidth(world.xz);
@@ -105,7 +113,11 @@ void fragment() {
 	line *= mix(1.0 - smoothstep(LINE_FADE_START, LINE_FADE_END, away), 1.0, run);
 	vec3 line_col = mix(haze, vec3(max(env_haze.r, max(env_haze.g, env_haze.b))), LINE_DESATURATE);
 	vec3 near = mix(haze * GROUND_SHADE, line_col * (LINE_GAIN * (1.0 + RUN_GAIN * run)) + cut_wave_light(world) * CUT_WAVE_GAIN, line);
-	ALBEDO = mix(haze * HORIZON_HAZE, near, fade) * (1.0 - HILL_SHADE * hill);
+	vec3 d = normalize(from_eye);
+	vec2 at = vec2(d.x / (abs(d.x) + abs(d.z)), d.y);
+	float layers = vapour(at * LAYER_SCALE.xy + TIME * LAYER_DRIFT.xy, at * LAYER_SCALE.zw + TIME * LAYER_DRIFT.zw,
+			LAYER_SHARE * (1.0 - fade) * lane);
+	ALBEDO = mix(haze * (HORIZON_HAZE * layers), near, fade) * (1.0 - HILL_SHADE * hill);
 	ALBEDO = mix(ALBEDO, haze * HEIGHT_FOG_GLOW, ground_fog);
 	ALBEDO = fog_dither(fog_result(ALBEDO, VERTEX), FRAGCOORD.xy);
 }
