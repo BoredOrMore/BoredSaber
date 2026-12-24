@@ -119,6 +119,8 @@ uniform float seam_width = 1.2;
 uniform vec3 seam_dish = vec3(250.0, 16.43, 0.0714);
 const float SEAM_REACH = 1.0;
 const float SEAM_ORDER_SLACK = 0.001;
+// near the rim every second ring has no strip (PulseVoid.has_seam)
+const float SEAM_THIN = 4.0;
 #endif
 
 #ifdef METAL
@@ -195,7 +197,7 @@ const float RUN_WIDTH = 0.18;
 uniform vec4 beacon_left = vec4(0.0, 0.0, 0.0, 1.0);
 uniform vec4 beacon_right = vec4(0.0, 0.0, 0.0, 1.0);
 const float BEACON_CARRY = 70.0;
-const float BEACON_WASH = 2.2;
+const float BEACON_WASH = 1.0;
 const float BEACON_FIRST = 0.349;
 const float BEACON_STEP = 0.436;
 const vec2 BEACON_END = vec2(1.3, 1.8);
@@ -459,9 +461,12 @@ void vertex() {
 	// 13. the panel's outer edge is at -z (PulseVoid._panel); its strips' order from the rim, as their custom data
 	seam_length = length(MODEL_MATRIX[2].xyz);
 	seam_at = (VERTEX.z + 0.5) * seam_length;
-	float order = floor((seam_dish.x - length(MODEL_MATRIX[3].xz)) / seam_dish.y) * seam_dish.z;
+	float ring = floor((seam_dish.x - length(MODEL_MATRIX[3].xz)) / seam_dish.y);
+	float order = ring * seam_dish.z;
 	vec2 turn = vec2(order, order + seam_dish.z);
 	seam_lit = max(step(turn, vec2(level + SEAM_ORDER_SLACK)), step(max(turn, vec2(0.01)), vec2(drop)));
+	vec2 rings = vec2(ring, ring + 1.0);
+	seam_lit *= max(step(vec2(SEAM_THIN), rings), step(mod(rings, 2.0), vec2(0.5)));
 #endif
 
 #ifdef ROOMS

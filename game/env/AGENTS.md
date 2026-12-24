@@ -117,6 +117,8 @@ Night City (canyon)
 Pulse Void (the giant receiving dish)
 - `PulseVoid.gd` (tool, `PulseVoid`): dish panels, feed cabin, four legs, rim girder and masts, props (glb models); seam strips (`seam_material`,
   `ArchStrip.gdshader`) lit rim-inward; `drop_beam` shown on the drop; `leg_floodlight`/`rim_beacon` place lasers.
+  `has_seam`: every second ring near the rim has no strip, so the lines close up down the dish; `SEAM_THIN` is the same in
+  `PulseVoid.gd` and `EnvSolid.gdshaderinc`.
 - `EnvSolidSeams.gdshader`: EnvSolid with `SEAMS` (layer 13), the dish panels (`panel_material`): the seam strips' light on
   the panels either side, given the same `light_color`, `level` and `drop` as the strips (`EventDriver._update_strips`); and `BEACONS`
   (layer 15): the left and right waving lasers' light in from the rim, each on its half of the dish (`EventDriver._wash`).

@@ -80,6 +80,9 @@ const FLOOD_ABOVE := 0.84
 const SEAM := Vector2(1.2, 0.3)
 const STATION := Vector3(0.0, 5.2, -256.0)
 const DROP_BEAM := Vector2(4.0, 800.0)
+## near the rim every second ring has no strip, so the lines draw closer together down the dish and its hollow reads (stage
+## review, 2026-12-24): how many rings in from the rim (EnvSolid layer 13 leaves the same ones dark: SEAM_THIN)
+const SEAM_THIN := 4
 
 var seam_material: ShaderMaterial
 ## the dish panels' material, lit by the seam strips: the same light_color, level and drop
@@ -220,6 +223,10 @@ static func _leg_top(k: int) -> Vector3:
 static func _leg_foot(k: int) -> Vector3:
 	return dish_point(LEG_REACH, deg_to_rad(45.0 + 90.0 * k))
 
+## True when the ring `from_rim` rings in from the rim (0 the outermost) has a seam strip.
+static func has_seam(from_rim: int) -> bool:
+	return from_rim >= SEAM_THIN or from_rim % 2 == 0
+
 ## The seam strips' MultiMesh: a strip on each panel's outer edge, custom data x its order from the rim (0 the rim: lit
 ## first as the show builds) and y the same (their turn on the drop, never quite 0); and the drop's beam, in the same light, shown only then
 ## (EventDriver: unlit it would be a dark line across the pulsar).
@@ -228,6 +235,8 @@ func _add_seams() -> void:
 	var data: Array[Color] = []
 	var span := TAU / DISH_SEGMENTS
 	for ring in DISH_RINGS:
+		if not has_seam(DISH_RINGS - 1 - ring):
+			continue
 		var r := lerpf(DISH_INNER, DISH_RADIUS, float(ring + 1) / DISH_RINGS)
 		for s in DISH_SEGMENTS:
 			var t := _panel(r - SEAM.x, r, span * (s + 0.5), span * 0.96, SEAM.y)
