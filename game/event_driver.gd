@@ -1262,9 +1262,9 @@ func turn_light_off(type: int) -> void:
 			right_waving_lasers_holder.visible = false
 			right_waving_lasers_material.set_shader_parameter(&"light_color", Color.BLACK)
 		EventInfo.TYPE_FLOOR_LIGHTS:
-			track_lights_holder.visible = false
-			track_lights_material.set_shader_parameter(&"light_color", Color.BLACK)
-			floor_material.albedo_color = Color.BLACK
+			var rest := _track_rest(_current_color(type))
+			track_lights_material.set_shader_parameter(&"light_color", rest)
+			floor_material.albedo_color = rest
 	
 func turn_light_on(type: int, color: Color) -> void:
 	_set_light_param(StringName("bg_%d_tint" % type), color)
@@ -1339,8 +1339,19 @@ func _current_color(type: int) -> Color:
 		_:
 			return floor_material.albedo_color
 
+## The track lights never go out (stage review, 2026-12-24): off, they keep TRACK_LIGHT_FLOOR of `color`, their last
+## colour, so a blackout never takes the lane away. Untuned.
+const TRACK_LIGHT_FLOOR := 0.1
+
+## The track lights' colour when off, after `color` (see TRACK_LIGHT_FLOOR).
+func _track_rest(color: Color) -> Color:
+	return Color.from_hsv(color.h, color.s, minf(color.v, 1.0) * TRACK_LIGHT_FLOOR)
+
 func fade_light(type: int, from: Color, to: Color, turn_off_after_fade: bool, trans_type: Tween.TransitionType, ease_type: Tween.EaseType) -> void:
 	stop_prev_tween(type)
+	var track_off := type == EventInfo.TYPE_FLOOR_LIGHTS and turn_off_after_fade
+	if track_off:
+		to = _track_rest(from)
 	
 	var group: Node3D
 	var material: Array[Material] = []
@@ -1376,7 +1387,7 @@ func fade_light(type: int, from: Color, to: Color, turn_off_after_fade: bool, tr
 	prev_tweeners[type] = tween
 	await tween.finished
 	if turn_off_after_fade:
-		group.visible = false
+		group.visible = track_off
 		tween.kill()
 		_on_Tween_tween_step(Color.BLACK, type)
 
