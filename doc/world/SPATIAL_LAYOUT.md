@@ -33,7 +33,7 @@ suite (`.claude/skills/rhythm-world-design/`).
   across (`BORE_RADIUS` 60, centre y 59), the track along its bottom. Ribs (`tunnel_rib.glb`, 2.4 x 3 m section) every
   25 m from z 25 to -600 (`RIB_STEP`, `RIB_NEAR`, `RIB_FAR`), 24 segments round; a lining (`tunnel_lining.glb`, 0.3 m)
   closes the bore between them; the parts under the floor are left out and a floor plate at y -0.3 reaches the lowest
-  lining panels. Main elements symmetric, props not.
+  lining panels; a dark plug closes the far end (`END_PLUG`). Main elements symmetric, props not.
 - Hanging scaffolds (`hanging_scaffold.glb`): six, at z -10 to -60 every 10 m (`FRAME_Z`), decks 40 x 3 m with their tops
   at y 20 (`SCAFFOLD_Y`) when in place, each on four cables (x ±16) up through the ceiling, a tool box on each deck
   in a different spot. They fly in from 75 m higher (`FLY`) as the show builds (far ones first, between 0.1 and 0.8 of
