@@ -104,6 +104,11 @@ const RAIL_X := 4.0
 const RAIL_TOP := 0.3
 const RAIL_WIDTH := 0.4
 const RAIL_Z := Vector2(2.0, -48.0)
+## The hall runs on behind the player to BEHIND_Z and closes there with a back wall BACK_WALL thick, up into the vault:
+## before, the first look round showed the void (stage review, 2026-12-24). In boxes of its own: the haze is worked out at
+## a box's corners, so one box from behind the player to the far end put the haze of its corners at the player's feet.
+const BEHIND_Z := 22.0
+const BACK_WALL := 1.0
 ## Machinery walls: a solid wall from x WALL_X.x to WALL_X.y, up to the vault's springline (WALL_TOP); a catwalk ledge along its inner face
 ## (a walkway along the machinery). Against the wall's face, the wall kit (tools/models/wall_kit.py,
 ## doc/assets/wall_kit): an I-beam column at every COLUMN_Z, and in each bay between (BAY_Z) a framed, louvered panel
@@ -200,6 +205,7 @@ func _ready() -> void:
 	for side in [-1.0, 1.0]:
 		_side(boxes, side)
 	_vault(boxes)
+	_behind(boxes)
 	for gear in LARGE_GEARS + SMALL_GEARS:
 		var axle_end := FOUNDATION.z
 		boxes.append(_box(Vector3(gear.x, gear.y, (gear.z + axle_end) * 0.5), Vector3(AXLE, AXLE, gear.z - axle_end)))
@@ -424,6 +430,19 @@ static func _vault(boxes: Array[Transform3D]) -> void:
 			boxes.append(_box(beam, Vector3(CORNER_BEAM, CORNER_BEAM, hall)))
 	for z in TRUSS_Z:
 		boxes.append(_box(Vector3(0.0, crown_y - RIB.x * 0.5, z), Vector3(crown_x * 2.0, RIB.x, RIB.y)))
+
+## Adds the hall behind the player (BEHIND_Z): its floor, walls, ledges, vault shell and back wall.
+static func _behind(boxes: Array[Transform3D]) -> void:
+	var crown_x := WALL_X.x - VAULT_RUN
+	var crown_y := WALL_TOP + VAULT_RUN
+	boxes.append(_span(Vector3(-FLOOR_X.y, -FLOOR_THICKNESS, BEHIND_Z), Vector3(FLOOR_X.y, -UNDER_TRACK, FLOOR_Z.x)))
+	boxes.append(_span(Vector3(-crown_x - VAULT_SHELL, crown_y, BEHIND_Z), Vector3(crown_x + VAULT_SHELL, crown_y + VAULT_SHELL, WALL_Z.x)))
+	for side in [-1.0, 1.0]:
+		boxes.append(_span(Vector3(side * WALL_X.x, -FLOOR_THICKNESS, BEHIND_Z), Vector3(side * WALL_X.y, WALL_TOP, WALL_Z.x)))
+		boxes.append(_span(Vector3(side * LEDGE_X, LEDGE_TOP - LEDGE_THICKNESS, BEHIND_Z), Vector3(side * WALL_X.x, LEDGE_TOP, WALL_Z.x)))
+		boxes.append(_slab(Vector3(side * WALL_X.x, WALL_TOP, 0.0), Vector3(side * crown_x, crown_y, 0.0), side, VAULT_SHELL, VAULT_SHELL,
+				BEHIND_Z - WALL_Z.x, (BEHIND_Z + WALL_Z.x) * 0.5))
+	boxes.append(_span(Vector3(-WALL_X.y, -FLOOR_THICKNESS, BEHIND_Z), Vector3(WALL_X.y, crown_y + VAULT_SHELL, BEHIND_Z + BACK_WALL)))
 
 ## A slab along the line from `a` to `b` (in x and y), `thickness` thick off the line on the side whose x sign is
 ## `toward` (away from the hall's middle for the shell, toward it for a rib), `extra` longer at each end so the joints
