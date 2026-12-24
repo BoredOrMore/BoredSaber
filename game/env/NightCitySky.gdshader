@@ -15,6 +15,8 @@ global uniform int debug_view;
 uniform sampler2D sharp_masks : filter_linear, repeat_disable;
 // r band of the back lasers, g glow over the city
 uniform sampler2D soft_masks : filter_linear, repeat_disable;
+// how much of the sky's own light shows: held back and dark before a drop (EventDriver.HOLD_LEVEL)
+uniform float hold = 1.0;
 uniform lowp vec4 bg_0_tint;
 uniform lowp vec4 bg_1_tint;
 uniform lowp vec4 bg_2_tint;
@@ -88,10 +90,10 @@ void fragment() {
 		}
 		// the windows behind the notes dim with the air there
 		ALBEDO = haze * (sharp.r * HAZE_SCALE)
-				+ (lane_air_lit(window_light, lane_at) * WINDOW_LIGHT + haze * WINDOW_HAZE) * (sharp.g * on * run)
-				+ bg_1_tint.rgb * (bg_1_intensity * sharp.a * RIM_SCALE)
-				+ bg_0_tint.rgb * (bg_0_intensity * soft.r * BAND_SCALE)
-				+ bg_4_tint.rgb * (bg_4_intensity * soft.g * GLOW_SCALE);
+				+ (lane_air_lit(window_light, lane_at) * WINDOW_LIGHT + haze * WINDOW_HAZE) * (sharp.g * on * run * hold)
+				+ bg_1_tint.rgb * (hold * bg_1_intensity * sharp.a * RIM_SCALE)
+				+ bg_0_tint.rgb * (hold * bg_0_intensity * soft.r * BAND_SCALE)
+				+ bg_4_tint.rgb * (hold * bg_4_intensity * soft.g * GLOW_SCALE);
 		ALBEDO = fog_dither(fog_result(ALBEDO, VERTEX), FRAGCOORD.xy);
 	}
 }

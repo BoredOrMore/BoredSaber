@@ -16,6 +16,8 @@ global uniform int debug_view;
 uniform sampler2D sharp_masks : filter_linear, repeat_disable;
 // r band of the back lasers, g side glow
 uniform sampler2D soft_masks : filter_linear, repeat_disable;
+// how much of the sky's own light shows: held back and dark before a drop, all but the sun (EventDriver.HOLD_LEVEL)
+uniform float hold = 1.0;
 uniform lowp vec4 bg_0_tint;
 uniform lowp vec4 bg_1_tint;
 uniform lowp vec4 bg_2_tint;
@@ -91,9 +93,9 @@ void fragment() {
 		mediump vec3 side_light = mix(bg_3_tint.rgb * bg_3_intensity, bg_2_tint.rgb * bg_2_intensity, step(0.5, UV.x));
 		ALBEDO = haze * (sharp.r * HAZE_SCALE)
 				+ sun(bg_4_tint.rgb, mix(SUN_FLOOR, 1.0, bg_4_intensity), sharp.g, (0.5 - UV.y) * 180.0)
-				+ lane_air_lit(traced(bg_1_tint.rgb, sharp.b), lane_at) * (bg_1_intensity * sharp.b * RING_SCALE * RING_GAIN)
-				+ bg_0_tint.rgb * (bg_0_intensity * soft.r * BAND_SCALE)
-				+ side_light * (soft.g * SIDE_SCALE);
+				+ lane_air_lit(traced(bg_1_tint.rgb, sharp.b), lane_at) * (hold * bg_1_intensity * sharp.b * RING_SCALE * RING_GAIN)
+				+ bg_0_tint.rgb * (hold * bg_0_intensity * soft.r * BAND_SCALE)
+				+ side_light * (hold * soft.g * SIDE_SCALE);
 		ALBEDO = fog_dither(fog_result(ALBEDO, VERTEX), FRAGCOORD.xy);
 	}
 }

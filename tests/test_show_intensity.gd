@@ -52,6 +52,8 @@ func _ready() -> void:
 	var nearing := EventDriver.build_up(drops, drop - window * 0.9, 120.0)
 	var arriving := EventDriver.build_up(drops, drop - window * 0.1, 120.0)
 	check(nearing > 0.0 and arriving > nearing, "the build-up rises toward the drop (%.2f then %.2f)" % [nearing, arriving])
+	check(EventDriver.drop_in(drops, drop - window * 1.5, 120.0) == INF, "no drop in sight far from it")
+	check(absf(EventDriver.drop_in(drops, drop - 0.7, 120.0) - 0.35) < 0.001, "the time left to the drop is exact between steps")
 	var none: Array[EventInfo] = []
 	check(EventDriver.intensity_curve(none, 120.0).is_empty(), "an empty map has no curve")
 
@@ -95,6 +97,7 @@ func _ready() -> void:
 	check_turn()
 	check_drops()
 	check_lights()
+	check_hold()
 	check_encore()
 	print("%d failure(s)" % failures)
 	get_tree().quit(1 if failures > 0 else 0)
@@ -157,6 +160,27 @@ func check_lights() -> void:
 		light = driver._glide(light, Color.BLUE, dt)
 		mixed = mixed or minf(light.r, light.b) > 0.01
 	check(light.b > 0.6 and not mixed, "0.4 s after red the air is mostly blue (%.2f), never purple" % light.b)
+	driver.free()
+
+## Before a drop the stage saves its light (EventDriver.HOLD_LEVEL), goes dark right before it, and has it all back soon after.
+func check_hold() -> void:
+	var driver := (load("res://game/event_driver.tscn") as PackedScene).instantiate() as EventDriver
+	add_child(driver)
+	driver._drops.resize(96)
+	for i in range(64, 96):
+		driver._drops[i] = 1
+	driver._intensity_curve.resize(96)
+	driver._show_bpm = 120.0
+	var dt := 1.0 / 72.0
+	var at := func(beat: float) -> float:
+		while driver.show_beat < beat:
+			driver.show_beat += dt * 2.0
+			driver._update_show(dt)
+		return driver._hold * driver._hush
+	check(at.call(15.0) == 1.0, "far from a drop nothing is held back")
+	check(absf(at.call(30.0) - EventDriver.HOLD_LEVEL) < 0.01, "a second before the drop the wide light is held")
+	check(at.call(31.9) == 0.0, "right before the drop it is dark")
+	check(at.call(32.8) == 1.0, "0.4 s into the drop all of it is back")
 	driver.free()
 
 ## The first drop never shows what the stage saves for the second (EventDriver.ENCORE_FROM); from the second on it eases

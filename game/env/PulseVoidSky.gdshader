@@ -14,6 +14,8 @@ global uniform vec4 env_haze;
 #include "res://game/env/vapour.gdshaderinc"
 // DebugView.SKY draws the sky plain black
 global uniform int debug_view;
+// how much of the sky's own light shows: held back and dark before a drop (EventDriver.HOLD_LEVEL)
+uniform float hold = 1.0;
 uniform lowp vec4 bg_1_tint;
 uniform lowp vec4 bg_2_tint;
 uniform lowp vec4 bg_3_tint;
@@ -82,8 +84,8 @@ void fragment() {
 		}
 		sky += (clear * streaks) * core_light.rgb * CORE_STRENGTH * exp(-off_axis / CORE_WIDTH - abs(d.y) * CORE_FLATNESS);
 		sky += clear * halo_light.rgb * HALO_STRENGTH * exp(-off_axis / HALO_WIDTH);
-		sky += bg_1_tint.rgb * bg_1_intensity * BAND_STRENGTH * exp(-abs(d.y) * BAND_SHARPNESS);
-		float side_fade = exp(-off_axis) * SIDE_STRENGTH;
+		sky += bg_1_tint.rgb * bg_1_intensity * hold * BAND_STRENGTH * exp(-abs(d.y) * BAND_SHARPNESS);
+		float side_fade = exp(-off_axis) * SIDE_STRENGTH * hold;
 		sky += bg_2_tint.rgb * bg_2_intensity * smoothstep(0.2, 1.0, -d.x) * side_fade;
 		sky += bg_3_tint.rgb * bg_3_intensity * smoothstep(0.2, 1.0, d.x) * side_fade;
 		ALBEDO = sky;

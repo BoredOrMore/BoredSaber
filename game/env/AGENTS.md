@@ -48,7 +48,9 @@ Read the root `AGENTS.md` first ("Light", "Colour rules", "Pico 4 constraints").
   heads (`diagonal_lasers`) toward a point over the player and pans them, per stage in `SWEEPS` (every stage with beams;
   Night City's high heads only). `_encore`: what a stage saves for a song's second drop on (`ENCORE_FROM`, `drop_number`;
   a different thing on each stage): fans (`ENCORE_FANS`, in `_update_sweep`) or light that runs (`_show_encore`,
-  `_encore_pass`; Monolith's in `_update_monolith`).
+  `_encore_pass`; Monolith's in `_update_monolith`). `_update_hold`: the big areas (haze, washes, the skies' own lights by
+  their `hold`) ease to `HOLD_LEVEL` before a drop, and with the stage's strips go dark for its last `HUSH_SECONDS`
+  (`drop_in`), so the drop lands from black; the map's own beams, the lane's edges and Neon Grid's sun stay.
 - Result moment: `result_mood(failed)` (from `BeepSaber_Game` at a fail and at a clear): a fail kills the lights and
   fades the danger colour into `result_air`, a clear a warm air and two spark bursts (`CLEAR_SPARK_PLACES`); fades in
   over 1 s, holds `RESULT_HOLD_SECONDS`, eases out (root `AGENTS.md`, Colour rules' exception). `stage_capture --result`.
