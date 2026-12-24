@@ -176,6 +176,19 @@ func _ready() -> void:
 	profiles._ask_delete(Settings.players[1].name)
 	await _settle()
 	_check_layout(profiles, "who's playing, six players, one asking to delete")
+	# "Not you?" on the score screen: typing who played, with all six players taken
+	profiles._ask_delete("")
+	profiles.start_naming_record()
+	profiles._on_name_entered("Someone new")
+	await _settle()
+	_check_layout(profiles, "who's playing, naming a run, six players")
+	check(profiles._typing and profiles._note.text == ProfilesPanel.FULL_PICK_TEXT % Settings.MAX_PLAYERS,
+		"naming a run with six players: a new name says why and keeps the keyboard open (got %s)" % profiles._note.text)
+	var closed := [false]
+	profiles.close_requested.connect(func() -> void: closed[0] = true)
+	profiles._on_name_entered(" " + (Settings.players[2].name as String).to_upper())
+	check(closed[0] and not profiles._typing and Settings.player_name == Settings.players[2].name,
+		"naming a run: typing a player's own name picks them and closes (current %s)" % Settings.player_name)
 
 	profiles.queue_free()
 

@@ -1,7 +1,8 @@
 extends Panel
 class_name ProfilesPanel
 ## "Who's playing?": picks, adds, renames and deletes the players in Settings.players. Opened from the player
-## button beside the song menu's gear; names are typed on the shared keyboard.
+## button beside the song menu's gear, or from "Not you?" on the score screen with the keyboard already open to type
+## who played (start_naming_record); names are typed on the shared keyboard.
 
 ## The player asked to close the panel (Close, or a player was picked).
 signal close_requested()
@@ -19,6 +20,8 @@ const ADD_TEXT := "Add player"
 const FULL_TEXT := "%d players max"
 const NAME_PROMPT := "Type the new player's name"
 const RENAME_PROMPT := "Type a new name for %s"
+const FULL_PICK_TEXT := "%d players max: pick one, or delete one first"
+const RECORD_PROMPT := "Who played? Type a name, or pick one"
 
 @onready var _rows := $Margin/VBox/Rows as VBoxContainer
 @onready var _note := $Margin/VBox/Note as Label
@@ -27,6 +30,9 @@ const RENAME_PROMPT := "Type a new name for %s"
 ## The keyboard is open for this panel: adding a player, or renaming _renaming.
 var _typing := false
 var _renaming := ""
+## The keyboard is open to name who played the run on the score screen: a player's row can still be picked, a
+## player's own name picks them, and the panel closes once a name is entered.
+var _naming_record := false
 ## The player whose row asks to confirm deleting them, or "".
 var _deleting := ""
 
@@ -73,7 +79,7 @@ func _make_row(player: Dictionary) -> HBoxContainer:
 	var pick := Button.new()
 	pick.text = "%s · %s" % [player_name, _records_text(count)]
 	pick.icon = CHECK_ICON if current else null
-	pick.disabled = _typing
+	pick.disabled = _typing and not _naming_record
 	pick.pressed.connect(_pick.bind(player_name))
 	pick.toggle_mode = true
 	pick.set_pressed_no_signal(current)
@@ -107,6 +113,7 @@ static func _records_text(count: int) -> String:
 
 ## Makes the player current and closes the panel.
 func _pick(player_name: String) -> void:
+	_stop_typing()
 	if player_name != Settings.player_name:
 		Settings.switch_player(player_name)
 	close_requested.emit()
@@ -121,6 +128,12 @@ func _delete(player_name: String) -> void:
 	_deleting = ""
 	Settings.delete_player(player_name)
 	refresh()
+
+## Opens the keyboard to type who played the run on the score screen.
+func start_naming_record() -> void:
+	_naming_record = true
+	_start_typing("")
+	_note.text = RECORD_PROMPT
 
 ## Opens the keyboard to rename player_name, or to name a new player when it is "".
 func _start_typing(player_name: String) -> void:
@@ -140,7 +153,12 @@ func _start_typing(player_name: String) -> void:
 func _on_name_entered(text: String = "") -> void:
 	if not _typing:
 		return
+	if _naming_record and not Settings.find_player(text).is_empty():
+		_pick(Settings.find_player(text).name)
+		return
 	var problem := Settings.player_name_problem(text, _renaming)
+	if not problem and not _renaming and Settings.players.size() >= Settings.MAX_PLAYERS:
+		problem = FULL_PICK_TEXT % Settings.MAX_PLAYERS
 	if problem:
 		_note.text = problem
 		keyboard.visible = true
@@ -152,6 +170,10 @@ func _on_name_entered(text: String = "") -> void:
 		Settings.rename_player(old_name, text)
 	else:
 		Settings.add_player(text)
+	if _naming_record:
+		_stop_typing()
+		close_requested.emit()
+		return
 	_stop_typing()
 
 ## Closes the keyboard and gives the rows back.
@@ -159,6 +181,7 @@ func _stop_typing() -> void:
 	if not _typing:
 		return
 	_typing = false
+	_naming_record = false
 	keyboard.visible = false
 	refresh()
 

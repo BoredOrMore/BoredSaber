@@ -1516,8 +1516,9 @@ func _open_profiles() -> void:
 	main_menu.disable_collision = true
 	_update_slash_block()
 
-## "Not you?" on the score screen (owner, 2026-10-28): "Who's playing?" opens in its place; whoever is picked (or added)
-## when it closes becomes the current player and gets this run's record (_close_profiles). A better record that player
+## "Not you?" on the score screen (owner, 2026-10-28): "Who's playing?" opens in its place, with the keyboard already
+## open to type who played (owner, 2026-12-24: names are typed after playing); whoever is typed, picked or added when
+## it closes becomes the current player and gets this run's record (_close_profiles). A better record that player
 ## already has on the map stays too: the table keeps both rows.
 var _naming_record := false
 
@@ -1527,6 +1528,7 @@ func _change_record_player() -> void:
 	endscore._hide()
 	highscore_canvas._hide()
 	_open_profiles()
+	profiles_panel.start_naming_record()
 
 ## Closes "Who's playing?" and shows the (maybe new) current player's records in the menu, or, opened from the score
 ## screen, moves this run's record to them.
