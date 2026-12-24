@@ -36,6 +36,10 @@ varying float inner_face;
 // metres up the slab
 varying float height;
 
+// the lighting runs round from straight ahead to this far either side (radians, 60 deg), everything beyond lit with
+// the last: round to behind, the build-up played out where the player can't see it (stage review, 2026-12-24)
+const float VIEW_REACH = 1.0471976;
+
 void vertex() {
 	across = VERTEX.x * 2.0;
 	height = (VERTEX.y + 0.5) * slab_height;
@@ -44,9 +48,9 @@ void vertex() {
 	// own strip
 	vec3 centre = (MODEL_MATRIX * vec4(slab_width > 0.0 ? sign(VERTEX.x) * 0.5 : 0.0, 0.0, 0.0, 1.0)).xyz;
 	color = track_xz(centre).x < 0.0 ? left_color.rgb : right_color.rgb;
-	// its place round the ring, 0 straight ahead (-z) to 1 behind on either side, from the player's standing point;
+	// its place round the ring, 0 straight ahead (-z) to 1 at VIEW_REACH and beyond, from the player's standing point;
 	// the slab behind is full at lit 1
-	float around = abs(atan(centre.x, TRACK_PIVOT_Z - centre.z)) / 3.14159265359;
+	float around = min(abs(atan(centre.x, TRACK_PIVOT_Z - centre.z)) / VIEW_REACH, 1.0);
 	color *= clamp((lit * (1.0 + 1.0 / SIDE_SLABS) - around) * SIDE_SLABS, 0.0, 1.0);
 }
 
