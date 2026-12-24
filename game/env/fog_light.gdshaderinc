@@ -23,6 +23,10 @@ const vec2 LANE_AIR_REACH = vec2(0.45, 0.32);
 const float LANE_AIR_RISE = 0.04;
 // the dither on (1) or off (0); the benchmark's fog mode turns it off to measure it (Benchmark.gd)
 global uniform float fog_dither_on;
+// up to this the haze is what it keeps with no light on (EventDriver.HAZE_BASE's brightest channel), and how much of the
+// grey in the light on top of it haze_hue takes out. Untuned.
+const float HAZE_UNLIT = 0.02;
+const float HAZE_GREY_OUT = 0.6;
 // how much the scatter leans forward (0 even, toward 1 a tight glow round the light)
 const float FOG_PHASE_G = 0.55;
 
@@ -38,6 +42,15 @@ vec3 fog_lit(vec3 haze, vec3 dir) {
 	// normalised so that air lit evenly from all round would be 1
 	float phase = (1.0 - g * g) / (d * sqrt(d));
 	return haze * max(1.0 + fog_key.w * (phase - 1.0), 0.0);
+}
+
+// The haze's colour `haze`, as bright but purer in hue, for large faces that would read as grey sheets in it (owner,
+// 2026-12-25). Only the lights' share takes a hue: with no light on it stays a plain grey, so the darks aren't toned.
+vec3 haze_hue(vec3 haze) {
+	const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+	vec3 lit = max(haze - vec3(HAZE_UNLIT), vec3(0.0));
+	vec3 pure = lit - HAZE_GREY_OUT * min(lit.r, min(lit.g, lit.b));
+	return vec3(dot(min(haze, vec3(HAZE_UNLIT)), LUMA)) + pure * (dot(lit, LUMA) / max(dot(pure, LUMA), 0.0001));
 }
 
 // `color` seen through the result moment's air, at `view` (the fragment's view-space position, VERTEX).

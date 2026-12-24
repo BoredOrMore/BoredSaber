@@ -73,8 +73,8 @@ Plain boxes in `MetalFactoryRig.gd`, every size a named constant there; detail m
   no sky shows overhead (underground). Ribs (0.6 m) follow the outline every 8 m from z 0 to -64 and beams run the hall's
   length at the four corner lines (MetalFactoryRig._vault); nothing spans the hall below the vault. Floor, walls, ledges
   and vault run on behind the player to z 22 (`BEHIND_Z`), closed by a back wall.
-- The hall's faces take 0.3 of the lights' spill (`MetalFactoryRig.LIGHT_SPILL`, EnvSolid `light_spill`), so the
-  big walls and ceiling stay near black (eye capture, lights on: wall luma 39 → 29 of 255; lights off 24).
+- The hall's faces are near black themselves (`MetalFactoryRig.HALL_GREY`) and take 0.55 of the lights' spill
+  (`LIGHT_SPILL`, EnvSolid `light_spill`), so their colour is the lights' and the air's (owner, 2026-12-25: too grey).
 - Drive gears at the far end, facing the player (`drive_gear_large/small.glb`): root radius 10 (22.4 m across the
   teeth) at x ±17, y 2, z -58 (half in the walls' end piers); root radius 7.5 (17.4 m across) at x ±9, y -6, z -62 in
   the pit (top about y 2.7). Axles into the piers and foundation. The view straight
@@ -118,7 +118,7 @@ Plain boxes in `HengeRig.gd`, every size a named constant there; for 90 and 360 
   cloud.
 - Lights: drawn on the slab's face (edges 3 m, seams 1.5 m every 90 m, slit 2 m); beam fixtures along a
   ledge 150 m up (y +70, above the clouds), 2 m in front of the face.
-- Sky: black, a neutral glow low on the horizon behind the slab and a fainter one all round behind the ridges.
+- Sky: black, a glow in the haze's colour low on the horizon behind the slab and a fainter one all round behind the ridges.
 - Note corridor: within 320 m in any direction nothing rises above y -5 but the platform itself; the notes' 300 m
   fly-in is clear.
 

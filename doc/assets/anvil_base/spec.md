@@ -10,7 +10,7 @@
   The die's top is where the hammer's 2.2 m face lands (`MetalFactoryRig.ANVIL_TOP`), 0.1 m of die showing round it.
 - Silhouette landmarks / required features: stepped block (plinth, body, die) that reads as a heavy base under the hammer;
   a shelf corner free for the laser fixture (inset 0.3 m from both edges, clear of the die and the hammer).
-- Materials / palette / emission: dark metal, the hall's EnvSolid material (light_spill 0.3); occlusion baked into
+- Materials / palette / emission: dark metal, the hall's EnvSolid material (`HALL_GREY`, `LIGHT_SPILL`); occlusion baked into
   vertex colour red for the shader that will read it. Strike light comes with the slam effect later.
 - Collision or hitbox requirements: none.
 - Geometry / texture / material budgets: 68 triangles (plan ~80); 10 copies in one MultiMesh = 680; no textures.

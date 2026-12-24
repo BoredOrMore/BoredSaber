@@ -190,8 +190,8 @@ the Auto pool; BLOCKOUT 2026-10-31; cloud sea and hills from GPT, owner 2026-11-
 - `MonolithFloor.gdshader`: the valley and pillar: dark ground with a neutral `BASE`, the horizon's glow on the far
   ground toward the slab, steep faces darker than treads (slope from screen derivatives, no normals), the slab's shadow
   falling toward the player as a widening wedge. `MonolithSky.gdshader`:
-  black with a neutral horizon glow behind the slab (`SLAB_DIR` must match `MonolithRig.SLAB_YAW`; no `bg_<type>`) and
-  a fainter neutral one all round so the hills stand as silhouettes.
+  black with a horizon glow in the haze's colour behind the slab (`SLAB_DIR` must match `MonolithRig.SLAB_YAW`; no
+  `bg_<type>`) and a fainter one all round in its hue (`haze_hue`) so the hills stand as silhouettes.
 
 Mixed reality's portals (the room scan was dropped, Bored 2026-11-19: the portal floats ahead; the code that places
 them and sets the mask: `game/scripts/MixedReality.gd`, `MRPortal.gd`)
@@ -280,7 +280,8 @@ Shared scenery
   and as a sunset sky on Henge, so those keep a share. Untuned, cost estimated only.
 - `fog_light.gdshaderinc`: haze in-scattering toward the stage key light (`fog_key`) plus 8-bit dither
   (`fog_dither_on`), `lane_air_lit` (the air lit from the sides: haze thins toward where notes come from, `lane_air`, so notes
-  read against dark without a sheet; only the haze's own light, never the sun, lamps or structure; owner, 2026-12-23), and `fog_result` (the result moment's air, `result_air`, by distance from the eye); included by every
+  read against dark without a sheet; only the haze's own light, never the sun, lamps or structure; owner, 2026-12-23), `haze_hue`
+  (the haze as bright but purer in hue, for large faces; plain grey with no light on), and `fog_result` (the result moment's air, `result_air`, by distance from the eye); included by every
   scenery, sky and track shader, which pass their colour through `fog_dither(fog_result(colour, VERTEX), FRAGCOORD.xy)`.
 - `TrackDeck.gd` (`TrackDeck`): opaque deck (top y 0), curbs housing the thin edge light strips (`STRIP_*`), platform frame, end stops;
   runs to `FAR_Z` -150 (`FAR_Z_BY_STAGE`), fades into haze. `layout(lane_width)` for Wide modifiers; `set_stage` skin.
@@ -344,7 +345,9 @@ Loading
 - Unshaded, faked lighting only: no `Light3D`, shadows, volumetric fog, glow/bloom or screen reads (copy per eye on
   Pico). Compatibility renderer: no Vulkan-only shader features. Non-HDR, so brighten toward white, never past 1.
 - Brightness order: notes/sabers > walls/bombs > fixtures > beams in haze > scenery > sky. Scenery stays dark and
-  desaturated (`LIGHT_SPILL` 0.3 on Night City/Metal Factory for this), shadows black, no colour toning.
+  desaturated (`LIGHT_SPILL` 0.3 on Night City for this), shadows black, no colour toning. A large face gets its colour
+  from the light and the air, not from a grey of its own, or the stage reads grey when the lights are weak (owner,
+  2026-12-25: Metal Factory's `HALL_GREY`, Monolith's `LIT_TONE` and `haze_hue`).
 - Colours: note colours, danger, neutrals only; scenery takes light colour from `env_light`/group colours, never a
   new hard-coded `Color`. The air in a song is coloured (`EventDriver._update_haze`): brightness per
   stage (`AIR_LIGHT`, a new stage adds its line), dimmer toward the lane by `LANE_AIR` (`_update_lane_air`), hue of the first lit group (`_one_hue_air`), changes through `_glide`.

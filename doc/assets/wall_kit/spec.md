@@ -19,7 +19,7 @@
     z -4 to -52; machines tall and low in turn; the right wall's pieces turned half round.
 - Silhouette landmarks / required features: vertical rhythm of columns, horizontal louvers and pipes, machine masses
   at the floor.
-- Materials / palette / emission: the hall's EnvSolid material (light_spill 0.3); occlusion baked into vertex colour red.
+- Materials / palette / emission: the hall's EnvSolid material (`HALL_GREY`, `LIGHT_SPILL`); occlusion baked into vertex colour red.
 - Collision or hitbox requirements: none.
 - Geometry / texture / material budgets: column 48, panel 108, pipes 72, machine 100 each (plan ~150 a piece); in the
   hall 16 columns, 14 panels, 14 pipe runs, 14 machines = 4,712 triangles in five MultiMeshes; no textures.

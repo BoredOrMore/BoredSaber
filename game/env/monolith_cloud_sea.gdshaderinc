@@ -16,14 +16,15 @@ uniform mat4 mcloud_world_to_local;
 // the sea reaches this far from its centre (metres; the GLB's outer edge)
 const float SEA_RADIUS = 980.0;
 // the clouds' colour in the baked shadows and in full light: a grey (x) plus a share of the haze's colour (y), so the
-// form shows as light against dark, and the light on it is the air's
+// form shows as light against dark, and the light on it is the air's: hardly any grey of its own, or the sea reads grey
+// whatever the lights' colour (owner, 2026-12-25; the grey was 0.035)
 const vec2 SHADE_TONE = vec2(0.003, 0.03);
-const vec2 LIT_TONE = vec2(0.035, 1.5);
+const vec2 LIT_TONE = vec2(0.008, 2.1);
 // with distance (FAR_FROM to SEA_RADIUS metres from the centre) the tone goes FAR_SHARE of the way to the haze plus
 // FAR_LIFT
 const float FAR_FROM = 80.0;
 const float FAR_SHARE = 0.45;
-const float FAR_LIFT = 0.046;
+const float FAR_LIFT = 0.01;
 // The brighter the air, the more of the sea's light is held back (owner, 2026-12-25: darker clouds, so the notes stand out):
 // its crests stay under a note's face (about 0.045 relative luminance) at a song's brightest, and a quiet part keeps most of
 // its light. The whole sea by one amount, so its form keeps its contrast. Untuned.
@@ -72,6 +73,7 @@ vec3 mcloud_slab_glow(vec3 world) {
 // The sea's tone where it gets `light` (0 in the baked shadows to 1), `far` off (mcloud_far), with the slab's light on it
 // (`glow`, mcloud_slab_glow).
 vec3 mcloud_tone(vec3 haze, float light, float far, float lane, vec3 glow) {
+	haze = haze_hue(haze);
 	vec3 value = mix(vec3(SHADE_TONE.x) + haze * SHADE_TONE.y, vec3(LIT_TONE.x) + haze * LIT_TONE.y, light);
 	return (mix(value, haze + vec3(FAR_LIFT), far * FAR_SHARE) + glow * mix(FOOT_SHADE, 1.0, light)) * lane;
 }

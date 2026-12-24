@@ -22,10 +22,11 @@ const VENT_GLOW_SECONDS := 0.5
 ## still shows a hall (stage review, 2026-12-24; untuned)
 const VENT_REST := 0.09
 const VENT_GLOW_PARAMS: Array[StringName] = [&"vent_upper_glow", &"vent_left_glow", &"vent_right_glow"]
-## How much of the lights' colour the hall's faces take (EnvSolid light_spill, 1 elsewhere): at 1 the big wall and
-## ceiling faces turned toward the track read as grey sheets (luma about 39 of 255 in the eye capture with the lights
-## on), against "blacks stay black" (doc/world/VISUAL_STYLE.md). Untuned.
-const LIGHT_SPILL := 0.3
+## The hall's own grey (EnvSolid albedo, 0.094 elsewhere) and how much of the lights' colour its faces take (light_spill, 1
+## elsewhere): near black with no light on them, so their colour is the lights' and the air's, as in Beat Saber (owner,
+## 2026-12-25: the stage read too grey; the floor showed the grey whenever the lights were weak). Untuned.
+const HALL_GREY := Color(0.035, 0.035, 0.035)
+const LIGHT_SPILL := 0.55
 ## how much of their light the side walls keep at the floor, and walls and vault at the hall's far end (EnvSolid layer 17)
 const HALL_SHADE := Vector2(0.3, 0.35)
 ## the metal pieces' sheen (EnvSolid layer 8, the matcap made by tools/make_matcap.py); the same for the track's edges here
@@ -262,6 +263,7 @@ func _ready() -> void:
 		Vector3(FOUNDATION.x * 2.0, -FOUNDATION.y, FOUNDATION.z - FOUNDATION.w)))
 	var material := ShaderMaterial.new()
 	material.shader = ENV_SOLID
+	material.set_shader_parameter(&"albedo", HALL_GREY)
 	material.set_shader_parameter(&"light_spill", LIGHT_SPILL)
 	material.set_shader_parameter(&"hall_shade", HALL_SHADE)
 	# the metal pieces (pistons, anvils, gears) get the metal sheen (EnvSolid layer 8); walls and plain boxes don't
