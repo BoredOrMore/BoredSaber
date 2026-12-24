@@ -23,7 +23,8 @@ constraints apply here unchanged.
   (`_take_preload`, waiting if still reading). Nothing on the main thread waits for the read of a song scrolled past:
   each step through the list froze for the last song's read (owner, 2026-10-29). What an earlier read left is emptied by
   the next read's worker (`_stale_songs`): freeing a big map on the main thread held up the pick.
-- Start: menu signal `start_map` -> `start_map(info, difficulty)` (from the menu or a restart behind a black fade, `START_*`) ->
+- Start: menu signal `start_map` -> `start_map(info, difficulty)` (from the menu or a restart behind a black fade, `START_*`,
+  which stays until the frames run smoothly, `_until_smooth`) ->
   `_start_map` -> `Map.load_beatmap()` (threaded
   parsers fill `note_stack`, `bomb_stack`, `obstacle_stack`, `arc_stack`, `chain_stack`,
   `event_stack`, reversed so `pop_back()` is the next item) -> colours, song stream, `lead_in`,
@@ -47,7 +48,8 @@ constraints apply here unchanged.
 - Walls: `PlayerHead` `area_entered/exited` (group `wall`) -> `_in_wall`, `Scoreboard.enter_wall()`
   / `exit_wall()`; `_check_and_update_saber()` keeps calling `enter_wall()` while walled.
 - Stage switch: a pick in the song menu (`Settings.environment`) goes through `_switch_stage_in_black` (fade down
-  `STAGE_FADE_SECONDS`, `_apply_environment`, hold `STAGE_HOLD_SECONDS`, fade up; the fade is `ResultMoment`'s quad);
+  `STAGE_FADE_SECONDS`, `_apply_environment`, hold `STAGE_HOLD_SECONDS` and `_until_smooth`, fade up; the fade is
+  `ResultMoment`'s quad);
   elsewhere `_apply_environment` at once, and `start_map` sets the song's stage.
 - Practice (owner, 2026-10-30, redesigned the same day): `start_practice(info, difficulty, start, speed)` sets
   `Map.practice`, `practice_start` (song seconds) and `practice_speed` (percent, 50-200; `Map.speed_percent()`

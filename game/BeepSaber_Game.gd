@@ -170,7 +170,7 @@ var _fail_filter := AudioEffectLowPassFilter.new()
 ## A stage picked in the song menu changes behind a short black fade (owner, 2026-10-28, option "ข"): down over
 ## STAGE_FADE_SECONDS, the switch, STAGE_HOLD_SECONDS black while the new stage's first frames draw (on the Pico a
 ## switch stalls about 70 ms at 0.08 s and 110 ms at about 0.2 s, then two to four 28-40 ms frames to about 0.4 s,
-## first pass or not; stages bench on 4f3f006, 2026-10-28), then back up.
+## first pass or not; stages bench on 4f3f006, 2026-10-28) and until they run smoothly (_until_smooth), then back up.
 const STAGE_FADE_SECONDS := 0.15
 const STAGE_HOLD_SECONDS := 0.35
 var _stage_switching := false
@@ -212,12 +212,19 @@ var _start_timing: StartTiming
 ## (reading the map 10, parsing it 31-37, loading the song 22-27) and the next frame 30-40 ms (cuts bench, d23b0c6).
 ## So the picked difficulty's map file and song are read on a worker thread as soon as they're picked (_preload), and
 ## the rest runs behind a short black fade: START_FADE_SECONDS down, the start, START_HOLD_SECONDS while its first
-## frames draw, back up.
+## frames draw and until they run smoothly (_until_smooth), back up.
 ## The fade waits START_SPARK_SECONDS first, so the play block's cut (its sparks and halves) shows before the black
 ## (owner, 2026-10-28).
 const START_SPARK_SECONDS := 0.3
 const START_FADE_SECONDS := 0.15
 const START_HOLD_SECONDS := 0.2
+## A fixed hold was too short whenever a stage's shaders were new to the headset (frames up to 1.6 s, headset log
+## 2026-12-24), so the black stays until SMOOTH_FRAMES frames in a row took less than SMOOTH_FRAME_SECONDS (two
+## refreshes at 72 Hz, with room for jitter), but no longer than SMOOTH_WAIT_SECONDS: the song's lead-in runs meanwhile
+## (LEAD_IN_MIN_SECONDS).
+const SMOOTH_FRAMES := 5
+const SMOOTH_FRAME_SECONDS := 0.03
+const SMOOTH_WAIT_SECONDS := 1.5
 ## Seconds a difficulty must stay picked before _preload reads it, so scrolling through the song list doesn't read
 ## every song it passes (owner, 2026-10-29: scrolling the list froze while each step waited for the last song's read).
 const PRELOAD_DELAY_SECONDS := 0.25
@@ -308,7 +315,19 @@ func start_map(info: MapInfo, map_difficulty: DifficultyInfo, restart := false) 
 	_start_map(info, map_difficulty)
 	if faded:
 		await get_tree().create_timer(START_HOLD_SECONDS).timeout
+		await _until_smooth()
 		_result_moment.fade_in(START_FADE_SECONDS)
+
+## Waits until the view runs smoothly (SMOOTH_FRAMES), at most SMOOTH_WAIT_SECONDS.
+func _until_smooth() -> void:
+	var began := Time.get_ticks_usec()
+	var before := began
+	var smooth := 0
+	while smooth < SMOOTH_FRAMES and before - began < SMOOTH_WAIT_SECONDS * 1e6:
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		smooth = smooth + 1 if now - before < SMOOTH_FRAME_SECONDS * 1e6 else 0
+		before = now
 
 ## Practises the map from `start` song seconds at `speed` percent (Map.practice): no fail, no record.
 func start_practice(info: MapInfo, map_difficulty: DifficultyInfo, start: float, speed: int) -> void:
@@ -1222,6 +1241,7 @@ func _switch_stage_in_black() -> void:
 	while event_driver.environment != EventDriver.pick_environment(Map.current_info):
 		_apply_environment()
 		await get_tree().create_timer(STAGE_HOLD_SECONDS).timeout
+		await _until_smooth()
 	_stage_switching = false
 	_result_moment.fade_in(STAGE_FADE_SECONDS)
 
