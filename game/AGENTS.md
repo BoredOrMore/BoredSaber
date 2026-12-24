@@ -21,7 +21,8 @@ constraints apply here unchanged.
 - Preload: the menu's `difficulty_changed` -> `_preload` reads the picked difficulty's map file and song on a
   `WorkerThreadPool` task (`_read_song`) once it stayed picked `PRELOAD_DELAY_SECONDS`; `_start_map` takes them
   (`_take_preload`, waiting if still reading). Nothing on the main thread waits for the read of a song scrolled past:
-  each step through the list froze for the last song's read (owner, 2026-10-29).
+  each step through the list froze for the last song's read (owner, 2026-10-29). What an earlier read left is emptied by
+  the next read's worker (`_stale_songs`): freeing a big map on the main thread held up the pick.
 - Start: menu signal `start_map` -> `start_map(info, difficulty)` (from the menu or a restart behind a black fade, `START_*`) ->
   `_start_map` -> `Map.load_beatmap()` (threaded
   parsers fill `note_stack`, `bomb_stack`, `obstacle_stack`, `arc_stack`, `chain_stack`,

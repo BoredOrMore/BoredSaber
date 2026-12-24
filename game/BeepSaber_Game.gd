@@ -228,31 +228,44 @@ var _preload_task := -1
 var _preloaded := {}
 ## the reads not yet collected (by their task id): the one under way, and those of songs scrolled past
 var _preload_running := {}
+## songs read earlier, for the next read to empty on its worker: freeing a big map's data on the main thread held up the
+## frame another song was picked in (8 ms on the desktop, the longest step of a pick)
+var _stale_songs: Array[Dictionary] = []
 
 ## Reads the map file and the song of `difficulty` of `info` on a worker thread once it has stayed picked for
 ## PRELOAD_DELAY_SECONDS, unless that's the one read. Never waits for an earlier read: that one finishes on its own.
+## Songs read before are freed on the worker too (_stale_songs).
 func _preload(info: MapInfo, difficulty: DifficultyInfo) -> void:
 	var key := info.filepath + difficulty.beatmap_filename
 	if key == _preload_key:
 		return
 	_preload_key = key
+	# one still being read joins them below, when its read ends
+	if _preload_started and not _preload_running.has(_preload_task):
+		_stale_songs.append(_preloaded)
 	_preload_started = false
 	_preloaded = {}
 	await get_tree().create_timer(PRELOAD_DELAY_SECONDS).timeout
 	if key != _preload_key or _preload_started:
 		return
 	_preload_started = true
-	var task := WorkerThreadPool.add_task(_read_song.bind(info, difficulty, _preloaded))
+	var song := _preloaded
+	var task := WorkerThreadPool.add_task(_read_song.bind(info, difficulty, song, _stale_songs))
+	_stale_songs = []
 	_preload_task = task
 	_preload_running[task] = true
 	while not WorkerThreadPool.is_task_completed(task):
 		await get_tree().process_frame
 	if _preload_running.erase(task):
 		WorkerThreadPool.wait_for_task_completion(task)
+		if not is_same(song, _preloaded):
+			_stale_songs.append(song)
 
 ## Reads the map file (as "map_data"), its v4 lightshow file (as "lightshow_data", {} without one) and the song (as
-## "stream", with its file's "size") into `into`; on a worker.
-static func _read_song(info: MapInfo, difficulty: DifficultyInfo, into: Dictionary) -> void:
+## "stream", with its file's "size") into `into`, and empties the songs in `stale`; on a worker.
+static func _read_song(info: MapInfo, difficulty: DifficultyInfo, into: Dictionary, stale: Array[Dictionary]) -> void:
+	for song in stale:
+		song.clear()
 	into["map_data"] = Utils.binary_to_json(Utils.read_binary_file(info.filepath, difficulty.beatmap_filename))
 	into["lightshow_data"] = _read_lightshow(info, difficulty)
 	var filename := info.filepath + info.song_filename
@@ -278,7 +291,7 @@ func _take_preload(info: MapInfo, difficulty: DifficultyInfo) -> Dictionary:
 	if not _preload_started:
 		# behind the start's black fade, like the rest of the start
 		_preload_started = true
-		_read_song(info, difficulty, _preloaded)
+		_read_song(info, difficulty, _preloaded, [])
 	elif _preload_running.erase(_preload_task):
 		WorkerThreadPool.wait_for_task_completion(_preload_task)
 	return _preloaded
