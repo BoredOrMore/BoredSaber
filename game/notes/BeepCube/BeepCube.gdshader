@@ -20,7 +20,7 @@ const float MARK_HALO_REACH = 0.04;
 // the round mesh (tools/models/note_round.py): its half size, how round its edges are, and its core's half size
 const vec3 ROUND_SIZE = vec3(0.25);
 const float ROUND_CORNER = 0.0875;
-const vec3 ROUND_CORE = vec3(0.173);
+const vec3 ROUND_CORE = vec3(0.187);
 const float DOT_RADIUS = 0.054;
 // the arrow, drawn from its shape (a signed distance) so its edge stays sharp however close the note comes. From the face's
 // middle, y up (metres): half its width, how steeply the V falls, the point at the bottom, the inner corner on top, and

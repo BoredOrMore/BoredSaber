@@ -13,7 +13,7 @@ const float cut_white_margin = 0.04;
 // the link's half size (ChainLink.glb), how round the glass treats its edges, and its core's half size
 const vec3 LINK_SIZE = vec3(0.25, 0.05, 0.25);
 const float LINK_CORNER = 0.026;
-const vec3 LINK_CORE = vec3(0.228, 0.028, 0.228);
+const vec3 LINK_CORE = vec3(0.234, 0.034, 0.234);
 
 uniform vec4 color : source_color;
 uniform bool cutted = false;

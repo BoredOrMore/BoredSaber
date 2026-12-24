@@ -21,7 +21,7 @@ const float COAT_LIGHT = 1.8;
 // the core's light the glass gathers in its rounded edges, as edge-lit acrylic does: how bright, and how far the edge has
 // turned from the face where it starts and is full (0 flat, 0.29 at the middle of an edge)
 const float EDGE_GLOW = 0.42;
-const vec2 EDGE_TURN = vec2(0.05, 0.16);
+const vec2 EDGE_TURN = vec2(0.09, 0.16);
 // the core's own glow, what the studio adds to it, and how much darker its underside is
 const float CORE_GLOW = 0.5;
 const float CORE_SHEEN = 0.42;
@@ -92,5 +92,5 @@ vec3 note_glass(vec3 body, vec3 at, vec3 ray, vec3 size, float corner, vec3 core
 	float studio = mix(note_studio(to_studio * onward), STUDIO_MEAN, blur);
 	float satin = CORE_GLOW + CORE_SHEEN * studio;
 	satin *= 1.0 - CORE_UNDERSIDE * clamp(-(to_studio * core_normal).y, 0.0, 1.0);
-	return body * (mix(satin, studio, max(CORE_MIRROR * along * along * along, miss)) * (1.0 - gathered) + gathered + coat);
+	return body * (mix(satin, studio, max(CORE_MIRROR * along * along, miss)) * (1.0 - gathered) + gathered + coat);
 }
