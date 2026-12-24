@@ -13,11 +13,12 @@ const HAZE_LIGHT_WEIGHT := 0.08
 const HAZE_NEUTRAL := 0.5
 ## In a song the air is an area of light, coloured as Beat Saber's (owner, 2026-12-23): each stage's air with every light
 ## group lit (lower where it falls on a wide floor, which would outshine the stage: Neon Grid's plain, Pulse Void's dish,
-## and Monolith's cloud sea, kept no brighter than the owner's pick of 2026-11-01). Untuned.
+## and Monolith's cloud sea, kept no brighter than the owner's pick of 2026-11-01). Classic and Night City lower, where
+## notes came out of air of their own colour (stage review, 2026-12-24). Untuned.
 const AIR_LIGHT: Dictionary[String, float] = {
-	"classic": 0.7,
+	"classic": 0.5,
 	"neon_grid": 0.45,
-	"night_city": 0.8,
+	"night_city": 0.5,
 	"pulse_void": 0.5,
 	"metal_factory": 0.7,
 	"henge": 0.8,
