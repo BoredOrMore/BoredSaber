@@ -8,8 +8,10 @@
 // Values untuned.
 global uniform vec4 fog_key;
 // The result moment's air (root AGENTS.md, Colour rules' exception; EventDriver.result_mood): rgb its colour, w how
-// thick (per metre; 0 off). Scenery and skies go into it the farther away they are, so near things keep their colour.
+// thick (per metre; 0 off). Scenery and skies go into it the farther away they are, so near things keep their colour,
+// and never more than RESULT_FOG_MAX of the way, so the stage's shapes still show (stage review, 2026-12-24; untuned).
 global uniform vec4 result_air;
+const float RESULT_FOG_MAX = 0.6;
 // The air is lit from the sides in a song (owner, 2026-12-23; EventDriver.LANE_AIR): it thins out toward where the lane
 // runs, where the player looks for the next notes, so no note comes out of air of its own colour. Only the haze thins:
 // the sun, the lamps and the structure there keep their own light. xy: the lane's way (world x and z, unit length), z how
@@ -44,7 +46,7 @@ vec3 fog_result(vec3 color, vec3 view) {
 	if (result_air.w <= 0.0) {
 		return color;
 	}
-	return mix(color, result_air.rgb, 1.0 - exp(-length(view) * result_air.w));
+	return mix(color, result_air.rgb, min(1.0 - exp(-length(view) * result_air.w), RESULT_FOG_MAX));
 }
 
 // Where a point is from the lane's way, from its way from the eye `dir` (world, any length): worked out per vertex and

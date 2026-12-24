@@ -77,11 +77,14 @@ const HOUSE_COLOR := Color(0.62, 0.64, 0.68)
 ## (the sky most) and near things keep their own colour. A fail kills the stage lights and brings the danger colour in
 ## at FAIL_HAZE_LEVEL (about half way at 20 m); a clear warms the air (CLEAR_WARM at CLEAR_HAZE_LEVEL) and bursts
 ## CLEAR_SPARKS sparks in the note colours and white over the stage, once. Fades in over RESULT_FADE_IN_SECONDS (never a
-## flash, WCAG 2.3.1), holds RESULT_HOLD_SECONDS (owner: about 4 s), eases back over RESULT_FADE_OUT_SECONDS. Untuned.
+## flash, WCAG 2.3.1), holds RESULT_HOLD_SECONDS (owner: about 4 s), eases back over RESULT_FADE_OUT_SECONDS. A clear's
+## air is no darker than a fail's and leans to the house light (CLEAR_HOUSE_MIX), or it read as a power cut on every stage
+## (stage review, 2026-12-24); fog_light.gdshaderinc caps how far the scenery goes into it (RESULT_FOG_MAX). Untuned.
 const FAIL_HAZE_LEVEL := 0.35
 const FAIL_AIR_DENSITY := 0.035
 const CLEAR_WARM := Color(1.0, 0.78, 0.5)
-const CLEAR_HAZE_LEVEL := 0.15
+const CLEAR_HOUSE_MIX := 0.4
+const CLEAR_HAZE_LEVEL := 0.25
 const CLEAR_AIR_DENSITY := 0.02
 const RESULT_FADE_IN_SECONDS := 1.0
 const RESULT_HOLD_SECONDS := 4.0
@@ -846,7 +849,7 @@ func result_mood(failed: bool) -> void:
 		_result_density = FAIL_AIR_DENSITY
 		set_all_off()
 		return
-	_result_color = CLEAR_WARM * CLEAR_HAZE_LEVEL
+	_result_color = CLEAR_WARM.lerp(HOUSE_COLOR, CLEAR_HOUSE_MIX) * CLEAR_HAZE_LEVEL
 	_result_density = CLEAR_AIR_DENSITY
 	for i in CLEAR_SPARK_PLACES.size():
 		_spark_burst(CLEAR_SPARK_PLACES[i], Map.color_left if i == 0 else Map.color_right)
