@@ -230,7 +230,6 @@ func apply(id: String) -> void:
 			# left out; the lasers keep their Classic aim
 			for i in _d.diagonal_lasers.size():
 				_d.diagonal_lasers[i].global_position = ClassicRig.moving_head_spot(i, _d.diagonal_lasers.size())
-				_d._fixtures.set_foot(i, ClassicRig.lit_toe_offset(), ClassicRig.LIT_TOE)
 			for i in waving.size():
 				waving[i].global_position = ClassicRig.follow_spot(i, waving.size())
 				_d._fixtures.set_foot(_d.diagonal_lasers.size() + i, ClassicRig.lit_rail_offset(i, waving.size()), ClassicRig.LIT_RAIL)

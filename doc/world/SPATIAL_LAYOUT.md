@@ -41,7 +41,7 @@ suite (`.claude/skills/rhythm-world-design/`).
 - Wall catwalks (`wall_catwalk.glb`, 8 m spans): at y 8, 3 m wide, z -8 to -64 along both walls, their wall edge on the
   lining; the crew's props (`classic_props.glb`) near the track and a ladder up to the right one.
 - Light carriers: moving heads (`laser_fixture.glb`, the diagonal lasers) stand in pairs at the front of the scaffold
-  decks, 6 and 8 m from the track (`HEAD_X`), right behind the front rail, the toe board lit in front of them, and ride up and
+  decks, 6 and 8 m from the track (`HEAD_X`), right behind the front rail, and ride up and
   down with their scaffold, dark until it is in place; every moving head on any stage has its tilt axis 0.54 m
   (`LaserFixtures.YOKE_FOOT`) above what it stands on; the waving lasers' follow spots stand on the catwalks (tilt axis
   1.5 m above the deck, `FOLLOW_SPOT_PIVOT`); the square bars' light is the light rooms (below); rib strips

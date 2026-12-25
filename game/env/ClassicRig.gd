@@ -66,9 +66,6 @@ const LIT_RAIL := Vector3(0.08, 0.08, 1.2)
 ## middle the deck hid them from below, and their beams started in the air above it
 const HEAD_X := Vector2(6.0, 8.0)
 const HEAD_FORWARD := 1.1
-## the length of the deck's front toe board (hanging_scaffold.py TOE) lit in each head's light, a little thicker than the
-## board: on the deck's own edge, so the light reads as standing on it from far off
-const LIT_TOE := Vector3(1.2, 0.15, 0.06)
 ## the rib strips: a segment on each rib box in the upper part of the ring (RIB_STRIP_FROM..1-RIB_STRIP_FROM of the
 ## circle from the floor), this wide and thick on the rib's inner face
 const RIB_STRIP_FROM := 0.15
@@ -461,10 +458,6 @@ static func moving_head_spot(i: int, count: int) -> Vector3:
 	var j := i % per_side
 	var scaffold := FRAME_Z.size() - 1 - (j % (FRAME_Z.size() - 1))
 	return Vector3(side * HEAD_X[j % 2], SCAFFOLD_Y + LaserFixtures.YOKE_FOOT, FRAME_Z[scaffold] + HEAD_FORWARD)
-
-## Where the lit length of the deck's front toe board is, from the moving head behind it.
-static func lit_toe_offset() -> Vector3:
-	return Vector3(0.0, LIT_TOE.y * 0.5 - LaserFixtures.YOKE_FOOT, SCAFFOLD.z * 0.5 - HEAD_FORWARD)
 
 ## Where the lit railing beside follow spot i of `count` is, from the spot: on the catwalk's open side, right below the lamp
 ## as the player sees it.
