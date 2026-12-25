@@ -49,9 +49,9 @@ const FOG_SONG_SECONDS := 20.0
 ## The flag file's mode for the floor reflection and the build-up sweep (tools/bench.sh --only reflection), in a
 ## song on Classic: all on, the reflection left out, each twice, then the sweep held on and all on again.
 const REFLECTION := "reflection"
-## The flag file's mode for the cut sparks (tools/bench.sh --only cuts): in a song on Classic, no cuts against
+## The flag file's mode for what a cut draws (tools/bench.sh --only cuts): in a song on Classic, no cuts against
 ## full-swing cuts fired by the benchmark CUTS_PER_SECOND at the hit plane, left and right in turn (nobody swings during
-## a run), twice each.
+## a run): their sparks alone, the notes' halves alone, and both, twice each.
 const CUTS := "cuts"
 ## The flag file's mode for switching stages (tools/bench.sh --only stages): in the song menu, every stage in turn for
 ## STAGE_SECONDS, twice (the first pass meets each stage for the first time since launch, the second again), each frame
@@ -189,8 +189,8 @@ func _show_stage(id: String, phase_name: String) -> void:
 	print("BENCH switch %.1f" % ((Time.get_ticks_usec() - started) / 1000.0))
 
 ## Fires full-swing cuts at the hit plane CUTS_PER_SECOND, left and right in turn, up to `t` seconds into the phase,
-## with a blade swinging through their sparks.
-func _fire_cuts(t: float) -> void:
+## with a blade swinging through them: their `sparks`, the notes' `halves`, or both.
+func _fire_cuts(t: float, sparks: bool, halves: bool) -> void:
 	var x := sin(TAU * CUTS_BLADE_HZ * t) * CUTS_BLADE_HALF
 	game.cut_flash.test_blade = PackedVector3Array([Vector3(x, 0.9, Constants.HIT_PLANE_Z + 0.2),
 		Vector3(x, 1.8, Constants.HIT_PLANE_Z - 0.4)])
@@ -199,6 +199,14 @@ func _fire_cuts(t: float) -> void:
 		_cuts_fired += 1
 		var side := -1.0 if _cuts_fired % 2 == 0 else 1.0
 		var at := Vector3(side * Settings.LANE_DISTANCE_X * 0.5, Constants.layer_y(1.0), Constants.HIT_PLANE_Z)
+		if halves:
+			var note := GlobalReferences.cube_pool.acquire() as BeepCube
+			note.spawn(ColorNoteInfo.new(0.0, 0.0, 1.0, 0 if side < 0.0 else 1, 0.0, 0.0), 0.0)
+			note.global_position = at
+			note.hide_cube()
+			note._start_cut_pieces(Plane(Vector3.RIGHT, 0.0))
+		if not sparks:
+			continue
 		# a note's box (CUTS_NOTE_HALF) cut straight down, so the sparks leave its faces
 		game.cut_flash.flash(at, CUTS_SWING, Map.color_left if side < 0.0 else Map.color_right, Vector3.RIGHT,
 			Transform3D(Basis(), at), AABB(-Vector3.ONE * CUTS_NOTE_HALF, Vector3.ONE * CUTS_NOTE_HALF * 2.0))
@@ -307,10 +315,12 @@ func _phases(mode: String) -> Array:
 			Settings.environment = "classic"
 			_cuts_fired = 0
 		var phases := []
-		for step: Array in [["no_cuts", false], ["cuts", true], ["no_cuts_again", false], ["cuts_again", true]]:
-			var firing: bool = step[1]
-			phases.append(["classic_%s_song" % step[0], func(t: float) -> void: if firing: _fire_cuts(t), classic,
-				FOG_SONG_SECONDS, true])
+		for turn: String in ["", "_again"]:
+			for step: Array in [["no_cuts", false, false], ["sparks", true, false], ["halves", false, true], ["cuts", true, true]]:
+				var sparks: bool = step[1]
+				var halves: bool = step[2]
+				phases.append(["classic_%s%s_song" % [step[0], turn],
+					func(t: float) -> void: if sparks or halves: _fire_cuts(t, sparks, halves), classic, FOG_SONG_SECONDS, true])
 		return phases
 	if mode == HZ90:
 		var phases := []
