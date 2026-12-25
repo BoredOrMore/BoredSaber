@@ -178,4 +178,8 @@ tune on the headset.
 - **So** a Softly lit note's halves have a shader of their own (`CutHalf.gdshader`), its plastic shade worked out at the
   mesh's corners: 0.7 ms counting the whole shader, about 0.4 ms counting what runs. Reflective halves stay as they were: at the
   corners alone the thin lines were lost.
-- **To check on the headset:** `tools/bench.sh --only cuts` measures the sparks and the halves apart.
+- **First run on the headset** (cc068f2, Softly lit, Classic, `tools/bench.sh --only cuts`): no cuts, sparks, halves and both
+  all took 11.4-11.6 ms (median), 6.0-6.15 Mcyc. It doesn't settle the cost: the headset had been taken off, and the cuts
+  happened at the hit plane, maybe out of its view. The benchmark now cuts in front of the headset wherever it lies, in
+  Night City, and logs where each phase looked. The play runs above didn't log that either, so part of their 2 ms may be
+  the view.
