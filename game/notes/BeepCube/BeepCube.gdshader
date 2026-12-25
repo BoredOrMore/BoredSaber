@@ -24,9 +24,8 @@ const vec2 DOT_CENTRE = vec2(0.75, 0.25);
 // the round mesh's bevels (tools/models/note_round.py: flat to 0.1625, rounded out to 0.25)
 const float ROUND_BEVEL_START = 0.16;
 const float ROUND_BEVEL_FULL = 0.21;
-// half the mesh's width, and from where to where on it the face's hollow mirror eases into the rounded edge's
+// half the mesh's width
 const float ROUND_HALF = 0.25;
-const vec2 ROUND_RIM = vec2(0.04, 0.19);
 const float DOT_RADIUS = 0.065;
 const float DOT_EDGE = 0.01;
 // the arrow, drawn from its shape (a signed distance) so its edge stays sharp however close the note comes; the texture
@@ -108,11 +107,9 @@ void fragment() {
 		vec3 body = color.rgb * min(1.0, note_max_value / max(max(color.r, color.g), max(color.b, 1e-4)));
 		vec3 world_normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		vec3 view_world = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
-		float to_edge = middle(abs(local_pos));
-		float bevel = smoothstep(ROUND_BEVEL_START, ROUND_BEVEL_FULL, to_edge);
-		float rim = smoothstep(ROUND_RIM.x, ROUND_RIM.y, to_edge);
+		float bevel = smoothstep(ROUND_BEVEL_START, ROUND_BEVEL_FULL, middle(abs(local_pos)));
 		vec3 place = mat3(MODEL_MATRIX) * local_pos / (length(MODEL_MATRIX[0].xyz) * ROUND_HALF);
-		vec3 base = note_gloss(body, world_normal, view_world, bevel, rim, place, normalize(MODEL_MATRIX[2].xyz));
+		vec3 base = note_gloss(body, world_normal, view_world, bevel, place, normalize(MODEL_MATRIX[2].xyz));
 		if (is_dot || arrows_enabled) {
 			vec2 dot_uv = vec2(UV.x+0.5, UV.y);
 			vec2 mark_uv = is_dot ? dot_uv : UV;

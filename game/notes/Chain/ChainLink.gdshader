@@ -57,7 +57,7 @@ void fragment() {
 		} else {
 			vec3 world_normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 			vec3 base = note_gloss(body, world_normal, normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz), 0.0,
-					0.0, vec3(0.0), normalize(MODEL_MATRIX[2].xyz));
+					vec3(0.0), normalize(MODEL_MATRIX[2].xyz));
 			if (cutted){
 				// soft white margin
 				base += vec3(smoothstep(cut_white_margin+0.01,cut_white_margin,cut_interp));
