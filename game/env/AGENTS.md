@@ -282,7 +282,9 @@ Shared scenery
   slab in the lamps' light (`MonolithFace.lamp_sheet`), Pulse Void's streaks streaming out from the lane's end
   (`PulseVoidSky`), Henge's banks behind the slabs (`HengeSky`), Neon Grid's ground haze on the hills (`NeonGridFloor`).
   The skies and the plain leave it out where the lane runs (`lane_air_place`). Full contrast read as flames on Monolith
-  and as a sunset sky on Henge, so those keep a share. Untuned, cost estimated only.
+  and as a sunset sky on Henge, so those keep a share. Wisps repeat every 36-70 m, so on something far they shrink to a busy
+  pattern: fade the share out with distance (`EnvSolid.WALL_STEAM_FAR`; Night City's far tower dazzled; owner, 2026-12-25).
+  Untuned, cost estimated only.
 - `fog_light.gdshaderinc`: haze in-scattering toward the stage key light (`fog_key`) plus 8-bit dither
   (`fog_dither_on`), `lane_air_lit` (the air lit from the sides: haze thins toward where notes come from, `lane_air`, so notes
   read against dark without a sheet; only the haze's own light, never the sun, lamps or structure; owner, 2026-12-23), `haze_hue`

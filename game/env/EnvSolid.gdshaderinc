@@ -286,6 +286,9 @@ const float STREET_ALONG = 0.4;
 const vec4 WALL_STEAM_SCALE = vec4(0.016, 0.014, 0.027, 0.024);
 const vec4 WALL_STEAM_DRIFT = vec4(0.003, -0.008, -0.004, -0.013);
 const float WALL_STEAM_FROM = 0.06;
+// the steam breaks up only near: all of it from x metres in, none from y on, where its wisps shrink to a busy pattern
+// (the landmark, 800 m away, dazzled; owner, 2026-12-25) and the light in the haze stays smooth
+const vec2 WALL_STEAM_FAR = vec2(40.0, 140.0);
 varying vec3 street_air;
 // where the steam is read, two sizes (xy, zw), and how much of the street's light is there
 varying vec4 steam_uv;
@@ -591,7 +594,8 @@ void fragment() {
 	} else {
 		// the haze lit from the stage's key light, seen this way (fog_light.gdshaderinc)
 #ifdef CANYON
-		float steam = vapour(steam_uv.xy, steam_uv.zw, smoothstep(WALL_STEAM_FROM, WALL_STEAM_FROM * 4.0, steam_from));
+		float steam = vapour(steam_uv.xy, steam_uv.zw, smoothstep(WALL_STEAM_FROM, WALL_STEAM_FROM * 4.0, steam_from)
+				* (1.0 - smoothstep(WALL_STEAM_FAR.x, WALL_STEAM_FAR.y, length(VERTEX))));
 		vec3 haze = lane_air_lit(haze_v + street_air, lane_at) * steam;
 #else
 		vec3 haze = lane_air_lit(haze_v, lane_at);

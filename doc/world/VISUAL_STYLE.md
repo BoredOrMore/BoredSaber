@@ -63,7 +63,8 @@ headset: measure with `tools/bench.sh` before relying on it.
    a third of the tunnel's own pixels a room.
 6. Vapour (2026-12-25): the fog a stage already has breaks into slow wisps in a song, each in its own way: steam that climbs
    (Metal Factory, Night City), mist on the slab (Monolith), a streaming signal wind (Pulse Void), low banks (Henge), flat
-   ground haze (Neon Grid), curls under the lamps (Classic). Never over the lane, never in the menus.
+   ground haze (Neon Grid), curls under the lamps (Classic). Never over the lane, never in the menus. Its wisps belong to
+   what is near; far things keep a smooth haze (owner, 2026-12-25).
 7. Real Godot lights, shadows, volumetric fog or post-processing bloom: not used (Light rule 10).
 
 ## Prohibited
