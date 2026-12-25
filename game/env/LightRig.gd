@@ -65,7 +65,7 @@ func _hang_canyon(waving: Array[Node3D]) -> void:
 			waving[i].global_position = NightCityRig.wall_searchlight_spot(j)
 		else:
 			var r: Vector4 = roofs[j % roofs.size()]
-			waving[i].global_position = Vector3(o * (r.x + NightCityRig.LOW_ROOF_DEPTH * 0.6), r.w + 0.3, (r.y + r.z) * 0.5)
+			waving[i].global_position = Vector3(o * (r.x + NightCityRig.LOW_ROOF_DEPTH * 0.6), r.w + LaserFixtures.YOKE_FOOT, (r.y + r.z) * 0.5)
 	var k := 0
 	for bar in square_bars():
 		if bar.get_parent() != _d.square_lasers_holder:
@@ -110,10 +110,9 @@ const ROOF_BEAM_ALONG := 0.85
 ## the farthest, spread out to the nearest so they don't bunch up), and which way the beams lean: up and over the street
 const ROOF_BEAM_ASIDE: Array[float] = [0.4, 0.42, 0.35, 0.287]
 const ROOF_BEAM_LEAN := Vector3(0.4 * NightCityRig.WALL_SIDE, 1.0, 0.05)
-## the lamp housing under each Night City beam (LaserFixtures.set_foot): its size, and how far under the beam's foot its
-## centre is. The roofs stand 40-200 m off, where the fixture alone is under a pixel. Untuned.
+## the lamp housing under each Night City beam (LaserFixtures.set_foot): its size; it stands on the roof or platform
+## with the fixture's yoke in it. The roofs stand 40-200 m off, where the fixture alone is under a pixel. Untuned.
 const CITY_HOUSING := Vector3(1.4, 0.5, 1.4)
-const CITY_HOUSING_DOWN := 0.1
 ## a light under this luminance counts as dark (hold_light)
 const LIT_FROM := 0.02
 ## each beam material's own width and brightness, put back on the other stages
@@ -141,7 +140,7 @@ func square_bars() -> Array[Node3D]:
 static func roof_beam_spot(roof: int) -> Vector3:
 	var r := NightCityRig.LOW_ROOFS[roof]
 	var z := lerpf(r.y, r.z, ROOF_BEAM_ALONG)
-	return Vector3(-NightCityRig.WALL_SIDE * maxf(r.x, (Constants.PLAYER_Z - z) * ROOF_BEAM_ASIDE[roof]), r.w, z)
+	return Vector3(-NightCityRig.WALL_SIDE * maxf(r.x, (Constants.PLAYER_Z - z) * ROOF_BEAM_ASIDE[roof]), r.w + LaserFixtures.YOKE_FOOT, z)
 
 ## Aims a laser fixture from a point along a direction, keeping its beam length (local z scale).
 static func aim(laser: Node3D, from: Vector3, direction: Vector3) -> void:
@@ -231,6 +230,7 @@ func apply(id: String) -> void:
 			# left out; the lasers keep their Classic aim
 			for i in _d.diagonal_lasers.size():
 				_d.diagonal_lasers[i].global_position = ClassicRig.moving_head_spot(i, _d.diagonal_lasers.size())
+				_d._fixtures.set_foot(i, ClassicRig.lit_toe_offset(), ClassicRig.LIT_TOE)
 			for i in waving.size():
 				waving[i].global_position = ClassicRig.follow_spot(i, waving.size())
 				_d._fixtures.set_foot(_d.diagonal_lasers.size() + i, ClassicRig.lit_rail_offset(i, waving.size()), ClassicRig.LIT_RAIL)
@@ -259,7 +259,7 @@ func apply(id: String) -> void:
 		"night_city":
 			_hang_canyon(waving)
 			for i in _d.diagonal_lasers.size() + waving.size():
-				_d._fixtures.set_foot(i, Vector3.DOWN * CITY_HOUSING_DOWN, CITY_HOUSING)
+				_d._fixtures.set_foot(i, Vector3.DOWN * (LaserFixtures.YOKE_FOOT - CITY_HOUSING.y * 0.5), CITY_HOUSING)
 		"pulse_void":
 			# the giant receiving dish (PulseVoid): floodlights on the feed legs, beacons on the rim masts; the dish's seam rows
 			# carry the square bars' light (_update_strips), so the bars are left out

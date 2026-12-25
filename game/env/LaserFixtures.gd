@@ -24,6 +24,8 @@ const MOVING_HEAD := 0
 const FOLLOW_SPOT := 1
 const BODY_SHADER := preload("res://game/env/LaserFixture.gdshader")
 const FLARE_SHADER := preload("res://game/env/LaserFlare.gdshader")
+## how far under the tilt axis the moving head's yoke stands (laser_fixture.py): a rig puts a laser this far over its deck
+const YOKE_FOOT := 0.54
 ## how far in front of the head's centre the glow sits (the lens is 0.26 m out), and its size in metres; halved with the
 ## fixture (tools/models/laser_fixture.py SIZE). Untuned.
 const FLARE_FORWARD := 0.3
@@ -157,7 +159,8 @@ func _process(delta: float) -> void:
 		var yoke := _yoke_bases[i]
 		# the head's tilt about the yoke's x axis that points its lens (-z) along the beam within the yoke's plane
 		var local := yoke.inverse() * beam
-		var color := _materials[i].get_shader_parameter(&"light_color") as Color
+		# a head whose own beam is hidden (Classic's, riding a hoisted scaffold) is dark
+		var color := _materials[i].get_shader_parameter(&"light_color") as Color if laser.visible else Color.BLACK
 		_dark[i] = _dark[i] + delta if color.get_luminance() <= 0.0 else 0.0
 		var resting := _dark[i] > REST_AFTER_SECONDS
 		var aim := deg_to_rad(REST_TILT_DEG) if resting else atan2(local.y, -local.z)

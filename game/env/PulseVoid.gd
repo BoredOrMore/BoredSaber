@@ -69,10 +69,9 @@ const MAST_FOOTING := Vector3(5.0, 8.0, 5.0)
 const LEG_FOOTING := Vector3(5.0, 3.0, 5.0)
 ## the floodlights on the legs' platforms (feed_leg.py FLOOD_AT, FLOOD_DECK): at these shares of a leg's length, in the
 ## order they are filled (two a leg, then the front legs' middle ones), the platforms' top this far over the leg's axis,
-## the tilt axis FLOOD_ABOVE over it
+## the fixtures standing on it
 const FLOOD_AT: Array[float] = [0.25, 0.75, 0.5]
 const FLOOD_DECK := 1.5
-const FLOOD_ABOVE := 0.84
 ## the seam strips: on the dish's face at each panel ring's outer edge, this wide (along the dish) and thick; the drop's
 ## beam straight up from the calibration laser station's turret on the track's centre line past the bridge's end, so it
 ## rises in the middle of the view (owner, 2026-10-27: beside the track it was off centre) (dish_props.py STATION_AT, HUT,
@@ -281,7 +280,7 @@ static func leg_floodlight(i: int, count: int) -> Vector3:
 		# leg 0 is ahead right, 3 ahead left
 		k = 0 if (i - even) % 2 == 0 else 3
 	var t: float = FLOOD_AT[slot]
-	return _leg_top(k).lerp(_leg_foot(k), t) + Vector3(0.0, FLOOD_DECK + FLOOD_ABOVE, 0.0)
+	return _leg_top(k).lerp(_leg_foot(k), t) + Vector3(0.0, FLOOD_DECK + LaserFixtures.YOKE_FOOT, 0.0)
 
 ## Where beacon i of `count` stands: on top of a rim mast, the first half on the left.
 static func rim_beacon(i: int, count: int) -> Vector3:
@@ -289,7 +288,7 @@ static func rim_beacon(i: int, count: int) -> Vector3:
 	var half := maxi(count / 2, 1)
 	var side := -1.0 if i < half else 1.0
 	var a := deg_to_rad(lerpf(MAST_FROM_DEG, MAST_TO_DEG, float((i % half) % 3) / 2.0)) * side
-	return _mast_foot(a) + Vector3(0.0, MAST + 0.6, 0.0)
+	return _mast_foot(a) + Vector3(0.0, MAST + LaserFixtures.YOKE_FOOT, 0.0)
 
 ## A unit box scaled to size and placed at centre.
 static func _box(centre: Vector3, size: Vector3) -> Transform3D:

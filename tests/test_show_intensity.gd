@@ -99,6 +99,7 @@ func _ready() -> void:
 	check_lights()
 	check_hold()
 	check_encore()
+	await check_scaffold_lights()
 	print("%d failure(s)" % failures)
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -220,6 +221,33 @@ func check_encore() -> void:
 	driver._show_bpm = 200.0
 	driver.show_beat = 7.9
 	check(driver._encore_pass(2.0) > 0.98, "at 200 BPM a pass of 2 s or more takes 8 beats")
+	driver.free()
+
+## Classic's moving heads stand on their scaffold's deck the whole way up and down, their beams off until it is in place.
+func check_scaffold_lights() -> void:
+	var driver := (load("res://game/event_driver.tscn") as PackedScene).instantiate() as EventDriver
+	add_child(driver)
+	driver.set_environment("neon_grid")
+	driver.set_environment("classic")
+	var rig := driver.classic_rig
+	var furthest := 0.0
+	var on_the_way := 0
+	var lit_early := false
+	for built: float in [0.0, 1.0]:
+		rig.set_built(built)
+		for frame in 2:
+			await get_tree().process_frame
+		while rig._lift != rig._target:
+			await get_tree().process_frame
+			for laser: Node3D in driver.diagonal_lasers:
+				var deck := ClassicRig.SCAFFOLD_Y + rig.drop_at(laser.global_position.z)
+				furthest = maxf(furthest, absf(laser.global_position.y - LaserFixtures.YOKE_FOOT - deck))
+				if deck > ClassicRig.SCAFFOLD_Y + 0.01:
+					on_the_way += 1
+					lit_early = lit_early or laser.visible
+	check(on_the_way > 0, "the scaffolds moved")
+	check(furthest < 0.01, "the moving heads stay on their moving scaffold's deck (%.2f m off at most)" % furthest)
+	check(not lit_early, "no beam leaves a scaffold on its way")
 	driver.free()
 
 ## A curve (120 BPM, a step every quarter second) of `parts`, each [seconds, intensity].

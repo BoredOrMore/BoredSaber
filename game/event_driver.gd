@@ -1381,13 +1381,15 @@ func _encore_aim(from: Vector3) -> Vector3:
 	var angle := deg_to_rad(lerpf(angles.x, angles.y, float(place) / maxi(count - 1, 1)))
 	return Vector3(signf(from.x) * sin(angle), cos(angle), 0.0)
 
-## In Classic the moving heads stand on the hanging scaffolds: a scaffold that isn't in place yet has no lights on it, so
-## its heads are hidden until it is.
+## In Classic the moving heads stand on the hanging scaffolds: they ride up and down with theirs, their beams hidden until
+## it is in place.
 func _follow_frames() -> void:
 	if environment != "classic" or (classic_rig.standing() and not _heads_hoisted):
 		return
 	for laser: Node3D in diagonal_lasers:
-		laser.visible = classic_rig.drop_at(laser.global_position.z) == 0.0
+		var up := classic_rig.drop_at(laser.global_position.z)
+		laser.visible = up == 0.0
+		laser.global_position.y = ClassicRig.SCAFFOLD_Y + LaserFixtures.YOKE_FOOT + up
 	_heads_hoisted = not classic_rig.standing()
 
 ## The intensity, 0 to 1, every INTENSITY_STEP beats from the song's start to its last light event (see

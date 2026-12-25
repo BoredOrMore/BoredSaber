@@ -68,7 +68,9 @@ Read the root `AGENTS.md` first ("Light", "Colour rules", "Pico 4 constraints").
 Classic (the giant test tunnel)
 - `ClassicRig.gd` (tool, `ClassicRig`): 120 m bore to `RIB_FAR` -600, ribs/lining/catwalks/props as MultiMeshes of
   glb models, six hanging scaffolds at `FRAME_Z`. `set_built` flies scaffolds in far-first; `_process` moves them;
-  `drop_at`/`standing` let EventDriver hide lights on scaffolds not yet down. Rib strips use `ArchStrip.gdshader`, the air
+  `drop_at`/`standing` let EventDriver (`_follow_frames`) carry the moving heads with their scaffold, beams off until it is
+  down; the lamps under a deck ride with it too (LightRoom's `INSTANCE_CUSTOM.y`). On every
+  stage a moving head's place is `LaserFixtures.YOKE_FOOT` over what it stands on, or it floats. Rib strips use `ArchStrip.gdshader`, the air
   round them `StripHalo.gdshader` (`rib_halo_material`, `RIB_HALO`).
   `LIGHT_ROOMS`: the key light, blocks of lit fog under every other scaffold; `set_room_light` (from EventDriver
   `_update_rib_strips`, the square bars' colour through `_glide`: eased over `ROOM_EASE_SECONDS` so a large area never flashes, faster to

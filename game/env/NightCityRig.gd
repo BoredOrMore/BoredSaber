@@ -404,7 +404,7 @@ static func _wall_platforms() -> Array[Transform3D]:
 		var size := sizes[i]
 		# the wall's face at this spot: the fixture stands half the platform out from it
 		var face := s.x - o * size.x * 0.5
-		var top := s.y - 0.3
+		var top := s.y - LaserFixtures.YOKE_FOOT
 		var front := face + o * size.x
 		boxes.append(_span(Vector3(face, top - WALL_PLATFORM_SLAB, s.z - size.y * 0.5), Vector3(front, top, s.z + size.y * 0.5)))
 		boxes.append(_span(Vector3(front - o * 0.06, top + WALL_PLATFORM_RAIL - 0.06, s.z - size.y * 0.5),

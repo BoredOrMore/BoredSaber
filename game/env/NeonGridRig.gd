@@ -71,10 +71,11 @@ const ARCH_SCAFFOLD := preload("res://game/models/arch_scaffold.glb")
 const ARCH_SECTION_AXES := Basis(Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0), Vector3(0.0, -1.0, 0.0))
 const SCAFFOLD_BELOW_END := 20.0
 ## The tower crane at C's unfinished end (doc/assets/tower_crane/spec.md): the model stands on the end; its jib's root
-## is CRANE_JIB_Y above its foot, the jib CRANE_JIB.x long toward the track, the work lights CRANE_JIB.y under it.
+## is CRANE_JIB_Y above its foot, the jib CRANE_JIB.x long toward the track, the work lights CRANE_JIB.y under it, at
+## its lower chords.
 const TOWER_CRANE := preload("res://game/models/tower_crane.glb")
 const CRANE_JIB_Y := 32.6
-const CRANE_JIB := Vector2(70.0, 3.0)
+const CRANE_JIB := Vector2(70.0, 1.2)
 ## Survey masts on the left (x, z, height), uneven, carrying the left waving lasers' beacons at their tops
 ## (doc/assets/survey_mast/spec.md: modelled SURVEY_MAST_HEIGHT tall, scaled to each height; one MultiMesh).
 const SURVEY_MAST := preload("res://game/models/survey_mast.glb")

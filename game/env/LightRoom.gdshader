@@ -102,7 +102,7 @@ float air(vec3 p, vec3 world) {
 void vertex() {
 	vapour_uv = vec4(0.0);
 	vapour_share = 0.0;
-	// INSTANCE_CUSTOM.x: how lit this room is (0 while its scaffold is hoisted)
+	// INSTANCE_CUSTOM.x: how lit this room is (0 while its scaffold is hoisted), y: how far above its place the scaffold is
 	float lit = INSTANCE_CUSTOM.x;
 	vec3 centre = MODEL_MATRIX[3].xyz;
 	vec3 world = VERTEX + centre;
@@ -122,6 +122,7 @@ void vertex() {
 				+ TIME * VAPOUR_DRIFT;
 		vapour_share = 1.0;
 	} else if (UV.x == PANEL) {
+		VERTEX.y += INSTANCE_CUSTOM.y;
 		float peak = max(light_color.r, max(light_color.g, light_color.b));
 		light = mix(light_color.rgb, vec3(peak), PANEL_WHITE * UV.y) * (PANEL_LIGHT * mix(PANEL_RIM, 1.0, UV.y));
 	} else {

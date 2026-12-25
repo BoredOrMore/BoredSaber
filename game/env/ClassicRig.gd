@@ -50,7 +50,7 @@ const RIB := Vector2(2.4, 3.0)
 ## and a tool box on each deck, not in the same place twice.
 const FRAME_Z: Array[float] = [-10.0, -20.0, -30.0, -40.0, -50.0, -60.0]
 const SCAFFOLD_Y := 20.0
-const SCAFFOLD := Vector3(40.0, 0.3, 3.0)
+const SCAFFOLD := Vector3(40.0, 0.19, 3.0)
 const CABLE_X := 16.0
 const CABLE := 0.2
 ## the catwalks along the walls, their wall edge against the lining: height, width, from z, to z
@@ -61,8 +61,14 @@ const FOLLOW_SPOT_PIVOT := 1.5
 ## deck (tools/models/wall_catwalk.py RAILS), and its size, a little thicker than the rail it lies round
 const LIT_RAIL_UP := 1.1
 const LIT_RAIL := Vector3(0.08, 0.08, 1.2)
-## the moving heads' tilt axis this far above the scaffold's deck (laser_fixture.py: yoke foot 0.54 under it)
-const FIXTURE_ABOVE := 0.84
+## the moving heads on the decks (owner, 2026-12-25: the scaffolds' lights belong on the scaffolds): how far from the track
+## the pairs stand, by turns, and how far toward the player from the deck's middle, right behind the front rail: in the
+## middle the deck hid them from below, and their beams started in the air above it
+const HEAD_X := Vector2(6.0, 8.0)
+const HEAD_FORWARD := 1.1
+## the length of the deck's front toe board (hanging_scaffold.py TOE) lit in each head's light, a little thicker than the
+## board: on the deck's own edge, so the light reads as standing on it from far off
+const LIT_TOE := Vector3(1.2, 0.15, 0.06)
 ## the rib strips: a segment on each rib box in the upper part of the ring (RIB_STRIP_FROM..1-RIB_STRIP_FROM of the
 ## circle from the floor), this wide and thick on the rib's inner face
 const RIB_STRIP_FROM := 0.15
@@ -109,9 +115,11 @@ const LIGHT_ROOM_FROM := 0.8
 const ROOM_BLOCK_OVER := 2.0
 ## the grids its light is worked out on: the air's cells across and up, the pool's cells along the track
 const LIGHT_ROOM_CELLS := Vector3i(28, 16, 8)
-## the lamps in a row flush under its deck: how many, each one's size (across, along the track), the dark gap between
-## two, and the width of the coloured rim round each one's core
+## the lamps in a row flush under its deck, riding down with it: how many, how far under its ledgers they are drawn (so
+## nothing flickers), each one's size (across, along the track), the dark gap between two, and the width of the coloured
+## rim round each one's core
 const LAMPS := 8
+const LAMPS_UNDER := 0.01
 const LAMP_SIZE := Vector2(4.4, 1.7)
 const LAMP_GAP := 0.4
 const LAMP_RIM := 0.25
@@ -136,6 +144,8 @@ var _lift := PackedFloat32Array()
 var _target := PackedFloat32Array()
 
 func _ready() -> void:
+	# the scaffolds move before EventDriver puts their lights on them, or at 75 m/s the lights trail a metre behind
+	process_priority = -1
 	var boxes: Array[Transform3D] = []
 	# the scaffolds' boxes come first, BOXES_PER_SCAFFOLD each in FRAME_Z order (_process moves them)
 	for i in FRAME_Z.size():
@@ -384,7 +394,7 @@ func _add_rib_strips() -> void:
 
 ## The light rooms' MultiMesh: a block of lit air under each scaffold in LIGHT_ROOMS (LightRoom.gdshader).
 func _add_light_rooms() -> void:
-	var top := SCAFFOLD_Y - SCAFFOLD.y - 0.05
+	var top := SCAFFOLD_Y - SCAFFOLD.y - LAMPS_UNDER
 	var half := Vector3(LIGHT_ROOM_SIZE.x, top - FLOOR_Y, LIGHT_ROOM_SIZE.y) * 0.5
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -443,14 +453,18 @@ static func _add_grid(st: SurfaceTool, layer: float, corner: Vector3, edge_u: Ve
 			for c: Vector2i in [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0)]:
 				st.add_vertex(corner + edge_u * (float(u + c.x) / across) + edge_v * (float(v + c.y) / up))
 
-## Where moving head i of `count` stands: on a scaffold's deck, pairs either side of the track.
+## Where moving head i of `count` stands: at the front of a scaffold's deck, pairs either side of the track.
 static func moving_head_spot(i: int, count: int) -> Vector3:
 	@warning_ignore("integer_division")
 	var per_side := count / 2
 	var side := -1.0 if i < per_side else 1.0
 	var j := i % per_side
 	var scaffold := FRAME_Z.size() - 1 - (j % (FRAME_Z.size() - 1))
-	return Vector3(side * (5.0 + 3.0 * (j % 2)), SCAFFOLD_Y + FIXTURE_ABOVE, FRAME_Z[scaffold])
+	return Vector3(side * HEAD_X[j % 2], SCAFFOLD_Y + LaserFixtures.YOKE_FOOT, FRAME_Z[scaffold] + HEAD_FORWARD)
+
+## Where the lit length of the deck's front toe board is, from the moving head behind it.
+static func lit_toe_offset() -> Vector3:
+	return Vector3(0.0, LIT_TOE.y * 0.5 - LaserFixtures.YOKE_FOOT, SCAFFOLD.z * 0.5 - HEAD_FORWARD)
 
 ## Where the lit railing beside follow spot i of `count` is, from the spot: on the catwalk's open side, right below the lamp
 ## as the player sees it.
@@ -489,7 +503,7 @@ func _process(delta: float) -> void:
 		_tool_boxes.set_instance_transform(i, _tool_box_place(i, up))
 		var room := LIGHT_ROOMS.find(i)
 		if room >= 0:
-			_light_rooms.set_instance_custom_data(room, Color(smoothstep(LIGHT_ROOM_FROM, 1.0, _lift[i]), 0.0, 0.0, 0.0))
+			_light_rooms.set_instance_custom_data(room, Color(smoothstep(LIGHT_ROOM_FROM, 1.0, _lift[i]), up, 0.0, 0.0))
 
 ## Where scaffold i's tool box stands, `up` metres above its place: a different spot along the deck on each.
 static func _tool_box_place(i: int, up: float) -> Transform3D:
@@ -499,11 +513,11 @@ static func _tool_box_place(i: int, up: float) -> Transform3D:
 static func _scaffold_place(i: int, up: float) -> Transform3D:
 	return Transform3D(Basis.IDENTITY, Vector3(0.0, SCAFFOLD_Y + up, FRAME_Z[i]))
 
-## How far above its place the scaffold at this z is now (0 when in place or when no scaffold is there): EventDriver hides
-## the lights on a scaffold until it is in place.
+## How far above its place the scaffold with a head at this z is now (0 when in place or when no scaffold is there):
+## EventDriver keeps its heads on it on the way, their beams off until it is in place.
 func drop_at(z: float) -> float:
 	for i in FRAME_Z.size():
-		if absf(FRAME_Z[i] - z) < 1.0:
+		if absf(FRAME_Z[i] - z) < SCAFFOLD.z * 0.5:
 			return FLY * (1.0 - smoothstep(0.0, 1.0, _lift[i]))
 	return 0.0
 
@@ -516,7 +530,7 @@ func set_room_light(color: Color) -> void:
 	_solid_material.set_shader_parameter(&"room_light", color * lit)
 	_patch_material.set_shader_parameter(&"light_color", color * lit)
 
-## True while every scaffold is hoisted.
+## True while every scaffold is in place.
 func standing() -> bool:
 	return _lift.count(1.0) == _lift.size()
 
