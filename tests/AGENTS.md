@@ -66,7 +66,7 @@ Engine-level checks that run without a headset or XR runtime. CI runs every one 
   hit point on its beat, rotation 0 unchanged. Not covered: chains, the arc's magnet hookup.
 - `test_health.tscn` / `.gd` - `Health` (the rules `BeepSaber_Game.update_health` applies): starting health per fail
   mode, hits, misses and walls in the bar, Half Damage, 4 Lives, Instant, No Fail's hidden bar, the cap.
-- `test_cut.tscn` / `.gd` - cut judgement (`BeepCube.right_saber`, `angle_accuracy`, `centre_accuracy`,
+- `test_cut.tscn` / `.gd` - the shader a cut note's halves take (`CutPiece`), cut judgement (`BeepCube.right_saber`, `angle_accuracy`, `centre_accuracy`,
   `beat_accuracy_at`) and the chain's curve (`ChainLink.curve_points`, `link_place`).
 - `test_hud.tscn` / `.gd` - the far 90/360 HUD (`Hud.far_cluster`: 15 m over the lane, clear of the highest note at
   eye 1.5-1.75 m, Beat Saber's text sizes, parts laid out on it; Standard keeps the side panels); the HUD's panels

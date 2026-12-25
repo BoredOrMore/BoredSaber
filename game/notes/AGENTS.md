@@ -29,8 +29,10 @@ shader does the same.
   The place and hitbox stay on the track.
 - `BeepCube/` — `BeepCube.gd` (note; `cutted` signal, scoring, rumble), `BeepCube_CutPiece.gd`
   (`CutPiece` RigidBody halves, `MAX_LIFETIME` 0.3 s), `BeepCube_SliceParticles.gd/.tscn` (GPU particles freed
-  on Android/Web), `BeepCube.gdshader` (`color`, `is_dot`, `arrows_enabled`, `is_chain_head`, cut uniforms; the
-  arrow is drawn from its shape, `arrow_distance`, and `BeepCubeEmission.png` only gives its halo),
+  on Android/Web), `BeepCube.gdshader` (body in `BeepCube.gdshaderinc`: `color`, `is_dot`, `arrows_enabled`,
+  `is_chain_head`, cut uniforms; the arrow is drawn from its shape, `arrow_distance`, and `BeepCubeEmission.png` only
+  gives its halo), `CutHalf.gdshader` (the same body with `CUT_HALF`: a Softly lit note's halves, shaded at the mesh's
+  corners because they fill much of the view; `CutPiece._pick_shader`, Reflective halves keep `BeepCube.gdshader`),
   `note_gloss.gdshaderinc` (the polished note look, shared with `ChainLink.gdshader`).
   `BeepCubeTest.tscn` is a standalone test scene.
 - `Chain/` — `ChainLink.gd` (bezier link placement, lenient hitbox, link scoring), shader, mesh.
@@ -54,7 +56,7 @@ shader does the same.
 
 ## Where to change X
 
-- Note look: `BeepCube.gdshader` + `note_gloss.gdshaderinc` (shared with `ChainLink.gdshader`); mesh `note_round.glb`
+- Note look: `BeepCube.gdshaderinc` + `note_gloss.gdshaderinc` (shared with `ChainLink.gdshader`); mesh `note_round.glb`
   from `tools/models/note_round.py -- game/notes/BeepCube`.
   The player picks the look in Settings > Visuals > Look, "Note style" (`Settings.note_style`, the global
   `note_softly_lit` set by `BeepSaber_Game._apply_note_style`): Softly lit (`note_plastic`, plain plastic, the default) or

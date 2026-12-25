@@ -1,6 +1,6 @@
 extends Node
 # Headless checks for cut judgement (BeepCube.right_saber, angle_accuracy, centre_accuracy, beat_accuracy_at) and the
-# chain's curve (ChainLink.curve_points, link_place).
+# chain's curve (ChainLink.curve_points, link_place), and which shader a cut note's halves take (CutPiece).
 # Run: godot --headless --path . res://tests/test_cut.tscn
 
 var failures := 0
@@ -104,6 +104,20 @@ func _ready() -> void:
 	var squished := ChainInfo.new(0, 4.0, 1, 2, down, 5.0, 1, 0, 4, 0.5, 0.0)
 	var half: Array = ChainLink.link_place(squished, head, tail, mid, squished.slice_count - 1)
 	check(near.call(half[0], 4.5), "a squish of 0.5 ends the links halfway to the tail's beat")
+
+	# a cut note's halves: the light shader in Softly lit, the note's own in Reflective, also when picked after loading
+	var style := Settings.note_style
+	Settings.note_style = "Softly lit"
+	var note := preload("res://game/notes/BeepCube/BeepCube.tscn").instantiate() as BeepCube
+	add_child(note)
+	for wanted: Array in [["Softly lit", CutPiece.HALF_SHADER], ["Reflective", CutPiece.NOTE_SHADER], ["Softly lit", CutPiece.HALF_SHADER]]:
+		Settings.note_style = wanted[0]
+		note.piece_left.start_cut_plane(Vector3.RIGHT, 0.0)
+		check((note.piece_left.mesh.material_override as ShaderMaterial).shader == wanted[1],
+				"a %s note's half is drawn with %s" % [wanted[0], (wanted[1] as Shader).resource_path.get_file()])
+	check((note.mi.material_override as ShaderMaterial).shader == CutPiece.NOTE_SHADER, "the whole note keeps its own shader")
+	note.free()
+	Settings.note_style = style
 
 	Map.one_saber = one_saber
 	for key: StringName in saved:

@@ -3,6 +3,11 @@ class_name CutPiece
 
 # structure of nodes that represent a cut piece of a cube (ie. one half)
 static var cube_phys_mat := load("res://game/notes/BeepCube/BeepCube_Cut.phymat") as PhysicsMaterial
+## The whole note's shader, and the lighter one a Softly lit note's halves take (BeepCube.gdshaderinc says why). The
+## Reflective look needs its shade per pixel, so its halves keep the note's; a chain link's halves keep their own.
+const NOTE_SHADER := preload("res://game/notes/BeepCube/BeepCube.gdshader")
+const HALF_SHADER := preload("res://game/notes/BeepCube/CutHalf.gdshader")
+var _of_note := false
 var mesh := MeshInstance3D.new()
 var coll := CollisionShape3D.new()
 var lifetime: float = 0.0
@@ -28,6 +33,8 @@ func _init(parent: Node3D, mesh_in: Mesh, mat_in: ShaderMaterial, bouncy: bool) 
 	mesh.mesh = mesh_in
 	mesh.layers = 3 # visible to both spectator and player
 	mesh.material_override = mat_in
+	_of_note = mat_in.shader == NOTE_SHADER
+	_pick_shader()
 	
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(0.25, 0.25, 0.125)
@@ -38,10 +45,19 @@ func _init(parent: Node3D, mesh_in: Mesh, mat_in: ShaderMaterial, bouncy: bool) 
 	
 	hide_piece()
 
+## Gives a note's half the shader for the note style picked in the settings.
+func _pick_shader() -> void:
+	if _of_note:
+		var shader := HALF_SHADER if Settings.note_style == "Softly lit" else NOTE_SHADER
+		var material := mesh.material_override as ShaderMaterial
+		if material.shader != shader:
+			material.shader = shader
+
 func start_cut_plane(normal: Vector3, dist: float) -> void:
 	# re-enable our process_mode first otherwise it seems like Godot-internals
 	# can behave weirdly (ex. AnimationPlayer won't always play correctly)
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_pick_shader()
 	
 	var s := Settings.block_size / 100.
 	mesh.scale = Vector3(s,s,s)
