@@ -33,12 +33,14 @@ Design and review UI with the repo skills `.claude/skills/vr-ui-design/SKILL.md`
   spaces, punctuation, long vowels and doubled letters ignored; kanji stay as they are), cached per song.
 - `ProfilesPanel.gd/.tscn` (class `ProfilesPanel`): "Who's playing?", opened by the player button beside the menu's gear
   (`BeepSaber_Game._open_profiles`) on its own canvas 10 cm in front of the menu, which takes no pointer input meanwhile.
-  Picks, adds (max `Settings.MAX_PLAYERS`), renames (records too, `Highscores.rename_player`) and deletes players;
+  Picks, adds (max `Settings.MAX_PLAYERS`), renames (records too, `Highscores.rename_player`) and deletes players,
+  and "Play as guest" beside Add player (owner, 2026-12-25: profiles plus a guest; `Settings.GUEST_NAME`,
+  `is_guest`, `play_as_guest`): a guest keeps the height and handedness set before and types a name for each record;
   names are typed on the menu's keyboard (`Keyboard_highscore`), which the menu ignores while its `_keyboard_for` is empty.
   From the score screen's "Not you?" it opens with the keyboard already up to type who played (`start_naming_record`,
-  owner 2026-12-24: names are typed after playing): a player's own name or row picks them; any other name becomes the
-  current name without adding a player (more people play than `MAX_PLAYERS`), so no row is checked and the next runs
-  keep it until another is typed or picked; the panel closes so the run's record moves to that name.
+  owner 2026-12-24: names are typed after playing): a player's own name or row picks them; any other name labels that
+  record only (`record_name`, no player added) and whoever plays on is a guest; the panel closes and the record moves.
+  A guest's record shows "Type name" on the name card in place of "Not you?" (`EndScore.show_name_card`).
 - `BeatSaverPanel/`: browse/search/download maps from beatsaver.com (class `BeatSaverPanel`; credited by the `Source`
   label under the list, always shown). Its song list is
   `BeatSaverList.gd` (class `BeatSaverList`): the song list's rows (72 px cover, "Artist - Title") with the level strip

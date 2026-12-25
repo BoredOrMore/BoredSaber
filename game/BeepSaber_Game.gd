@@ -758,7 +758,9 @@ func _show_name_card() -> void:
 	var records := Highscores.get_records(Map.current_info,
 		HighscoreTable.get_rank_key(Map.current_difficulty.difficulty_rank))
 	if not _new_record.is_empty():
-		endscore.show_name_card("Saved as %s" % _new_record.player_name, true)
+		# a guest's record waits for a typed name (owner, 2026-12-25): its button asks for one instead of "Not you?"
+		endscore.show_name_card("Saved as %s" % _new_record.player_name, true,
+				_new_record.player_name == Settings.GUEST_NAME)
 	elif not records.is_empty():
 		endscore.show_name_card("Best on this map: %s by %s" % [Hud._grouped(records[0].score), records[0].player_name])
 	else:
@@ -1538,8 +1540,9 @@ func _close_profiles() -> void:
 		_naming_record = false
 		endscore._show()
 		highscore_canvas._show()
-		if not _new_record.is_empty() and _new_record.player_name != Settings.player_name:
-			Highscores.rename_record(_new_record, Settings.player_name)
+		var record_name := profiles_panel.record_name if profiles_panel.record_name else Settings.player_name
+		if not _new_record.is_empty() and _new_record.player_name != record_name:
+			Highscores.rename_record(_new_record, record_name)
 		highscore_panel.load_highscores(Map.current_info, Map.current_difficulty.difficulty_rank, _new_record)
 		_show_name_card()
 	main_menu.disable_collision = false

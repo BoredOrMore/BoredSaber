@@ -1,9 +1,9 @@
 extends Panel
 class_name ProfilesPanel
-## "Who's playing?": picks, adds, renames and deletes the players in Settings.players. Opened from the player
-## button beside the song menu's gear, or from "Not you?" on the score screen with the keyboard already open to type
-## who played (start_naming_record), where a new name labels the records without becoming a player; names are typed
-## on the shared keyboard. With such a name current, no row is checked.
+## "Who's playing?": picks, adds, renames and deletes the players in Settings.players, and has a guest button beside Add player
+## (owner, 2026-12-25: profiles and a guest, who types a name for each record). Opened from the player button beside
+## the song menu's gear, or from the score screen's name card with the keyboard already open to type who played
+## (start_naming_record); names are typed on the shared keyboard.
 
 ## The player asked to close the panel (Close, or a player was picked).
 signal close_requested()
@@ -22,18 +22,25 @@ const FULL_TEXT := "%d players max"
 const NAME_PROMPT := "Type the new player's name"
 const RENAME_PROMPT := "Type a new name for %s"
 const RECORD_PROMPT := "Who played? Type a name, or pick one"
+const GUEST_TEXT := "Play as guest"
+const GUEST_NOTE_TEXT := "A guest types a name for each record after the song."
 
 @onready var _rows := $Margin/VBox/Rows as VBoxContainer
 @onready var _note := $Margin/VBox/Note as Label
-@onready var _add_button := $Margin/VBox/Add_Button as Button
+@onready var _actions := $Margin/VBox/Actions as HBoxContainer
+@onready var _add_button := $Margin/VBox/Actions/Add_Button as Button
+## Picks the guest, beside Add player; rebuilt with the rows.
+var _guest_button: Button
 
 ## The keyboard is open for this panel: adding a player, or renaming _renaming.
 var _typing := false
 var _renaming := ""
 ## The keyboard is open to name who played the run on the score screen: a player's row can still be picked, a
-## player's own name picks them, any other name is kept as the name alone (no player added), and the panel closes
-## once a name is entered.
+## player's own name picks them, any other name labels the record alone and makes the current player a guest, and the
+## panel closes once a name is entered.
 var _naming_record := false
+## The name typed for the run's record that is no player's, or "" (the record then goes to the current player).
+var record_name := ""
 ## The player whose row asks to confirm deleting them, or "".
 var _deleting := ""
 
@@ -52,11 +59,17 @@ func refresh() -> void:
 		var row := _make_row(player)
 		_rows.add_child(row)
 		UI_AudioEngine.attach_children(row)
+	if _guest_button:
+		_actions.remove_child(_guest_button)
+		_guest_button.queue_free()
+	_guest_button = _make_pick(Settings.GUEST_NAME, GUEST_TEXT, Settings.is_guest())
+	_actions.add_child(_guest_button)
+	UI_AudioEngine.attach_button(_guest_button)
 	var full := Settings.players.size() >= Settings.MAX_PLAYERS
 	_add_button.text = FULL_TEXT % Settings.MAX_PLAYERS if full else ADD_TEXT
 	_add_button.disabled = full or _typing
 	if not _typing:
-		_note.text = NOTE_TEXT
+		_note.text = GUEST_NOTE_TEXT if Settings.is_guest() else NOTE_TEXT
 	_redraw()
 
 ## One player's row: pick, Rename and Delete; or, while deleting, the question with Delete and Cancel.
@@ -77,18 +90,7 @@ func _make_row(player: Dictionary) -> HBoxContainer:
 		row.add_child(_make_button("Cancel", null, _ask_delete.bind("")))
 		return row
 	var current := player_name == Settings.player_name
-	var pick := Button.new()
-	pick.text = "%s · %s" % [player_name, _records_text(count)]
-	pick.icon = CHECK_ICON if current else null
-	pick.disabled = _typing and not _naming_record
-	pick.pressed.connect(_pick.bind(player_name))
-	pick.toggle_mode = true
-	pick.set_pressed_no_signal(current)
-	pick.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	pick.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	pick.clip_text = true
-	pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(pick)
+	row.add_child(_make_pick(player_name, "%s · %s" % [player_name, _records_text(count)], current))
 	row.add_child(_make_button("Rename", EDIT_ICON, _start_typing.bind(player_name)))
 	var delete := _make_button("Delete", TRASH_ICON, _ask_delete.bind(player_name))
 	if current:
@@ -98,6 +100,21 @@ func _make_row(player: Dictionary) -> HBoxContainer:
 		delete.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(delete)
 	return row
+
+## The button that picks player_name (or the guest), pressed (UI_ACCENT) with a check while current.
+func _make_pick(player_name: String, text: String, current: bool) -> Button:
+	var pick := Button.new()
+	pick.text = text
+	pick.icon = CHECK_ICON if current else null
+	pick.disabled = _typing and not _naming_record
+	pick.pressed.connect(_pick.bind(player_name))
+	pick.toggle_mode = true
+	pick.set_pressed_no_signal(current)
+	pick.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	pick.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	pick.clip_text = true
+	pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return pick
 
 ## A row button with its icon beside the word, off while a name is being typed.
 func _make_button(text: String, icon: Texture2D, on_pressed: Callable) -> Button:
@@ -112,10 +129,13 @@ func _make_button(text: String, icon: Texture2D, on_pressed: Callable) -> Button
 static func _records_text(count: int) -> String:
 	return "no records" if count == 0 else "1 record" if count == 1 else "%d records" % count
 
-## Makes the player current and closes the panel.
+## Makes the player (or the guest) current and closes the panel.
 func _pick(player_name: String) -> void:
 	_stop_typing()
-	if player_name != Settings.player_name:
+	if player_name == Settings.GUEST_NAME:
+		if not Settings.is_guest():
+			Settings.play_as_guest()
+	elif player_name != Settings.player_name:
 		Settings.switch_player(player_name)
 	close_requested.emit()
 
@@ -132,6 +152,7 @@ func _delete(player_name: String) -> void:
 
 ## Opens the keyboard to type who played the run on the score screen.
 func start_naming_record() -> void:
+	record_name = ""
 	_naming_record = true
 	_start_typing("")
 	_note.text = RECORD_PROMPT
@@ -164,10 +185,11 @@ func _on_name_entered(text: String = "") -> void:
 		_redraw()
 		return
 	if _naming_record:
-		# a name typed after playing is only a name, not a player (owner, 2026-12-24: more people play than
-		# MAX_PLAYERS): it labels the run's record and the next runs' until another name is typed or picked
-		Settings.player_name = text.strip_edges()
-		Settings.save()
+		# a name typed after playing that is no player's labels this record only; whoever plays on is a guest, who
+		# types a name again for their own record (owner, 2026-12-25)
+		record_name = text.strip_edges()
+		if not Settings.is_guest():
+			Settings.play_as_guest()
 		_stop_typing()
 		close_requested.emit()
 		return

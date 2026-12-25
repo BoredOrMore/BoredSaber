@@ -187,13 +187,16 @@ func _ready() -> void:
 	await _settle()
 	_check_layout(profiles, "who's playing, naming a run, six players")
 	profiles._on_name_entered(" Someone new ")
-	check(closed[0] and not profiles._typing and Settings.player_name == "Someone new"
+	check(closed[0] and not profiles._typing and profiles.record_name == "Someone new" and Settings.is_guest()
 		and Settings.players.size() == Settings.MAX_PLAYERS,
-		"naming a run with six players: a new name is kept without adding a player, and closes (current %s, %d players)"
-		% [Settings.player_name, Settings.players.size()])
+		"naming a run with six players: a new name labels the record, adds no player, plays on as a guest, and closes (record %s, current %s, %d players)"
+		% [profiles.record_name, Settings.player_name, Settings.players.size()])
 	profiles.refresh()
 	await _settle()
-	_check_layout(profiles, "who's playing, current name not a player")
+	_check_layout(profiles, "who's playing, six players and the guest picked")
+	check(profiles._guest_button.button_pressed and profiles._rows.get_child_count() == Settings.MAX_PLAYERS,
+		"who's playing: the guest button is checked while playing as a guest, and no player row is")
+	check(Settings.player_name_problem(" guest ") != "", "nobody can add or rename a player to the guest's name")
 	closed[0] = false
 	profiles.start_naming_record()
 	profiles._on_name_entered(" " + (Settings.players[2].name as String).to_upper())
