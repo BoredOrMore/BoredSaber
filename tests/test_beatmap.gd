@@ -21,6 +21,9 @@ const NOTES := [ # beat, x, y, colour, direction
 # the direction a cut direction becomes when mirrored left-right
 const MIRROR_DIRECTION := [0, 1, 3, 2, 5, 4, 7, 6, 8]
 
+# loads of the same map after a jump back, enough for a stack's two loader threads to meet (before the fix every run crashed)
+const RELOADS := 400
+
 var failures := 0
 
 func check(ok: bool, what: String) -> void:
@@ -195,6 +198,17 @@ func _ready() -> void:
 	Map.skip_before(from)
 	Map.restore(loaded)
 	check(Map.note_stack.size() == all_notes, "practice: a second jump back finds them all again")
+	# loading the map again right after a jump back: the stacks share their buffers with the snapshot then, and the two
+	# loader threads of a stack lost entries or crashed the game
+	var whole := 0
+	for i in RELOADS:
+		Map.restore(loaded)
+		Map.load_beatmap(make_info("3.3.0", 120), make_difficulty(16, 0.0), read_map("v3.dat"))
+		if range(loaded.size()).all(func(s: int) -> bool:
+				var stack: Array = Map.snapshot()[s]
+				return stack.size() == (loaded[s] as Array).size() and not stack.has(null)):
+			whole += 1
+	check(whole == RELOADS, "practice: loading the map again after a jump back keeps every object (%d of %d loads)" % [whole, RELOADS])
 	Map.practice = true
 	Map.practice_speed = 50
 	check(is_equal_approx(Map.beats_per_second(), 1.0), "practice at 50%%: 120 BPM plays 1 beat a second (got %s)" % Map.beats_per_second())

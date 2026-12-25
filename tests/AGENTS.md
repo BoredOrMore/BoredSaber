@@ -52,6 +52,7 @@ Engine-level checks that run without a headset or XR runtime. CI runs every one 
   maps play on Henge (`EventDriver.pick_environment`); a v4 map
   takes its lights from its lightshow file (`data/beatmap/v4_lightshow.dat`, skipping an event past its data) and,
   without one, leaves no lights from the last map; a stray non-object v2 note is skipped (it once looped forever);
+  loading the map again after a practice jump back keeps every object (it once crashed);
   practice: `Map.skip_before`, `Map.snapshot`/`restore` (jumping back) and the practice speed in `beats_per_second`.
 - `test_scoreboard.tscn` / `.gd` - `Scoreboard`: multiplier steps (2, 6, 14 hits) and halving, combo, max points and
   accuracy, modifier shares and No Fail, bad cuts, walls, chain links, `restart`. A `FakeGame` stands in for
