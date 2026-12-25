@@ -31,7 +31,7 @@ shader does the same.
   (`CutPiece` RigidBody halves, `MAX_LIFETIME` 0.3 s), `BeepCube_SliceParticles.gd/.tscn` (GPU particles freed
   on Android/Web), `BeepCube.gdshader` (`color`, `is_dot`, `arrows_enabled`, `is_chain_head`, cut uniforms; the
   arrow is drawn from its shape, `arrow_distance`, and `BeepCubeEmission.png` only gives its halo),
-  `note_gloss.gdshaderinc` (the glossy note look, shared with `ChainLink.gdshader`).
+  `note_gloss.gdshaderinc` (the polished note look, shared with `ChainLink.gdshader`).
   `BeepCubeTest.tscn` is a standalone test scene.
 - `Chain/` — `ChainLink.gd` (bezier link placement, lenient hitbox, link scoring), shader, mesh.
 - `Arc/` — `Arc.gd` (mesh from `ArcInfo.mesh_arrays`, magnet material on head cut), `Arc.gdshader`
@@ -56,6 +56,8 @@ shader does the same.
 
 - Note look: `BeepCube.gdshader` + `note_gloss.gdshaderinc` (shared with `ChainLink.gdshader`); mesh `note_round.glb`
   from `tools/models/note_round.py -- game/notes/BeepCube`.
+  The face mirrors a small room of its own (`note_studio`), never the stage. Nothing is drawn on the face: a thin line
+  there means the mirrored spots reach the rounded edge (`rim`). A refracting glass note cost 62-69 FPS on the headset.
 - Cut accuracy and points: `BeepCube.cut`, `ChainLink.cut`; the score rules: `game/Scoreboard.gd`, `game/Constants.gd`.
 - Wall or bomb look: `FramedWall.gdshader` / `BombMerged.gdshader` (the bomb's classic one beside it).
 - A new note type: "Add a note type" in `game/AGENTS.md`.
