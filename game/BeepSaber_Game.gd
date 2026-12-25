@@ -952,6 +952,7 @@ func _ready() -> void:
 	_apply_glow()
 	_apply_msaa()
 	_apply_note_brightness()
+	_apply_note_style()
 	_apply_environment()
 	_apply_atmosphere()
 	
@@ -1233,6 +1234,8 @@ func on_settings_changed(key: StringName) -> void:
 			_apply_glow()
 		&"msaa":
 			_apply_msaa()
+		&"note_style":
+			_apply_note_style()
 		&"darker_notes":
 			_apply_note_brightness()
 		&"environment":
@@ -1243,6 +1246,10 @@ func on_settings_changed(key: StringName) -> void:
 		&"player_height_offset":
 			if not _height_held:
 				xr_origin.transform.origin.y = Constants.view_shift(Settings.player_height_offset)
+
+## Tells the note shaders which look to draw (Note style).
+func _apply_note_style() -> void:
+	RenderingServer.global_shader_parameter_set(&"note_softly_lit", Settings.note_style == "Softly lit")
 
 ## Tells the note shaders how bright their colours may be (Darker notes).
 func _apply_note_brightness() -> void:

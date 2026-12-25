@@ -58,6 +58,9 @@ shader does the same.
   from `tools/models/note_round.py -- game/notes/BeepCube`.
   The face mirrors a small room of its own (`note_studio`), never the stage. Nothing is drawn on the face: a thin line
   there means the mirrored spots reach the rounded edge (`rim`). A refracting glass note cost 62-69 FPS on the headset.
+  The player picks the look in Settings > Visuals > Look, "Note style" (`Settings.note_style`, the global
+  `note_softly_lit` set by `BeepSaber_Game._apply_note_style`): Reflective (`note_polished`, the default) or Softly lit
+  (`note_plastic`, plain plastic). Check a change on both.
 - Cut accuracy and points: `BeepCube.cut`, `ChainLink.cut`; the score rules: `game/Scoreboard.gd`, `game/Constants.gd`.
 - Wall or bomb look: `FramedWall.gdshader` / `BombMerged.gdshader` (the bomb's classic one beside it).
 - A new note type: "Add a note type" in `game/AGENTS.md`.
