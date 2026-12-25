@@ -140,7 +140,7 @@ note_max_value={
 }
 note_softly_lit={
 "type": "bool",
-"value": false
+"value": true
 }
 left_saber={
 "type": "vec3",
