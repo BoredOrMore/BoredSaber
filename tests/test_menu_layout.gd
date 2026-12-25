@@ -12,6 +12,8 @@ const BACKGROUNDS := ["LeftPanel", "CentrePanel", "RightPanel"]
 ## 32 degree comfort zone, about 5 rows).
 const MIN_VISIBLE_ROWS := 5
 const TEST_HIGHSCORES := "user://test_menu_highscores.json"
+## Where Settings saves during this test, so the players and names set here don't reach the next tests' config.ini.
+const TEST_CONFIG := "user://test_menu_config.ini"
 const LONG_NAME := "Wolfgang Amadeus Mozart and the Very Long Band Name"
 ## Seconds a test song preview may take to decode once its START_DELAY_SECONDS have passed, before it counts as not playing.
 const PREVIEW_DECODE_SECONDS := 2.0
@@ -29,6 +31,7 @@ func check(ok: bool, what: String) -> void:
 var _port := SubViewport.new()
 
 func _ready() -> void:
+	Settings.CONFIG_PATH = TEST_CONFIG
 	var normal: Dictionary = Settings.GRAPHICS_PRESETS["Normal"]
 	check(normal.keys().all(func(key: StringName) -> bool: return Settings.default_values[key] == normal[key]),
 			"first-run effects are the Normal graphics preset")
@@ -176,6 +179,29 @@ func _ready() -> void:
 	profiles._ask_delete(Settings.players[1].name)
 	await _settle()
 	_check_layout(profiles, "who's playing, six players, one asking to delete")
+	# "Not you?" on the score screen: typing who played, with all six players taken
+	profiles._ask_delete("")
+	var closed := [false]
+	profiles.close_requested.connect(func() -> void: closed[0] = true)
+	profiles.start_naming_record()
+	await _settle()
+	_check_layout(profiles, "who's playing, naming a run, six players")
+	profiles._on_name_entered(" Someone new ")
+	check(closed[0] and not profiles._typing and profiles.record_name == "Someone new" and Settings.is_guest()
+		and Settings.players.size() == Settings.MAX_PLAYERS,
+		"naming a run with six players: a new name labels the record, adds no player, plays on as a guest, and closes (record %s, current %s, %d players)"
+		% [profiles.record_name, Settings.player_name, Settings.players.size()])
+	profiles.refresh()
+	await _settle()
+	_check_layout(profiles, "who's playing, six players and the guest picked")
+	check(profiles._guest_button.button_pressed and profiles._rows.get_child_count() == Settings.MAX_PLAYERS,
+		"who's playing: the guest button is checked while playing as a guest, and no player row is")
+	check(Settings.player_name_problem(" guest ") != "", "nobody can add or rename a player to the guest's name")
+	closed[0] = false
+	profiles.start_naming_record()
+	profiles._on_name_entered(" " + (Settings.players[2].name as String).to_upper())
+	check(closed[0] and not profiles._typing and Settings.player_name == Settings.players[2].name,
+		"naming a run: typing a player's own name picks them and closes (current %s)" % Settings.player_name)
 
 	profiles.queue_free()
 

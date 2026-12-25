@@ -341,7 +341,7 @@ var fail_mode: int:
 	set(value):
 		fail_mode = value
 		set_and_emit(&"fail_mode", value)
-## The current player, one of players.
+## The current player, one of players, or GUEST_NAME while playing as a guest.
 var player_name: String:
 	set(value):
 		player_name = value
@@ -599,6 +599,18 @@ func restore_defaults() -> void:
 
 ## Most players one headset keeps.
 const MAX_PLAYERS := 6
+## The current name while nobody's player is picked (owner, 2026-12-24: more people play than MAX_PLAYERS): a guest
+## keeps the height and handedness set before, and types a name for each record on the score screen.
+const GUEST_NAME := "Guest"
+
+## Whether the current player is a guest rather than one of players.
+func is_guest() -> bool:
+	return find_player(player_name).is_empty()
+
+## Makes the current player a guest; height and handedness stay as they are.
+func play_as_guest() -> void:
+	player_name = GUEST_NAME
+	save()
 
 ## A player with the default height and handedness.
 func _new_player(new_name: String) -> Dictionary:
@@ -621,11 +633,13 @@ func _store_current_player() -> void:
 	player.beatsaver_level = beatsaver_filter_reaction
 	players = players
 
-## Why new_name can't name a player (empty, or taken by another player than old_name), or "" when it can.
+## Why new_name can't name a player (empty, the guest's name, or taken by another player than old_name), or "" when it can.
 func player_name_problem(new_name: String, old_name := "") -> String:
 	new_name = new_name.strip_edges()
 	if new_name.is_empty():
 		return "Type a name"
+	if new_name.to_lower() == GUEST_NAME.to_lower():
+		return "%s is for anyone without a player" % GUEST_NAME
 	var other := find_player(new_name)
 	if not other.is_empty() and (other.name as String).to_lower() != old_name.to_lower():
 		return "%s is already a player" % other.name

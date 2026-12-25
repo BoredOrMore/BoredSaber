@@ -44,6 +44,9 @@ const TOP_RANK_SPARKLE := 0.8
 const NAME_WIDTHS := [1.8, 1.3]
 ## the name card's text, one line, at most this wide; less CARD_BUTTON_ROOM when "Not you?" sits at its right end
 const CARD_TEXT_WIDTH := 1.5
+## The name card's button: a record saved under a player, or a guest's record waiting for a typed name.
+const CHANGE_PLAYER_TEXT := "Not you?"
+const TYPE_NAME_TEXT := "Type name"
 const CARD_BUTTON_ROOM := 0.42
 ## The name card under the score (where this run stands on the map's board, and the button to name it) lights its
 ## border once when the count lands, so the eye goes to it after the score (untuned).
@@ -376,10 +379,12 @@ func set_buttons_disabled(disabled: bool) -> void:
 	($MainMenu/Collision as CollisionShape3D).disabled = disabled
 	($ChangePlayer/Collision as CollisionShape3D).disabled = disabled
 
-## Shows a line on the name card, with "Not you?" at its end when `can_change` (a record this run just saved).
-func show_name_card(text: String, can_change := false) -> void:
+## Shows a line on the name card, with "Not you?" at its end when `can_change` (a record this run just saved), or
+## "Type name" when `wants_name` (a guest's record).
+func show_name_card(text: String, can_change := false, wants_name := false) -> void:
 	_name_card.visible = true
 	($ChangePlayer as UIRaycastButton).visible = can_change
+	($ChangePlayer as UIRaycastButton).text = TYPE_NAME_TEXT if wants_name else CHANGE_PLAYER_TEXT
 	# one line: the card is one line tall
 	_name_label.text = _fit(_name_label, text.replace("\n", "  ·  "),
 			CARD_TEXT_WIDTH - (CARD_BUTTON_ROOM if can_change else 0.0))
