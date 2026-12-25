@@ -22,7 +22,6 @@ const float MARK_GAIN = 1.4;
 const float MARK_HALO = 0.6;
 const vec2 DOT_CENTRE = vec2(0.75, 0.25);
 // the round mesh's bevels (tools/models/note_round.py: flat to 0.1625, rounded out to 0.25)
-const vec3 ROUND_SIZE = vec3(0.25);
 const float ROUND_BEVEL_START = 0.16;
 const float ROUND_BEVEL_FULL = 0.21;
 const float DOT_RADIUS = 0.065;
@@ -31,15 +30,11 @@ const float DOT_EDGE = 0.01;
 // only gives the halo. In the texture's UVs (traced from BeepCubeEmission.png, the same chevron): its middle, half its
 // width, how steeply the V falls, the point at the bottom, the inner corner on top, and the flat top of the wings
 const float ARROW_CENTRE_X = 0.25;
-const float ARROW_HALF_WIDTH = 0.16;
+const float ARROW_HALF_WIDTH = 0.1875;
 const float ARROW_SLOPE = 0.5;
 const float ARROW_TIP_Y = 0.1875;
 const float ARROW_NOTCH_Y = 0.1016;
 const float ARROW_TOP_Y = 0.0625;
-// the arrow is drawn lower and narrower than in the texture, inside the face's glass panel (note_face): how much lower, and
-// the texture's half width, to fit the halo to it
-const float ARROW_DROP = 0.022;
-const float ARROW_TEXTURE_HALF_WIDTH = 0.1875;
 
 // the middle one of the three values
 float middle(vec3 v) {
@@ -83,11 +78,8 @@ uniform float cut_plane_dist = 0;
 varying float cut_interp;
 varying float chain_interp;
 varying vec3 local_pos;
-// toward the eye, along the note's own axes
-varying vec3 local_eye;
 void vertex() {
 	local_pos = VERTEX;
-	local_eye = (CAMERA_POSITION_WORLD - (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz) * mat3(MODEL_MATRIX);
 	if (is_chain_head) {
 		chain_interp = 0.1 + VERTEX.y;
 	}
@@ -97,10 +89,8 @@ void vertex() {
 }
 
 void fragment() {
-	// one screen pixel in UV units, for the arrow's edge, and on the note, for its face's lines; taken before any branch or
-	// discard
+	// one screen pixel in UV units, for the arrow's edge; taken before any branch or discard
 	vec2 uv_pixel = fwidth(UV);
-	vec3 pixel = fwidth(local_pos);
 	// Discard all pixels "in the cut"
 	if (
 		(cutted && cut_interp < 0.0)
@@ -116,18 +106,13 @@ void fragment() {
 		vec3 world_normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		vec3 view_world = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 		float bevel = smoothstep(ROUND_BEVEL_START, ROUND_BEVEL_FULL, middle(abs(local_pos)));
-		float light = note_face(local_pos, local_eye, ROUND_SIZE, 1.0, max(pixel.x, max(pixel.y, pixel.z)));
-		vec3 base = note_gloss(body, light, world_normal, view_world, bevel);
+		vec3 base = note_gloss(body, world_normal, view_world, bevel);
 		if (is_dot || arrows_enabled) {
 			vec2 dot_uv = vec2(UV.x+0.5, UV.y);
-			vec2 mark_uv = is_dot ? dot_uv : UV - vec2(0.0, ARROW_DROP);
+			vec2 mark_uv = is_dot ? dot_uv : UV;
 			float mark = is_dot ? smoothstep(DOT_RADIUS + DOT_EDGE, DOT_RADIUS, distance(dot_uv, DOT_CENTRE))
 				: clamp(0.5 - arrow_distance(mark_uv) / max(uv_pixel.x, uv_pixel.y), 0.0, 1.0);
-			vec2 halo_uv = mark_uv;
-			if (!is_dot) {
-				halo_uv.x = ARROW_CENTRE_X + (mark_uv.x - ARROW_CENTRE_X) * ARROW_TEXTURE_HALF_WIDTH / ARROW_HALF_WIDTH;
-			}
-			float halo = texture(texture_emission, halo_uv, ARROW_HALO_BLUR).r;
+			float halo = texture(texture_emission, mark_uv, ARROW_HALO_BLUR).r;
 			base += body * halo * MARK_HALO;
 			base = mix(base, mix(body, vec3(1.0), MARK_WHITE) * MARK_GAIN, mark);
 		}
