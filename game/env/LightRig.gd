@@ -95,6 +95,8 @@ const FOG_KEYS := {
 	"henge": Vector4(0.0, 0.05, -1.0, 0.04),
 	# Monolith: the horizon's glow behind the slab, 30 degrees left of ahead, gently (MonolithSky.gdshader)
 	"monolith": Vector4(-0.5, 0.05, -0.866, 0.06),
+	# Datum: the horizon's slot straight ahead under the beam, gently (DatumSky.gdshader)
+	"datum": Vector4(0.0, 0.05, -1.0, 0.05),
 }
 
 ## Monolith's diagonal beams: how far they lean out from the slab's face as they rise (untuned)
@@ -155,7 +157,7 @@ func apply(id: String) -> void:
 	var sky_scale := 1.0
 	if id == "night_city":
 		sky_scale = CANYON_SKY_SCALE
-	elif id == "neon_grid" or id == "classic" or id == "pulse_void" or id == "henge" or id == "monolith":
+	elif id == "neon_grid" or id == "classic" or id == "pulse_void" or id == "henge" or id == "monolith" or id == "datum":
 		# Classic's tunnel runs 600 m ahead (ClassicRig): the sky behind its far end
 		sky_scale = NEON_SKY_SCALE
 	(_d.get_node(^"Level/Sphere") as Node3D).scale = Vector3.ONE * sky_scale
@@ -251,6 +253,17 @@ func apply(id: String) -> void:
 				aim(_d.diagonal_lasers[i], MonolithRig.ledge_spot((i + 0.5) / diagonal), MonolithRig.up_face(MONOLITH_LEAN))
 			for i in waving.size():
 				waving[i].global_position = MonolithRig.ledge_spot((i + 1.0) / (waving.size() + 1.0))
+			for bar in square_bars():
+				bar.visible = false
+		"datum":
+			# the endless beam (DatumRig, blockout): the diagonal lasers' beams down from slots in its underside onto the
+			# plain in V's, the waving lasers' up from its top edge; its face carries the square bars' light (EventDriver),
+			# so the bars are left out
+			var diagonal := _d.diagonal_lasers.size()
+			for i in diagonal:
+				aim(_d.diagonal_lasers[i], DatumRig.slot_spot(i, diagonal), DatumRig.slot_down(i))
+			for i in waving.size():
+				waving[i].global_position = DatumRig.top_spot(i, waving.size())
 			for bar in square_bars():
 				bar.visible = false
 		"metal_factory":

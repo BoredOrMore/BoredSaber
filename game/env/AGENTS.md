@@ -9,7 +9,7 @@ Read the root `AGENTS.md` first ("Light", "Colour rules", "Pico 4 constraints").
 
 - Scene: `game/event_driver.tscn` (`Level/`): the sky `Sphere`, the five light-group holders (`DiagonalLasers`,
   `SquareLasers`, `Left/RightWavingLasers`, `TrackTurn/TrackLights`), the old `rings`, `ClassicRig`, `NeonGridRig`,
-  `NightCityRig`, `MetalFactoryRig`, `PulseVoid`, `HengeRig`, `MonolithRig`, `NeonGrid` floor, `TrackDeck`, `StageSmoke`. Every rig is built at load
+  `NightCityRig`, `MetalFactoryRig`, `PulseVoid`, `HengeRig`, `MonolithRig`, `DatumRig`, `NeonGrid` floor, `TrackDeck`, `StageSmoke`. Every rig is built at load
   (tool scripts, `_ready`) and stays in memory; only visibility changes.
 - The track turns with the notes on 90/360 maps (`EventDriver._turn_track`): `Level/TrackTurn` (the edge light strips) and `TrackDeck.turn` (deck and curbs) turn about the player's
   standing point (`Constants.PLAYER_Z`) to `Map.track_rotation(show_beat)`, easing over `TRACK_TURN_TIME` (0.8 s,
@@ -18,7 +18,7 @@ Read the root `AGENTS.md` first ("Light", "Colour rules", "Pico 4 constraints").
   The turn cue (`TrackDeck.set_cue`, a chevron on the floor) eases the same way to `Map.cue_rotation(show_beat)`, the
   map's rotation events, so it leads the lanes (inner class `Turn` eases both).
 - Stage choice: `Settings.ENVIRONMENTS` (`Settings.gd:35`, ids `classic`, `neon_grid`, `pulse_void`, `night_city`,
-  `metal_factory`, `henge`, `monolith`, plus `auto`). `EventDriver.pick_environment(map)`: a 90/360 difficulty
+  `metal_factory`, `henge`, `monolith`, `datum`, plus `auto`). `EventDriver.pick_environment(map)`: a 90/360 difficulty
   (`Map.TURNING_CHARACTERISTICS`) always gets `henge`, the only stage ready for them (owner, 2026-10-29); else the
   player's pick, else `map_environment`:
   `Constants.MAP_ENVIRONMENTS` (map's Beat Saber env name), then `TAG_ENVIRONMENTS` (genre), then a folder-name hash
@@ -145,6 +145,25 @@ the Auto pool; BLOCKOUT 2026-10-31; cloud sea and hills from GPT, owner 2026-11-
   falling toward the player as a widening wedge. `MonolithSky.gdshader`:
   black with a neutral horizon glow behind the slab (`SLAB_DIR` must match `MonolithRig.SLAB_YAW`; no `bg_<type>`) and
   a fainter neutral one all round so the hills stand as silhouettes.
+
+Datum (one endless black beam across the sky far ahead, over a dark plain, abstract; not in the Auto pool; BLOCKOUT
+2026-12-26, owner's pick of the art agents' concepts)
+- `DatumRig.gd` (tool, `DatumRig`): the beam, one box `BEAM_HALF_WIDTH` to each side (inside the sky sphere), its face
+  `BEAM_DISTANCE` ahead between `BEAM_BOTTOM` and `BEAM_TOP` (`face_material`); two piers at `PIER_X` (`pier_material`,
+  the same shader with `lights` 0); the plain at `PLAIN_Y` and the terrace under the platform (`floor_material`).
+  `slot_spot`/`slot_down` place the diagonal lasers (beams down from the underside in V's), `top_spot` the waving ones
+  (up from its top edge); no square bars (`LightRig` "datum"). Nothing within 320 m ahead rises above y -5.
+- `DatumFace.gdshader`: the beam's lights drawn on its front face, each line at least `MIN_PIXELS` wide: `SEAMS`
+  horizontal seams (square bars) drawn out from the middle by `lit`, vertical seams every `CELL_WIDTH` (left lasers left
+  of the middle, right lasers right), the top edge (floor lights), and `HOLES` per cell lit `holes` metres out from the
+  middle (the drop's wave); `color_share` holds the colour back toward grey (`EventDriver._update_datum`: `_built` x
+  `DATUM_BUILT_SHARE`, a drop by Henge's `henge_drop` rule brings the colour in and runs the wave at
+  `DATUM_WAVE_SPEED`). Fades into the air with distance (`FADE_*`, `AIR_TONE`).
+- `DatumSky.gdshader`: near black, a faint grey glow up from the horizon so the black beam reads with the lights off,
+  a pale slot ahead under it, and the beam carried on past its box as an infinite one (`BEAM_*` must match `DatumRig`),
+  faded like the face, so its ends never show. No `bg_<type>`.
+- `DatumFloor.gdshader`: the plain and terrace: dark `BASE`, the haze's share growing toward the far ground ahead.
+  No light pools from the beams yet; no soft far edges yet (the beam's outline; never across its lines).
 
 Mixed reality's portals (the room scan was dropped, Bored 2026-11-19: the portal floats ahead; the code that places
 them and sets the mask: `game/scripts/MixedReality.gd`, `MRPortal.gd`)

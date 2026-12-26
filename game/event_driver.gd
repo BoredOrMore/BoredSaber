@@ -91,6 +91,7 @@ const SKY_SHADERS := {
 	"metal_factory": preload("res://game/env/MetalFactorySky.gdshader"),
 	"henge": preload("res://game/env/HengeSky.gdshader"),
 	"monolith": preload("res://game/env/MonolithSky.gdshader"),
+	"datum": preload("res://game/env/DatumSky.gdshader"),
 }
 
 var ring_rot_speed := 0.0
@@ -127,6 +128,11 @@ const STINGER_ROOMS := {
 	# Monolith: an open plain, near dry, one late slap off the slab 520 m away (about 3 s there and back, faint), to its side
 	"monolith": [{&"room_size": 0.15, &"damping": 0.6, &"wet": 0.04},
 			{&"tap1_active": true, &"tap1_delay_ms": 3000.0, &"tap1_level_db": -26.0, &"tap1_pan": -0.5,
+			&"tap2_active": false}],
+	# Datum: an open plain, near dry, one late slap straight back off the beam 450 m ahead (about 2.6 s there and back,
+	# faint)
+	"datum": [{&"room_size": 0.15, &"damping": 0.6, &"wet": 0.04},
+			{&"tap1_active": true, &"tap1_delay_ms": 2600.0, &"tap1_level_db": -26.0, &"tap1_pan": 0.0,
 			&"tap2_active": false}]
 }
 
@@ -289,6 +295,7 @@ const PLATFORM_LIGHTS := preload("res://game/env/platform_lights.tres")
 @onready var metal_factory_rig := $Level/MetalFactoryRig as MetalFactoryRig
 @onready var henge_rig := $Level/HengeRig as HengeRig
 @onready var monolith_rig := $Level/MonolithRig as MonolithRig
+@onready var datum_rig := $Level/DatumRig as DatumRig
 
 @onready var ring_anim_player := $Level/rings/AnimationPlayer as AnimationPlayer
 @onready var left_laser_anim_player := $Level/LeftWavingLasers/AnimationPlayer as AnimationPlayer
@@ -503,6 +510,7 @@ func show_scenery_for_mixed_reality() -> void:
 	metal_factory_rig.visible = environment == "metal_factory" and not Settings.mixed_reality
 	henge_rig.visible = environment == "henge" and not Settings.mixed_reality
 	monolith_rig.visible = environment == "monolith" and not Settings.mixed_reality
+	datum_rig.visible = environment == "datum" and not Settings.mixed_reality
 	stage_smoke.visible = Settings.smoke and not Settings.mixed_reality
 	_dust.visible = not Settings.mixed_reality
 	# Metal Factory has no moving heads: its lights glow in the wall vents
@@ -625,6 +633,8 @@ func _process(delta: float) -> void:
 		_update_henge(delta)
 	if monolith_rig.visible:
 		_update_monolith(delta)
+	if datum_rig.visible:
+		_update_datum(delta)
 	if environment == "metal_factory":
 		metal_factory_rig.set_vent_colors(diagonal_lasers_material.get_shader_parameter(&"light_color"),
 				left_waving_lasers_material.get_shader_parameter(&"light_color"),
@@ -792,6 +802,9 @@ func start_show(events: Array[EventInfo], bpm: float) -> void:
 	_henge_flood = 0.0
 	_monolith_drop = false
 	_monolith_slit = 0.0
+	_datum_drop = false
+	_datum_color = 0.0
+	_datum_wave = 0.0
 	show_beat = 0.0
 	classic_rig.set_built(0.0)
 
@@ -882,6 +895,45 @@ func _update_monolith(delta: float) -> void:
 	face.set_shader_parameter(&"floor_color", track_lights_material.get_shader_parameter(&"light_color"))
 	face.set_shader_parameter(&"lit", lit)
 	face.set_shader_parameter(&"slit", _monolith_slit)
+
+## Datum's show (doc/world/GAME_BIBLE.md "Datum": standing at the edge of something endless), from the show's intensity
+## like Monolith's: the beam's seams draw out from the middle to both sides as the show builds (DATUM_BUILT_SHARE of the
+## way by _built) and all the way over the run-up to a drop (build_up); its colour is held back to DATUM_COLOR_REST of
+## the map's until a drop (henge_drop's rule and hold) brings it in over DATUM_COLOR_RISE_SECONDS, and the drop sends a
+## wave of lit holes out from the middle at DATUM_WAVE_SPEED m/s, drawing back twice as fast when it ends. A map
+## without light events builds nothing: the beam stays dark (the owner's rule). Untuned.
+const DATUM_BUILT_SHARE := 0.5
+const DATUM_COLOR_REST := 0.15
+const DATUM_COLOR_RISE_SECONDS := 0.5
+const DATUM_COLOR_FALL_SECONDS := 4.0
+const DATUM_WAVE_SPEED := 400.0
+## how far past the beam's ends the wave runs before it stops (DatumFace.gdshader WAVE_SOFT, so the last holes are full)
+const DATUM_WAVE_MARGIN := 60.0
+var _datum_drop := false
+var _datum_drop_seconds := 0.0
+var _datum_color := 0.0
+var _datum_wave := 0.0
+
+## Lights the Datum beam: its vertical seams in the left and right lasers' colours, its horizontal seams in the square
+## bars' with the build-up, its top edge in the floor lights', the colour and the holes' wave with the drop.
+func _update_datum(delta: float) -> void:
+	_datum_drop_seconds = _datum_drop_seconds + delta if _datum_drop else 0.0
+	_datum_drop = not menu_focus and henge_drop(_datum_drop, _intensity, _datum_drop_seconds)
+	var lit := 1.0
+	if not menu_focus:
+		lit = 1.0 if _datum_drop else maxf(_built * DATUM_BUILT_SHARE, build_up(_intensity_curve, show_beat, _show_bpm))
+	_datum_color = move_toward(_datum_color, 1.0 if _datum_drop or menu_focus else DATUM_COLOR_REST,
+			delta / (DATUM_COLOR_RISE_SECONDS if _datum_drop or menu_focus else DATUM_COLOR_FALL_SECONDS))
+	_datum_wave = _datum_wave + DATUM_WAVE_SPEED * delta if _datum_drop else maxf(_datum_wave - DATUM_WAVE_SPEED * 2.0 * delta, 0.0)
+	_datum_wave = minf(_datum_wave, DatumRig.BEAM_HALF_WIDTH + DATUM_WAVE_MARGIN)
+	var face := datum_rig.face_material
+	face.set_shader_parameter(&"left_color", left_waving_lasers_material.get_shader_parameter(&"light_color"))
+	face.set_shader_parameter(&"right_color", right_waving_lasers_material.get_shader_parameter(&"light_color"))
+	face.set_shader_parameter(&"bar_color", square_lasers_material.get_shader_parameter(&"light_color"))
+	face.set_shader_parameter(&"floor_color", track_lights_material.get_shader_parameter(&"light_color"))
+	face.set_shader_parameter(&"lit", lit)
+	face.set_shader_parameter(&"color_share", _datum_color)
+	face.set_shader_parameter(&"holes", _datum_wave)
 
 ## How close the drop after `beat` in `curve` (intensity_curve at `bpm`) is: 0 when none comes within BUILD_UP_SECONDS,
 ## rising to 1 as it arrives.

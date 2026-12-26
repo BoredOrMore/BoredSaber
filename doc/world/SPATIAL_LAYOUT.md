@@ -112,6 +112,21 @@ Plain boxes in `HengeRig.gd`, every size a named constant there; for 90 and 360 
 - Note corridor: within 320 m in any direction nothing rises above y -5 but the platform itself; the notes' 300 m
   fly-in is clear.
 
+## Datum (BLOCKOUT 2026-12-26, `game/env/DatumRig.gd`)
+- Beam: one horizontal black box, front face 450 m ahead, underside y +90, top y +190 (11-23 degrees above the eye
+  straight ahead), 150 m deep, 1600 m long (to about 60 degrees each side, front corners about 920 m away, inside the
+  sky sphere's 950 m). Past its ends the sky draws the same beam on as an infinite one (`DatumSky.gdshader`), so it
+  converges to both vanishing points and fades into the air; the box and the sky fade alike with distance.
+- Piers: two, 40 m across and 60 m deep, at x +-400 (about 42 degrees each side), from the plain to the underside,
+  flush with the beam's face.
+- Plain: flat, y -6, out to 940 m. Terrace: 12 x 12 m under the platform, down to the plain.
+- Lights: on the beam's face (3 horizontal seams 1.5 m, vertical seams every 30 m, top edge 2 m, 6 x 4 holes per
+  30 m x 25 m cell); diagonal beams from slots in the underside within 380 m of the middle, falling in V's; waving
+  lasers on the top edge within 300 m of the middle.
+- Sky: near black, a faint grey glow rising from the horizon all round (the beam's silhouette), a pale slot low
+  straight ahead under the beam.
+- Note corridor: within 320 m ahead nothing rises above y -5 but the platform and terrace. Standard maps only.
+
 ## Exclusion zones
 - The note corridor: lanes ±1.2 m (more when wide), y 0 to 2.5, from the player to the far spawn. No scenery,
   particles or bright light inside it.
