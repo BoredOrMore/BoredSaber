@@ -150,7 +150,7 @@ vec3 bspline(vec2 uv) {
 uniform mat4 glow_rotation;
 uniform float intensity = 0.8;
 // how far away the quad sits, in metres: anything solid nearer (drawn with depth) hides the glow behind it, as the
-// glow image has no occluders of its own. The quad is a plane, so towards the view's corners (about 55 degrees off
+// glow image has only the occluders of tag_sources. The quad is a plane, so towards the view's corners (about 55 degrees off
 // centre) it lies 1.75 times as far: 50 m keeps it inside the 100 m sky sphere everywhere.
 uniform float glow_depth = 50.0;
 // the glow image's clip position of each corner's view ray (linear across the screen; divided per pixel)
@@ -281,16 +281,25 @@ func tag_sources() -> void:
 		for source: Node in holder.find_children("*", "MeshInstance3D", true, false):
 			(source as VisualInstance3D).layers |= GLOW_LAYER
 	# the sky sphere hides the beams' far ends in the view: a black copy of it hides them in the glow too
-	var sky := driver.get_node(^"Level/Sphere") as MeshInstance3D
-	var occluder := MeshInstance3D.new()
-	occluder.mesh = sky.mesh
-	occluder.layers = GLOW_LAYER
+	var sky := MeshInstance3D.new()
+	var sphere := driver.get_node(^"Level/Sphere") as MeshInstance3D
+	sky.mesh = sphere.mesh
+	_occlude(sphere, sky)
+	# Night City's searchlights swing into the tower wall they stand on: without the towers their glow lay on the wall
+	# with no beam in it (owner on the headset, 2026-12-26)
+	var towers := MultiMeshInstance3D.new()
+	towers.multimesh = driver.night_city_rig.tower_bodies()
+	_occlude(driver.night_city_rig, towers)
+
+## Draws `shape` black in the glow image only, under `parent`, so it hides the glow sources behind it there.
+func _occlude(parent: Node3D, shape: GeometryInstance3D) -> void:
+	shape.layers = GLOW_LAYER
 	var black := StandardMaterial3D.new()
 	black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	black.albedo_color = Color.BLACK
-	occluder.material_override = black
-	occluder.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	sky.add_child(occluder)
+	shape.material_override = black
+	shape.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(shape)
 
 func _apply_stage() -> void:
 	if not is_node_ready():

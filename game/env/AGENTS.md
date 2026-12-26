@@ -314,7 +314,8 @@ Shared scenery
 
 Light carriers
 - `NeonRibbon.gdshader`: the beam/bar ribbon (1 x 32 PlaneMesh) that turns to face the eye, `min_pixels` floor;
-  material of every laser group in `event_driver.tscn`.
+  material of every laser group in `event_driver.tscn`. The ribbon tapers (wider far off), so what runs across it is
+  passed in metres with the width and divided per pixel; passed as a share it leaves the bar's line.
 - `LightRig.gd` (class `LightRig`, `EventDriver._rig`): where each stage hangs the five light groups (`apply(id)`: fixture
   places, square bars, sky scale, `FOG_KEYS`, quieter beams), the lasers' Classic places (`classic_places`), and
   `waving_lasers()`/`square_bars()`/`aim()` the driver uses too. Moved out of `event_driver.gd` (2026-10-27).

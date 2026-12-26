@@ -114,6 +114,8 @@ constraints apply here unchanged.
   note's reflection hides an upper one's (no second render, no screen read); fades by depth and distance; off with
   the deck (round 90/360 platform); in mixed reality shown in the room too, at `MIXED_REALITY_STRENGTH` 0.3 (Bored, 2026-11-03), and through the portal. Made in `BeepSaber_Game._ready`; `stage_capture --notes 1` shows it too.
 - `LowResGlow.gd` (class `LowResGlow`) — glow without Godot's glow pass (that pass costs ~5 ms on the Pico 4).
+  Its image sees only the light bars plus black occluders (`tag_sources`: the sky, Night City's towers); structure
+  farther than `glow_depth` that beams can go behind or into needs one, or their glow shows on it.
 - `Benchmark.gd` (class `Benchmark`) — hands-off GPU benchmark (Settings > Advanced, or `tools/bench.sh`).
 - `DebugView.gd` (class `DebugView`) — Settings > Advanced switches that leave parts of the scene out to measure
   their GPU cost; bits of the `debug_view` shader global, never saved. In mixed reality the cycle (flag file

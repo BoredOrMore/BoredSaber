@@ -213,6 +213,10 @@ func set_windows(left: Color, right: Color, level: float, glow: float) -> void:
 		material.set_shader_parameter(&"window_level", level)
 		material.set_shader_parameter(&"window_glow", glow)
 
+## The towers' bodies, plain boxes without their pilasters and ledges.
+func tower_bodies() -> MultiMesh:
+	return _shells[0].multimesh
+
 ## Lights the street under the cloud sea: its light comes up through the clouds and out of them up the walls.
 func set_street_light(light: Color) -> void:
 	for material in _street_materials:
