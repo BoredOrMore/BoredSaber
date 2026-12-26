@@ -21,8 +21,10 @@ TLDR first, comparisons in tables (owner's preferences).
 1. Write the brief: what it is for (a mode, a genre, a gap between stages), the feeling, the limits (modes,
    budget 13.9 ms at 72 Hz, mixed reality), and how it must differ from what exists (a table of the current stages:
    feeling, main shape, light carrier, thumbnail).
-2. Get 3-4 concepts from the `stage-concept` skill that differ in feeling. Each one already carries the budget
-   agent's verdict (`.claude/agents/budget.md`).
+2. Get 3-4 concepts from the `stage-concept` skill that differ in feeling: give the same brief to the art-discipline
+   agents in `.claude/agents/` (`light-artist`, `stage-designer`, `visionary-architect`, `visual-music-artist`), one
+   concept each, so the concepts differ in how they think, not only in shape. Each one then gets the budget agent's
+   verdict (`.claude/agents/budget.md`).
 3. Review each against the pillars and against each other: one feeling each, readable at a glance, distinct
    silhouette and thumbnail, gameplay layer untouched, budget fits. Drop the weak ones; never send more than three.
 4. Show the owner a comparison table (feeling, picture, shapes, light and shadow, budget, risks) with your

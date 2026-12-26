@@ -66,6 +66,22 @@ See `SPATIAL_LAYOUT.md` (origin, bounds, corridor, exclusion zones) and the root
   cloud" and "clouds only far away"). The clouds are stylized like the
   owner's reference: layered upright flats with rows of round puffs on top and a thin bright rim, paler with distance.
 
+## Datum (owner, 2026-12-26)
+- Picked from three concepts the art-discipline agents wrote on one brief (doc
+  https://claude.ai/artifact/1B6HveoKdbnFAUJEdtDjTG; the others: Fanfare, giant folding fans, and Lightfall, floating
+  lids pouring light; Mobile was dropped before it reached the owner). Concept by the visionary-architect agent, after
+  Superstudio's Continuous Monument.
+- Feeling: standing at the edge of something that goes on forever to both sides. One word: "Endless".
+- Abstract, no story. Not in the Auto pool yet (ask the owner).
+- One black horizontal beam crosses the whole sky far ahead, a pale slot of horizon under it; its ends run into the
+  haze and never show. Nothing moves but light.
+- Light built into the beam: horizontal seams (square bars), vertical seams (left and right lasers), its top edge (floor
+  lights), beams down from slots in its underside (diagonal) and up from its top (waving).
+- Colour held back (after Blade Runner 2049's restraint): the build-up stays near grey; the drop brings the map's colours
+  in and a wave of lit holes runs out from the middle into the haze both ways.
+- Open (owner): piers or a floating beam; the beam's height (11-23 degrees up, or lower); drop colours split left and
+  right or mixed; a matte or a dark mirror plain; a second scale cue near the player.
+
 ## Stage stories (agreed with the owner, 2026-10-24, as a first version)
 - Classic: a steel tunnel where a lighting crew rehearses its show. The rings are calibration gates; the moving
   heads are the crew's rig, waiting for the song to start.
