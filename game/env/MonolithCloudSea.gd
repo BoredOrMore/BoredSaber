@@ -2,7 +2,8 @@
 class_name MonolithCloudSea
 extends Node3D
 ## Monolith's cloud sea (owner, 2026-11-01: the version made with GPT in stylized-3d-agent, picked over the 3D banks
-## after a headset comparison): one continuous sheet round the player (game/models/monolith_cloud/cloud.glb) drawn by
+## after a headset comparison; its cloud heads and light added since by tools/bake_cloud_sea.py): one continuous sheet
+## round the player (game/models/monolith_cloud/cloud.glb) drawn by
 ## MonolithCloudSea.gdshader, and its baked height map (heightfield.bin, described by heightfield.json), which every
 ## material that sinks into the sea reads through bind_material (monolith_cloud_sea.gdshaderinc). Place it by moving or
 ## turning it about the vertical only: the shaders take world to the sea's space as a plain inverse.
@@ -56,6 +57,11 @@ func bind_material(material: ShaderMaterial) -> void:
 	if not _materials.has(material):
 		_materials.append(material)
 	_sync(material)
+
+## Sets a shader parameter on the sea and on everything bound to it.
+func set_parameter(param: StringName, value: Variant) -> void:
+	for material in _materials:
+		material.set_shader_parameter(param, value)
 
 ## Sets the sea's height map and its place on `material`.
 func _sync(material: ShaderMaterial) -> void:

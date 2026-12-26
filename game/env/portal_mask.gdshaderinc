@@ -38,6 +38,22 @@ bool portal_mask_beyond(mat4 to_portal, vec3 world) {
 	return (to_portal * vec4(world, 1.0)).z > 0.0;
 }
 
+// Above 0 where world lies beyond a portal's wall, 0 or less on the room's side, and even in between: for a vertex shader to
+// hand on, with at least one portal.
+float portal_mask_depth(vec3 world) {
+	float depth = (mr_portal_0 * vec4(world, 1.0)).z;
+	if (mr_portal_count > 1) {
+		depth = max(depth, (mr_portal_1 * vec4(world, 1.0)).z);
+	}
+	if (mr_portal_count > 2) {
+		depth = max(depth, (mr_portal_2 * vec4(world, 1.0)).z);
+	}
+	if (mr_portal_count > 3) {
+		depth = max(depth, (mr_portal_3 * vec4(world, 1.0)).z);
+	}
+	return depth;
+}
+
 // Whether a point at world (world space) shows from the eye at eye: on the room's side of every portal's wall, or seen
 // through a portal; always with none. So the world behind shows only in the holes, and things that cross into the room
 // (the track, notes) show whole once inside it.

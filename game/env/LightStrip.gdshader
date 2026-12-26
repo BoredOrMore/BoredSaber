@@ -18,6 +18,9 @@ uniform float min_pixels = 0.0;
 // How white the strip's top face burns whatever the angle, like Beat Saber's white-hot lane lines; 0 leaves only the
 // facing-the-eye core.
 uniform float top_white = 0.0;
+// The track's edge lines keep far_dim.z of their light from far_dim.y metres out, dimming from far_dim.x on
+// (TrackDeck.STRIP_FAR_DIM); off (0, 0) for the rest.
+uniform vec3 far_dim = vec3(0.0);
 const float CORE_WHITE = 0.8;
 const float CORE_SHARPNESS = 2.0;
 // how bright a cut's wave runs along the strip (player_light.gdshaderinc)
@@ -32,7 +35,7 @@ void vertex() {
 	float half_width = abs(VERTEX.x) * length(MODEL_MATRIX[0].xyz);
 	if (min_pixels > 0.0 && half_width > 0.0) {
 		float dist = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
-		float pixel = 2.0 * dist / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+		float pixel = 2.0 * dist / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 		widened = max(1.0, 0.5 * min_pixels * pixel / half_width);
 		VERTEX.x *= widened;
 	}
@@ -46,6 +49,9 @@ void fragment() {
 	ALBEDO = mix(light_color.rgb, vec3(peak), max(CORE_WHITE * pow(facing, CORE_SHARPNESS), top_white * step(0.5, up)));
 	// sqrt, as NeonRibbon: dimming by the full gained width made far lines too faint
 	ALBEDO /= sqrt(widened);
+	if (far_dim.y > far_dim.x) {
+		ALBEDO *= mix(1.0, far_dim.z, smoothstep(far_dim.x, far_dim.y, -track_xz(world).y));
+	}
 	ALBEDO += cut_wave_light(world) * CUT_WAVE_GAIN;
 	if (fade_z.y > fade_z.x) {
 		ALBEDO = mix(ALBEDO, env_haze.rgb, smoothstep(fade_z.x, fade_z.y, -track_xz(world).y));

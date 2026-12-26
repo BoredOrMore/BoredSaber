@@ -10,11 +10,13 @@ in `game/` point into it, and the canvas behaviour below is tuned for Pico 4 per
 - `OQ_UI2D/OQ_UI2DCanvas.tscn` + `scripts/OQ_UI2DCanvas.gd`: renders a child `Control` into a `SubViewport` on a quad.
   Scene has `SubViewport`, `UIArea` (`helper_UIArea.gd`, collision layer 2) and `update_once` (`update_viewport_once.gd`).
 - `OQ_UI2D/OQ_UI2DKeyboard.tscn` + `scripts/OQ_UI2DKeyboard.gd`: two canvases, a `TextEdit` and the
-  `controls/VirtualKeyboard` (buttons built in code, emits `InputEventKey` through `Input.parse_input_event`).
+  `controls/VirtualKeyboard` (buttons built in code, emits `InputEventKey` through `Input.parse_input_event`;
+  the buttons are see-through and `_draw` draws every key in layers, 95 draw calls to 8: a key's look is its theme style
+  and `theme/key.svg`).
 - `OQ_UI2D/OQ_UI2DLabel.tscn` + `scripts/OQ_UI2DLabel.gd`: text on a quad, auto-sized, redraws once per change.
 - `OQ_UI2D/OQ_UI2DLogWindow.tscn`: shows the `vr` log ring buffer; mounted under `Settings_canvas`.
 - `OQ_UI2D/theme/`: Roboto fonts (used by `game/ui/menu_theme.tres`, `BlackWhiteThem.tres`, `EndScore.tscn`, and
-  served by `song_uploader.gd:93`), `oq_ui2d_standard.theme` (label, log and notification windows; the keyboard's `TextEdit`
+  served by `song_uploader.gd`), `oq_ui2d_standard.theme` (label, log and notification windows; the keyboard's `TextEdit`
   takes its field style from `game/ui/menu_theme.tres`), `godot_splash_512.png`.
 - `OQ_ARVROrigin/Feature_VRSimulator.tscn`: desktop keyboard/mouse stand-in, added when `!vr.inVR`
   (`game/BeepSaber_Game.gd:307-308`).
@@ -46,7 +48,8 @@ The Web branch (`vr_autoload.gd:189-193`) loads `res://game/scripts/webxr/webxr_
 
 - Hidden canvases must not render: `_hide()` sets `render_target_update_mode = UPDATE_DISABLED` then hides
   (`OQ_UI2DCanvas.gd:51-53`); `_show()` restores it (`:55-61`). Plain `hide()/show()` skips this; use the underscore
-  versions. Collision follows visibility every frame (`:107-111`) so the ray can't hit hidden UI.
+  versions. A canvas starts drawing every frame (`UPDATE_WHEN_PARENT_VISIBLE` follows the parent viewport, not the
+  node), so hiding a node above it needs `_hide()` on the canvas too (`OQ_UI2DKeyboard._draw_when_shown`). Collision follows visibility every frame (`:107-111`) so the ray can't hit hidden UI.
 - `update_only_on_input` (default `true` in the scene) redraws only for 3 frames after input via
   `UpdateViewport.update_once` (`update_viewport_once.gd`). Anything animating without input must call
   `_input_update()` or set `UPDATE_ONCE` itself, or the texture freezes.

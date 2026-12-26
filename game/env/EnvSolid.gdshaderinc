@@ -13,8 +13,8 @@
 //      blue the lower, tools/models/wall_kit.py) glow in their light group's colour, set each frame by the rig: the
 //      upper row in vent_upper_color, the lower in vent_left_color or vent_right_color by the panel's wall (which side
 //      of the track its origin is; MultiMesh custom data would do, but in the Compatibility renderer turning it on lost
-//      the mesh's vertex colours, desktop capture 2026-10-25). Hot core toward white where a louver faces the eye, its colour on the
-//      faces turned away, as LightStrip.gdshader (AGENTS.md "Light", rule 2). Light, so after the haze, which only
+//      the mesh's vertex colours, desktop capture 2026-10-25). A white-hot line along each louver, its colour
+//      at its edges, and its light on the panel round it (strip_glow.gdshaderinc). Light, so after the haze, which only
 //      dims it; black on every other material (the colours default to black)
 //   7. ambient occlusion: models bake it into vertex colour red (tools/models/model_export.py; green and blue are the
 //      vents' marks); it darkens the metal, form, spill and sheen in creases and where pieces meet. A mesh without vertex
@@ -49,11 +49,22 @@
 //   11. portal mask (PORTAL_MASK: the track's pieces, TrackDeck, the only scenery mixed reality shows): drops what the
 //      room's walls hide (portal_mask.gdshaderinc). Only there, as the discard it needs stops the GPU's early depth test
 //      for the whole material
+//   12. room light (ROOMS: Classic's tunnel): the light of the rooms of lit air under the scaffolds (LightRoom.gdshader)
+//      landing on the walls, ribs and floor round them, from the nearest point of the block of air they fill, so the
+//      tunnel is lit where the light is and dark elsewhere
+//   13. seam light (SEAMS: Pulse Void's dish panels): the seam strips' light (ArchStrip.gdshader) on the panel each one
+//      sits on and on the next panel out, lit and dark with its strip (level, drop)
+//   14. floodlights (FLOODS: Neon Grid's arches and crane): a wash up from every footing, and one down from the crane
+//   17. hall shading (METAL: Metal Factory's walls): the side walls darker toward the floor, as their light comes from the
+//      windows high up, and walls and vault darker down the hall (stage review, 2026-12-24)
+//   16. street light (CANYON): the light of the street under the cloud sea, up the towers' faces out of the clouds and in
+//      the fog between them, an area of light from below (owner, 2026-12-25); per vertex, NightCityRig's FOG_CUTS
+//   15. beacons (BEACONS: Pulse Void's dish panels): the rim masts' light on the dish, a colour for each side of the track
 // The scene has no real lights (AGENTS.md "Light", rule 10), so layers 2-4 are faked here. Everything but the edge's
 // falloff is worked out per vertex: the faces are flat, so per pixel would give the same picture. Values untuned.
 // Each stage's shader (EnvSolid*.gdshader) defines only the layers it uses, so the GPU runs none of the others: one
 // shader with them all cost Night City ~4 ms and Metal Factory ~3 ms a frame (bench, 2026-10-26). RING: 4;
-// VENTS: 6; METAL: 8; CANYON: 2b and 5b, with WINDOWS 9; SHELL: 10; PORTAL_MASK: 11. A layer left out is the same as its uniforms at their off values.
+// VENTS: 6; METAL: 8, 17; CANYON: 2b, 5b and 16, with WINDOWS 9; SHELL: 10; PORTAL_MASK: 11; ROOMS: 12; SEAMS: 13; FLOODS: 14; BEACONS: 15. A layer left out is the same as its uniforms at their off values.
 
 global uniform vec4 env_haze;
 global uniform vec4 env_light;
@@ -64,7 +75,13 @@ global uniform vec4 env_light;
 uniform bool portal_room_side = false;
 #endif
 #include "res://game/env/fog_light.gdshaderinc"
+#ifdef CANYON
+#include "res://game/env/vapour.gdshaderinc"
+#endif
 #include "res://game/env/height_fog.gdshaderinc"
+#if defined(VENTS) || defined(SEAMS)
+#include "res://game/env/strip_glow.gdshaderinc"
+#endif
 // DebugView.RINGS leaves these out (no area, so nothing is drawn); DebugView.FLAT_SCENERY draws them one flat colour
 global uniform int debug_view;
 
@@ -94,15 +111,100 @@ const float EDGE_LIGHT = 0.7;
 const float EDGE_TIGHTNESS = 2.0;
 #endif
 
+#ifdef SEAMS
+// 13. seam light: the strips' colour and how far in from the rim they are lit (as ArchStrip.gdshader's), a strip's
+// width in metres, the dish's radius, its rings' width and one ring's share of the order; how far a strip's bright light
+// carries, in metres
+uniform vec4 light_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+uniform float level = 0.0;
+uniform float drop = 0.0;
+uniform float seam_width = 1.2;
+uniform vec3 seam_dish = vec3(250.0, 16.43, 0.0714);
+const float SEAM_REACH = 1.0;
+const float SEAM_ORDER_SLACK = 0.001;
+// near the rim every second ring has no strip (PulseVoid.has_seam)
+const float SEAM_THIN = 4.0;
+#endif
+
+#ifdef METAL
+// 17. hall shading: the share of their light the side walls keep at the floor and the hall's walls and vault at its far end
+// ((1, 1) is off), where the side walls start, how high the vault does, how high up the walls are fully lit, and how long
+// the hall is (metres)
+uniform vec2 hall_shade = vec2(1.0);
+const float HALL_SIDE_X = 15.0;
+const float HALL_OVER_Y = 16.0;
+const float HALL_LIT_Y = 14.0;
+const float HALL_LENGTH = 68.0;
+#endif
+
 #ifdef VENTS
-// 6. vents: the light groups' colours (black is off), how bright the louvers burn and how far their facing faces go
-// toward white
+// 6. vents: the light groups' colours (black is off) and how bright the louvers burn
 uniform vec4 vent_upper_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform vec4 vent_left_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform vec4 vent_right_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
-const float VENT_GLOW = 0.9;
-const float VENT_CORE_WHITE = 0.6;
-const float VENT_CORE_SHARPNESS = 2.0;
+// the same colours eased over time, for the light on the panel: a wide area glides, it doesn't flash with the louvers
+// (Light rule 8)
+// the run-up to a drop: lit from the far end up to world z vent_fill_to, as WindowShaft.gdshader's fill_to and fill are
+uniform float vent_fill_to = 0.0;
+uniform vec2 vent_fill = vec2(0.0);
+const float VENT_FILL_REST = 0.15;
+const float VENT_FILL_SOFT = 8.0;
+uniform vec4 vent_upper_glow : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+uniform vec4 vent_left_glow : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+uniform vec4 vent_right_glow : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+const float VENT_GLOW = 1.0;
+// the louvers' rows up the panel (tools/models/wall_kit.py PANEL, LOUVERS): the rows' spacing, how many, the first of
+// the upper group, half a louver's height and length; how far a louver's bright light carries on the panel. In metres
+const float VENT_PITCH = 1.52;
+const float VENT_ROWS = 4.0;
+const float VENT_UPPER_ROW = 3.0;
+const vec2 VENT_HALF = vec2(0.125, 3.0);
+const float VENT_REACH = 0.18;
+#endif
+
+#ifdef ROOMS
+// 12. room light: the rooms' light (their colour, times how many of them are lit), the block of air they fill (half its
+// width and its top, and the middle and half length of its run along the track, metres), how far the light carries
+// and how bright it lands. What stands inside the block (the unlit scaffolds) stays a dark shape in front of the light
+uniform vec4 room_light = vec4(0.0, 0.0, 0.0, 1.0);
+uniform vec4 room_block = vec4(0.0);
+const float ROOM_CARRY = 14.0;
+const float ROOM_WASH = 0.3;
+#endif
+#ifdef FLOODS
+// 14. floodlights: the footings' light and the crane's (their colours, eased: EventDriver._wash) and where the crane's
+// hang; how far each carries, metres up from the ground and metres from the crane, how bright they land, and what of
+// them the faces turned away from the track's start still get
+uniform vec4 footing_light = vec4(0.0, 0.0, 0.0, 1.0);
+uniform vec4 crane_light = vec4(0.0, 0.0, 0.0, 1.0);
+uniform vec3 crane_at = vec3(0.0);
+const float FOOTING_CARRY = 45.0;
+const float CRANE_CARRY = 170.0;
+const float FLOOD_WASH = 0.9;
+const float FLOOD_AWAY = 0.25;
+// and the light of the strip under each arch stone on that stone (ArchStrip.gdshader's light_color, level, drop and run),
+// brightest beside it (stage review, 2026-12-24): how bright it lands and where the drop's run starts (NeonGridRig.DROP_FROM)
+uniform vec4 light_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+uniform float level = 0.0;
+uniform float drop = 0.0;
+uniform vec2 run = vec2(0.0);
+const float STRIP_WASH = 0.5;
+const float STRIP_FROM = 760.0;
+const float RUN_REST = 0.6;
+const float RUN_WIDTH = 0.18;
+#endif
+#ifdef BEACONS
+// 15. beacons: the left masts' light and the right ones' (eased: EventDriver._wash); how far it carries in from the rim,
+// metres, and how bright it lands; the masts' angles from straight ahead, radians (the first, and the step between:
+// PulseVoid.MAST_FROM_DEG, MAST_TO_DEG), where the last one's light ends, and how much dimmer the dish is between two
+uniform vec4 beacon_left = vec4(0.0, 0.0, 0.0, 1.0);
+uniform vec4 beacon_right = vec4(0.0, 0.0, 0.0, 1.0);
+const float BEACON_CARRY = 70.0;
+const float BEACON_WASH = 1.0;
+const float BEACON_FIRST = 0.349;
+const float BEACON_STEP = 0.436;
+const vec2 BEACON_END = vec2(1.3, 1.8);
+const float BEACON_DIP = 0.6;
 #endif
 
 // 7. ambient occlusion: how much of the baked occlusion shows (0 none, 1 all)
@@ -138,9 +240,10 @@ const vec4 WINDOW_RECT = vec4(0.125, 0.25, 0.875, 0.85);
 const vec2 WINDOW_FAR = vec2(90.0, 150.0);
 const float WINDOW_OCCUPIED = 0.65;
 const vec3 ROOM_WARM = vec3(1.0, 0.8, 0.6);
-const float ROOM_WARMTH = 0.25;
-// at most about the notes' own body (0.55, note_gloss.gdshaderinc), so they stay the brightest (Light rule 1)
-const float WINDOW_LIGHT = 0.6;
+const float ROOM_WARMTH = 0.5;
+// at most about the darker half of a note's face (0.5, note_gloss.gdshaderinc), so they stay the brightest (Light rule 1)
+// 0.35 since the stage review (2026-12-24): at 0.6, warmed only a quarter, the windows matched the notes
+const float WINDOW_LIGHT = 0.35;
 // how the build-up orders the rooms: height, distance along the track (over WINDOW_REACH metres) and chance
 const vec3 WINDOW_ORDER = vec3(0.6, 0.3, 0.1);
 const float WINDOW_REACH = 200.0;
@@ -170,6 +273,26 @@ const float FAR_HAZE_MAX = 0.6;
 // 5b. a stage's own fog: [level, density there, thinning per metre up, how much], how much its density rolls
 uniform vec4 canyon_fog = vec4(0.0);
 uniform float fog_roll = 0.0;
+// 16. the street's light (eased: EventDriver._wash), how far up it carries (metres), how bright it is on the walls and in
+// the fog (with the density there), and what faces turned along the street take of it
+uniform vec4 street_light : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+const float STREET_CARRY = 16.0;
+const float STREET_WASH = 0.3;
+const float STREET_FOG = 0.2;
+const float STREET_ALONG = 0.4;
+// 16. the steam climbing the walls in that light (vapour.gdshaderinc): the noise's repeats per metre along the wall and up,
+// two sizes (xy, zw), its drift per second (it climbs, about 0.6 m/s), and the share of the street's light under which no
+// steam is worked out
+const vec4 WALL_STEAM_SCALE = vec4(0.016, 0.014, 0.027, 0.024);
+const vec4 WALL_STEAM_DRIFT = vec4(0.003, -0.008, -0.004, -0.013);
+const float WALL_STEAM_FROM = 0.06;
+// the steam breaks up only near: all of it from x metres in, none from y on, where its wisps shrink to a busy pattern
+// (the landmark, 800 m away, dazzled; owner, 2026-12-25) and the light in the haze stays smooth
+const vec2 WALL_STEAM_FAR = vec2(40.0, 140.0);
+varying vec3 street_air;
+// where the steam is read, two sizes (xy, zw), and how much of the street's light is there
+varying vec4 steam_uv;
+varying float steam_from;
 const float ROLL_SCALE = 0.04;
 const float ROLL_SPEED = 0.12;
 #endif
@@ -188,14 +311,34 @@ varying float spill;
 varying float edge;
 #endif
 #ifdef VENTS
-// 6. this vertex's vent glow, before the hot core
-varying vec3 vent;
+// 6. 1 on a louver; the place on the panel (up, along) in metres; the two rows' colours; 1 on faces turned outward
+varying float louver;
+varying vec2 vent_at;
+varying vec3 vent_upper;
+varying vec3 vent_lower;
+varying float vent_out;
 #endif
 // 7. how lit this vertex is after its baked occlusion
 varying float ao;
+#ifdef SEAMS
+// 13. how far down the panel from its outer edge (metres), the seam strips lighting it: its own and the next ring's in
+varying float seam_at;
+varying float seam_length;
+varying vec2 seam_lit;
+#endif
+#ifdef ROOMS
+// 12. how much of the rooms' light lands on this vertex
+varying float wash;
+#endif
+#if defined(FLOODS) || defined(BEACONS) || defined(CANYON)
+// 14, 15: the floodlights' and beacons' light landing here
+varying vec3 flood_v;
+#endif
 // 5. the haze lit from the stage's key light, seen from the eye, per vertex like the rest of the haze (per pixel it cost
 // Classic's song a share of the scenery's 0.5 ms shading, bench --only parts, 2026-11-04)
 varying vec3 haze_v;
+// where it is from the lane's way (lane_air_place)
+varying vec3 lane_at;
 #ifdef SHELL
 // 10. the eye and this point in the box's own axes from its centre, and the box's half size, in metres
 varying vec3 box_eye;
@@ -297,6 +440,13 @@ void vertex() {
 	// 10. the faces seen from inside are the box's far ones: shade it as a side face, as most of an outline is
 	form = FORM_SIDE;
 #endif
+#ifdef METAL
+	// 17. hall shading: floors keep their light, only what stands by the walls or over the hall takes it
+	float hall_side = step(HALL_SIDE_X, abs(world.x)) * step(normal.y, 0.5);
+	float hall_over = step(HALL_OVER_Y, world.y);
+	form *= mix(1.0, mix(hall_shade.x, 1.0, clamp(world.y / HALL_LIT_Y, 0.0, 1.0)), hall_side);
+	form *= mix(1.0, mix(1.0, hall_shade.y, clamp(-world.z / HALL_LENGTH, 0.0, 1.0)), max(hall_side, hall_over));
+#endif
 #ifdef CANYON
 	// 2b. the canyon's shading
 	form *= 1.0 - side_shade * abs(normal.z);
@@ -316,10 +466,68 @@ void vertex() {
 	// 5. haze
 	fog = fog_at(world, CAMERA_POSITION_WORLD, TIME);
 	haze_v = fog_lit(env_haze.rgb, world - CAMERA_POSITION_WORLD);
+	lane_at = lane_air_place(world - CAMERA_POSITION_WORLD);
 #ifdef CANYON
 #ifdef WINDOWS
 	window_far = smoothstep(WINDOW_FAR.x, WINDOW_FAR.y, length(world - CAMERA_POSITION_WORLD));
 #endif
+#endif
+
+#ifdef SEAMS
+	// 13. the panel's outer edge is at -z (PulseVoid._panel); its strips' order from the rim, as their custom data
+	seam_length = length(MODEL_MATRIX[2].xyz);
+	seam_at = (VERTEX.z + 0.5) * seam_length;
+	float ring = floor((seam_dish.x - length(MODEL_MATRIX[3].xz)) / seam_dish.y);
+	float order = ring * seam_dish.z;
+	vec2 turn = vec2(order, order + seam_dish.z);
+	seam_lit = max(step(turn, vec2(level + SEAM_ORDER_SLACK)), step(max(turn, vec2(0.01)), vec2(drop)));
+	vec2 rings = vec2(ring, ring + 1.0);
+	seam_lit *= max(step(vec2(SEAM_THIN), rings), step(mod(rings, 2.0), vec2(0.5)));
+#endif
+
+#ifdef ROOMS
+	// 12. room light: from the nearest point of the lit air, less with distance, most on faces turned toward it
+	vec3 to_room = vec3(clamp(world.x, -room_block.x, room_block.x), clamp(world.y, 0.0, room_block.y),
+			clamp(world.z, room_block.z - room_block.w, room_block.z + room_block.w)) - world;
+	float room_dist = length(to_room);
+	float toward = room_dist > 1e-3 ? dot(normal, to_room / room_dist) * 0.5 + 0.5 : 0.0;
+	wash = toward * toward / (1.0 + room_dist * room_dist / (ROOM_CARRY * ROOM_CARRY)) * ROOM_WASH;
+#endif
+
+#ifdef FLOODS
+	// 14. floodlights: standing on the player's side of the arches, so the faces turned that way take most
+	float flood_facing = mix(FLOOD_AWAY, 1.0, clamp(normal.z, 0.0, 1.0));
+	float crane_near = length(world - crane_at) / CRANE_CARRY;
+	flood_v = (footing_light.rgb * exp(-max(world.y, 0.0) / FOOTING_CARRY) + crane_light.rgb * exp(-crane_near * crane_near))
+			* (flood_facing * FLOOD_WASH);
+	// the stone's own way along the curve gives its height on the arch; what stands upright is no stone (footings, crane)
+	vec3 curve = normalize(MODEL_MATRIX[1].xyz);
+	float turn = 1.0 + MODEL_MATRIX[3].z / STRIP_FROM;
+	float strip_on = max(step(sqrt(1.0 - curve.y * curve.y), level), step(turn, drop) * step(turn, 1.0)) * step(abs(curve.y), 0.9995);
+	float off_run = (turn - run.x) / RUN_WIDTH;
+	strip_on *= mix(1.0, mix(RUN_REST, 1.0, exp(-off_run * off_run)), run.y);
+	// the strip runs along the stone's inner face (NeonGridRig.ARCH_SECTION_AXES: inward is the model's -z)
+	float beside = clamp(0.5 - VERTEX.z, 0.0, 1.0);
+	flood_v += light_color.rgb * (strip_on * beside * beside * STRIP_WASH);
+#endif
+
+#ifdef BEACONS
+	// 15. beacons: by the panel's side of the track, so none is lit by both; brightest under each mast; on its
+	// face only, or the edges between the panels draw as bright lines
+	float beacon_angle = atan(abs(world.x), -world.z);
+	float beacon_off = max(beacon_angle - BEACON_FIRST, -0.5 * BEACON_STEP) / BEACON_STEP;
+	flood_v = (MODEL_MATRIX[3].x < 0.0 ? beacon_left.rgb : beacon_right.rgb) * (exp(-max(seam_dish.x - length(world.xz), 0.0) / BEACON_CARRY)
+			* (1.0 - BEACON_DIP * (0.5 - 0.5 * cos(TAU * beacon_off))) * (1.0 - smoothstep(BEACON_END.x, BEACON_END.y, beacon_angle)) * BEACON_WASH
+			* step(0.5, NORMAL.y));
+#endif
+
+#ifdef CANYON
+	// 16. street light: strongest where the walls leave the clouds
+	float street_up = exp(-max(world.y - canyon_fog.x, 0.0) / STREET_CARRY);
+	flood_v = street_light.rgb * (street_up * STREET_WASH * mix(STREET_ALONG, 1.0, abs(normal.x)));
+	street_air = street_light.rgb * (street_up * STREET_FOG);
+	steam_uv = vec4(world.x + world.z, world.y, world.x + world.z, world.y) * WALL_STEAM_SCALE + TIME * WALL_STEAM_DRIFT;
+	steam_from = street_up;
 #endif
 
 	// 7. ambient occlusion
@@ -330,9 +538,19 @@ void vertex() {
 #endif
 
 #ifdef VENTS
-	// 6. vents: the model's marks pick the row; the panel's side of the track picks the wall
-	vec3 lower = mix(vent_left_color.rgb, vent_right_color.rgb, step(0.0, MODEL_MATRIX[3].x));
-	vent = (vent_upper_color.rgb * COLOR.g + lower * COLOR.b) * VENT_GLOW;
+	// 6. vents: the model marks the louvers; the panel's side of the track picks the wall
+	louver = COLOR.g + COLOR.b;
+	vent_at = VERTEX.yz;
+	float right = step(0.0, MODEL_MATRIX[3].x);
+	vent_upper = louver > 0.5 ? vent_upper_color.rgb : vent_upper_glow.rgb;
+	vent_lower = louver > 0.5 ? mix(vent_left_color.rgb, vent_right_color.rgb, right)
+			: mix(vent_left_glow.rgb, vent_right_glow.rgb, right);
+	vent_out = step(0.5, NORMAL.x);
+	// one level a panel, by its middle
+	float vent_level = mix(1.0, mix(vent_fill.y, VENT_FILL_REST, smoothstep(vent_fill_to, vent_fill_to + VENT_FILL_SOFT, MODEL_MATRIX[3].z)),
+			vent_fill.x);
+	vent_upper *= vent_level;
+	vent_lower *= vent_level;
 #endif
 }
 
@@ -375,7 +593,13 @@ void fragment() {
 		ALBEDO = albedo.rgb;
 	} else {
 		// the haze lit from the stage's key light, seen this way (fog_light.gdshaderinc)
-		vec3 haze = haze_v;
+#ifdef CANYON
+		float steam = vapour(steam_uv.xy, steam_uv.zw, smoothstep(WALL_STEAM_FROM, WALL_STEAM_FROM * 4.0, steam_from)
+				* (1.0 - smoothstep(WALL_STEAM_FAR.x, WALL_STEAM_FAR.y, length(VERTEX))));
+		vec3 haze = lane_air_lit(haze_v + street_air, lane_at) * steam;
+#else
+		vec3 haze = lane_air_lit(haze_v, lane_at);
+#endif
 		// light on top of the haze, which only dims it: the ring's lit edge and the vents
 		vec3 light = vec3(0.0);
 #ifdef RING
@@ -383,6 +607,12 @@ void fragment() {
 		light += env_light.rgb * (pow(edge, EDGE_TIGHTNESS) * EDGE_LIGHT);
 #endif
 		vec3 lit = (albedo.rgb * form + env_light.rgb * spill * form) * ao;
+#ifdef ROOMS
+		lit += room_light.rgb * (wash * ao);
+#endif
+#if defined(FLOODS) || defined(BEACONS) || defined(CANYON)
+		light += flood_v * ao;
+#endif
 #ifdef METAL
 		if (metal > 0.0) {
 			// view-space normal to the matcap's picture: x right, y up (the picture's rows run down)
@@ -391,11 +621,17 @@ void fragment() {
 		}
 #endif
 #ifdef VENTS
-		if (max(vent.r, max(vent.g, vent.b)) > 0.0) {
-			float peak = max(vent.r, max(vent.g, vent.b));
-			float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-			light += mix(vent, vec3(peak), VENT_CORE_WHITE * pow(facing, VENT_CORE_SHARPNESS));
-		}
+		float row = clamp(round(vent_at.x / VENT_PITCH), 1.0, VENT_ROWS);
+		vec3 vent = (row >= VENT_UPPER_ROW ? vent_upper : vent_lower) * VENT_GLOW;
+		float up = vent_at.x - row * VENT_PITCH;
+		vec3 on_louver = strip_light(vent, up / VENT_HALF.x);
+		vec3 on_panel = strip_glow(vent, length(max(abs(vec2(up, vent_at.y)) - VENT_HALF, vec2(0.0))), VENT_REACH) * vent_out;
+		light += louver > 0.5 ? on_louver : on_panel;
+#endif
+#ifdef SEAMS
+		// on both sides of each strip, which lies just inside its panel's outer edge
+		light += strip_glow(light_color.rgb, abs(seam_at - seam_width * 0.5) - seam_width * 0.5, SEAM_REACH) * seam_lit.x
+				+ strip_glow(light_color.rgb, seam_length - seam_at, SEAM_REACH) * seam_lit.y;
 #endif
 #ifdef CANYON
 		float haze_amount = fog;

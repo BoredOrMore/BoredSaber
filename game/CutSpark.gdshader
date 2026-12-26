@@ -54,7 +54,7 @@ void vertex() {
 		vec3 along = speed > 1e-4 ? v / speed : vec3(0.0, 1.0, 0.0);
 		vec3 side = cross(along, to_eye);
 		side = length(side) > 1e-5 ? normalize(side) : normalize(cross(vec3(0.0, 1.0, 0.0), to_eye));
-		float pixel = 2.0 * length(to_eye) / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+		float pixel = 2.0 * length(to_eye) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 		float width = point_size * scale;
 		float widened = max(1.0, MIN_PIXELS * pixel / width);
 		float length_now = clamp(speed * STREAK_SECONDS, point_size * STREAK_MIN, streak_length) * scale;

@@ -39,6 +39,9 @@ Engine-level checks that run without a headset or XR runtime. CI runs every one 
 - `test_song_search.tscn` / `.gd` - `SongSearch` (the song menu's search): kana read as romaji, case, spaces,
   punctuation, long vowels and doubled letters alike, every typed word, tags; `BeatSaverPanel.close_query`; the AI
   mark in saved tags; Get songs listing a 360°-only map by its 360° difficulties.
+- `test_song_uploader.tscn` / `.gd` - `SongUploader`: listens only while open; a connection that sends nothing neither
+  stops the game nor holds up another, and is dropped after `QUIET_SECONDS`; the page is served and a zip sent in parts
+  is saved.
 - `test_swing_rating.tscn` / `.gd` - checks `LightSaber.swept` (swing angles as Beat Saber measures them): a steady
   approach counts in full, a step whose plane turned past 90° ends the count, a follow-through stops at the turn back.
 - `test_sabers.tscn` / `.gd` - every saber in `Settings.SABER_VISUALS` loads, takes a colour and runs a frame without a
@@ -49,6 +52,7 @@ Engine-level checks that run without a headset or XR runtime. CI runs every one 
   maps play on Henge (`EventDriver.pick_environment`); a v4 map
   takes its lights from its lightshow file (`data/beatmap/v4_lightshow.dat`, skipping an event past its data) and,
   without one, leaves no lights from the last map; a stray non-object v2 note is skipped (it once looped forever);
+  loading the map again after a practice jump back keeps every object (it once crashed);
   practice: `Map.skip_before`, `Map.snapshot`/`restore` (jumping back) and the practice speed in `beats_per_second`.
 - `test_scoreboard.tscn` / `.gd` - `Scoreboard`: multiplier steps (2, 6, 14 hits) and halving, combo, max points and
   accuracy, modifier shares and No Fail, bad cuts, walls, chain links, `restart`. A `FakeGame` stands in for
@@ -62,19 +66,23 @@ Engine-level checks that run without a headset or XR runtime. CI runs every one 
   hit point on its beat, rotation 0 unchanged. Not covered: chains, the arc's magnet hookup.
 - `test_health.tscn` / `.gd` - `Health` (the rules `BeepSaber_Game.update_health` applies): starting health per fail
   mode, hits, misses and walls in the bar, Half Damage, 4 Lives, Instant, No Fail's hidden bar, the cap.
-- `test_cut.tscn` / `.gd` - cut judgement (`BeepCube.right_saber`, `angle_accuracy`, `centre_accuracy`,
+- `test_cut.tscn` / `.gd` - the shader a cut note's halves take (`CutPiece`), cut judgement (`BeepCube.right_saber`, `angle_accuracy`, `centre_accuracy`,
   `beat_accuracy_at`) and the chain's curve (`ChainLink.curve_points`, `link_place`).
 - `test_hud.tscn` / `.gd` - the far 90/360 HUD (`Hud.far_cluster`: 15 m over the lane, clear of the highest note at
   eye 1.5-1.75 m, Beat Saber's text sizes, parts laid out on it; Standard keeps the side panels); the HUD's panels
   placed from the player's eye (`Hud._panel`): the same angle and distance
   for any eye, facing it, grown by distance, turned out to clear the lanes on Wide 200%; `Hud.turn` takes the panels and
   the score round the player with the track and back; in mixed reality every text has its black outline (copies of
-  its text around and behind it), hidden otherwise; the percent is the accuracy so far, in a song and in practice.
+  its text around and behind it), hidden otherwise; the percent is the accuracy so far, in a song and in practice;
+  placing the HUD again for the next song builds no text again.
+- `test_stage_warmup.tscn` / `.gd` - `StageWarmup` draws a stand-in for every shader of the stages and every sky, hidden
+  ones too, never culled, and its stamp holds while no shader changes.
 - `test_show_intensity.tscn` / `.gd` - checks `EventDriver.intensity_curve` (the build-up of the stage): a calm part
   low and a dense part high, values in 0..1, no curve without light events, finite values for a flat light show; the
   track's turn on 90/360 maps (`EventDriver.Turn`): eased in and out over `TRACK_TURN_TIME`, keeping its speed when a
-  new turn comes mid-way, the short way round; Henge's drop (`EventDriver.henge_drop`): starts past `STRIP_DROP`,
-  holds through a dip, ends under `HENGE_DROP_RELEASE`; nothing builds without light events.
+  new turn comes mid-way, the short way round; the drops (`SongDrops`): start past `STRIP_DROP`, hold through
+  a dip, end under `RELEASE`, and land on a made-up song's jump; nothing builds without light events; Classic's
+  moving heads stay on their scaffolds' decks while these fly in and out.
 
 ## Running
 

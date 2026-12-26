@@ -28,7 +28,7 @@ void vertex() {
 	vec3 side = cross(axis, to_cam);
 	float side_len = length(side);
 	side = side_len > 1e-5 ? side / side_len : vec3(1.0, 0.0, 0.0);
-	float pixel = 2.0 * length(to_cam) / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+	float pixel = 2.0 * length(to_cam) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	float w = max(width, min_pixels * pixel);
 	fade = width / w;
 	across = VERTEX.x * 2.0;

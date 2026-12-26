@@ -9,8 +9,8 @@
 # --only hz90: the menu and a song at 72 and 90 Hz (about 3 minutes).
 # --only fog: Night City then Metal Factory in a song: all on, lighter glow, scenery flat-coloured, scenery off, all on again (about 4 minutes).
 # --only stages: the song menu on each stage in turn, twice, logging frames over 25 ms with where their time went (run right after launch).
-# --only cuts: Classic in a song, no cuts against cuts fired 4 a second with a blade swinging through the sparks (their GPU cost, and their
-# simulation's CPU as "BENCH sparks cpu"), twice (about 1.5 minutes).
+# --only cuts: Night City in a song, no cuts against cuts fired 4 a second in front of the headset with a blade swinging through them: their sparks alone, the notes'
+# halves alone, both (their GPU cost, and the sparks' simulation's CPU as "BENCH sparks cpu"), twice (about 3 minutes).
 # --only parts: the player's stage in a song with each part left out in turn (walls, notes plain, lasers, rings, scenery
 # flat, sky, dust, sabers, reflection, glow, MSAA), all on first, half way and last (about 4 minutes).
 # --only mr: mixed reality on (the portal floats ahead) in a song with each part left out in turn (the world behind the

@@ -25,7 +25,7 @@ shader from the wall's position (no vertex mask: too many vertices), no extra dr
 - Waving lasers, wall side: searchlights on the tower wall's face at several heights.
 - Waving lasers, open side: searchlights on the low roofs.
 - Diagonal lasers: kept; from the tower wall's face and the low roofs' edges, crossing over the canyon.
-- Square bars: roof trims on the low roofs plus geometric billboards on the tower wall (shapes only, no text or brands).
+- Square bars: roof trims on the low roofs plus shop signs sticking out of the tower wall and a hotel sign on a low roof (`NightCityRig.WALL_SIGNS`, `ROOF_SIGN`; words, never brands; owner, 2026-12-23).
 - Floor: the track's edge strips (shared).
 - Windows' colour: the map's light colour on each side with a slight warm room tint (owner approved the tint for Night
   City's windows, 2026-10-25).

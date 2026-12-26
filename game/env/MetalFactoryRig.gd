@@ -14,10 +14,21 @@ class_name MetalFactoryRig
 ## never saved into the scene (they have no owner).
 
 const ENV_SOLID := preload("res://game/env/EnvSolidMetal.gdshader")
-## How much of the lights' colour the hall's faces take (EnvSolid light_spill, 1 elsewhere): at 1 the big wall and
-## ceiling faces turned toward the track read as grey sheets (luma about 39 of 255 in the eye capture with the lights
-## on), against "blacks stay black" (doc/world/VISUAL_STYLE.md). Untuned.
-const LIGHT_SPILL := 0.3
+const ENV_SOLID_VENTS := preload("res://game/env/EnvSolidVents.gdshader")
+## how long the louvers' light on the panels takes to follow the louvers, so the wide area glides while the louvers keep
+## the beat (AGENTS.md "Light", rule 8). Untuned.
+const VENT_GLOW_SECONDS := 0.5
+## how much of their last colour the panels and the light shafts keep while the map leaves the louvers dark, so a quiet part
+## still shows a hall (stage review, 2026-12-24; untuned)
+const VENT_REST := 0.09
+const VENT_GLOW_PARAMS: Array[StringName] = [&"vent_upper_glow", &"vent_left_glow", &"vent_right_glow"]
+## The hall's own grey (EnvSolid albedo, 0.094 elsewhere) and how much of the lights' colour its faces take (light_spill, 1
+## elsewhere): near black with no light on them, so their colour is the lights' and the air's, as in Beat Saber (owner,
+## 2026-12-25: the stage read too grey; the floor showed the grey whenever the lights were weak). Untuned.
+const HALL_GREY := Color(0.035, 0.035, 0.035)
+const LIGHT_SPILL := 0.55
+## how much of their light the side walls keep at the floor, and walls and vault at the hall's far end (EnvSolid layer 17)
+const HALL_SHADE := Vector2(0.3, 0.35)
 ## the metal pieces' sheen (EnvSolid layer 8, the matcap made by tools/make_matcap.py); the same for the track's edges here
 ## (TrackDeck.METAL_BY_STAGE). At 1 with the first matcap the pieces read as grey-lifted, brighter than the walls
 ## (owner, 2026-10-25). Untuned.
@@ -83,6 +94,26 @@ const SPARK_SCALE := 4.0
 ## energy rails (x ±4) and well clear of the note corridor)
 ## the die's half width (tools/models/anvil_base.py DIE)
 const DIE_HALF := 1.2
+## The farthest hammers throw no sparks: from here out they land within 12 degrees of the lane's end, where the notes come
+## out (stage review, 2026-12-24).
+const SPARK_FAR_Z := -40.0
+## A blow lights what it lands on, on the nearest BLOW_PAIRS pairs: the seam where hammer meets anvil, on the side the player
+## sees, and the floor round it in its row's note colour (the seam leaning BLOW_WHITE to white), fading over BLOW_SECONDS (stage review, 2026-12-24). The patches' half
+## sizes and light at the seam (x) and on the floor (y); the seam's is BLOW_FLAT as high as it is wide. Untuned.
+const BLOW_LIGHT := preload("res://game/env/BlowLight.gdshader")
+const BLOW_PAIRS := 2
+const BLOW_SECONDS := 0.3
+const BLOW_SIZE := Vector2(1.9, 4.5)
+const BLOW_BRIGHT := Vector2(0.9, 0.45)
+const BLOW_WHITE := 0.35
+const BLOW_FLAT := 0.28
+## The run-up to a drop (build_up, 0 to 1): the windows light bay by bay from the far end, no more than WINDOW_BUILD of
+## their light, and from HANG_FROM on the hammers stay raised, so the first blow comes with the drop (stage review,
+## 2026-12-24). It eases in over BUILD_IN_SECONDS and out, on the drop, over BUILD_OUT_SECONDS.
+const WINDOW_BUILD := 0.6
+const HANG_FROM := 0.75
+const BUILD_IN_SECONDS := 1.0
+const BUILD_OUT_SECONDS := 0.25
 const HEADER := 0.6
 const POST_Z: Array[float] = [-8.0, -16.0, -24.0, -32.0, -40.0, -48.0]
 ## Gear rings around the track (gear_ring.glb, tools/models/gears.py: 13.6 m across at the rim, 12 teeth), their
@@ -99,6 +130,11 @@ const RAIL_X := 4.0
 const RAIL_TOP := 0.3
 const RAIL_WIDTH := 0.4
 const RAIL_Z := Vector2(2.0, -48.0)
+## The hall runs on behind the player to BEHIND_Z and closes there with a back wall BACK_WALL thick, up into the vault:
+## before, the first look round showed the void (stage review, 2026-12-24). In boxes of its own: the haze is worked out at
+## a box's corners, so one box from behind the player to the far end put the haze of its corners at the player's feet.
+const BEHIND_Z := 22.0
+const BACK_WALL := 1.0
 ## Machinery walls: a solid wall from x WALL_X.x to WALL_X.y, up to the vault's springline (WALL_TOP); a catwalk ledge along its inner face
 ## (a walkway along the machinery). Against the wall's face, the wall kit (tools/models/wall_kit.py,
 ## doc/assets/wall_kit): an I-beam column at every COLUMN_Z, and in each bay between (BAY_Z) a framed, louvered panel
@@ -128,6 +164,26 @@ const BREATH_FULL := 0.9
 const BREATH_BEATS := 4.0
 const BREATH_SECONDS := Vector2(1.4, 3.0)
 const PIPES_Y := 6.7
+## The light that falls in through each panel's upper louvers (WindowShaft.gdshader): an area of lit haze slanting down to
+## the floor beside the track, the stage's key light (owner, 2026-12-25). How far out from the wall its middle is at the
+## louvers and at the floor (xy) and its half width there (zw): it lands outside the pistons (PISTON_X), over the pipes and
+## in front of the machines. Its half length along the hall at the louvers and the floor (xy) and its top (z), at the top
+## louver. The mesh's cells across, along the hall and down. Untuned.
+const WINDOW_SHAFT := preload("res://game/env/WindowShaft.gdshader")
+const SHAFT_LEAN := Vector4(0.4, 7.0, 0.7, 1.5)
+const SHAFT_SIZE := Vector3(2.7, 2.9, 14.7)
+const SHAFT_CELLS := Vector3i(8, 10, 8)
+## how far over the floor the pool of light is drawn (metres), so the two never flicker through each other
+const POOL_LIFT := 0.04
+## The air's glow round the louvers (VentGlow.gdshader): the height of the middle between their two rows, the stretch of
+## hall it runs along (z, near to far), over how many metres it fades out at either end, and its cells along that.
+const AIR_GLOW := preload("res://game/env/VentGlow.gdshader")
+const AIR_GLOW_Y := 12.3
+const AIR_GLOW_Z := Vector2(2.0, -58.0)
+const AIR_GLOW_FADE := 4.0
+const AIR_GLOW_CELLS := 28
+## the light (luminance) under which the shafts can't be seen, so they aren't drawn
+const SHAFT_DARK := 0.004
 const WALL_KIT := {
 	"column": preload("res://game/models/wall_column.glb"),
 	"panel": preload("res://game/models/wall_panel.glb"),
@@ -176,9 +232,21 @@ var _small_gears: MultiMesh
 var _panels: MultiMesh
 var _panel_rest: Array[Transform3D] = []
 var _vent_material: ShaderMaterial
+var _shafts: MultiMeshInstance3D
+var _shaft_material: ShaderMaterial
+var _glow_material: ShaderMaterial
+var _vent_glow: Array[Color] = [Color.BLACK, Color.BLACK, Color.BLACK]
+## the last colour each of them was lit in
+var _vent_last: Array[Color] = [Color.BLACK, Color.BLACK, Color.BLACK]
 ## each anvil's sparks (left row first, near to far) and the slam cycle each hammer last landed in
 var _sparks: Array[CPUParticles3D] = []
 var _landed := PackedFloat32Array()
+## the blows' patches of light, seam then floor for each of the nearest pistons, and the two rows' note colours
+var _blows: MultiMesh
+var _blow_colors: Array[Color] = [Color.BLACK, Color.BLACK]
+## how far the run-up to a drop shows on the windows and how far the hammers hang, both eased
+var _build := 0.0
+var _hang := 0.0
 
 ## Builds the boxes into one MultiMesh and the pistons and anvils into one per part, all with the hall's material.
 func _ready() -> void:
@@ -194,6 +262,7 @@ func _ready() -> void:
 	for side in [-1.0, 1.0]:
 		_side(boxes, side)
 	_vault(boxes)
+	_behind(boxes)
 	for gear in LARGE_GEARS + SMALL_GEARS:
 		var axle_end := FOUNDATION.z
 		boxes.append(_box(Vector3(gear.x, gear.y, (gear.z + axle_end) * 0.5), Vector3(AXLE, AXLE, gear.z - axle_end)))
@@ -202,7 +271,9 @@ func _ready() -> void:
 		Vector3(FOUNDATION.x * 2.0, -FOUNDATION.y, FOUNDATION.z - FOUNDATION.w)))
 	var material := ShaderMaterial.new()
 	material.shader = ENV_SOLID
+	material.set_shader_parameter(&"albedo", HALL_GREY)
 	material.set_shader_parameter(&"light_spill", LIGHT_SPILL)
+	material.set_shader_parameter(&"hall_shade", HALL_SHADE)
 	# the metal pieces (pistons, anvils, gears) get the metal sheen (EnvSolid layer 8); walls and plain boxes don't
 	var metal_material := material.duplicate() as ShaderMaterial
 	metal_material.set_shader_parameter(&"metal", METAL_SHEEN)
@@ -236,21 +307,26 @@ func _ready() -> void:
 			kit["pipes"].append(Transform3D(basis, Vector3(face, PIPES_Y, z)))
 			kit["machine" if i % 2 == 0 else "machine_low"].append(Transform3D(basis, Vector3(face, 0.0, z)))
 	_vent_material = material.duplicate() as ShaderMaterial
+	_vent_material.shader = ENV_SOLID_VENTS
 	for piece: String in WALL_KIT:
 		if piece == "panel":
 			_panels = _add_multimesh(LaserFixtures._model_mesh(WALL_KIT[piece]), kit[piece], _vent_material).multimesh
 			_panel_rest.assign(kit[piece])
 		else:
 			_add_multimesh(LaserFixtures._model_mesh(WALL_KIT[piece]), kit[piece], material)
+	_add_shafts()
+	_add_vent_glow()
 	_small_gears = _add_multimesh(LaserFixtures._model_mesh(SMALL_GEAR_MODEL), small, metal_material).multimesh
 	assert(SLAM_LAG_SECONDS.size() == anvils.size(), "one SLAM_LAG_SECONDS per piston")
 	for anvil in anvils:
 		_sparks.append(_add_sparks(anvil.origin))
+	_add_blow_lights()
 	_landed.resize(anvils.size())
 	_landed.fill(-1.0)
 
 ## Sets the sparks' colours: the left row cools to `left`, the right to `right`.
 func set_spark_colors(left: Color, right: Color) -> void:
+	_blow_colors = [left, right]
 	for i in _sparks.size():
 		var color := left if i < PISTON_Z.size() else right
 		_sparks[i].color_ramp.set_color(1, Color(color.r, color.g, color.b, 0.0))
@@ -303,7 +379,7 @@ func slam(beat: float, bpm: float, intensity: float) -> void:
 			beats *= 2.0
 		seconds = beat * 60.0 / bpm
 		cycle = beats * 60.0 / bpm
-		stroke = smoothstep(SLAM_FROM, SLAM_FULL, intensity)
+		stroke = smoothstep(SLAM_FROM, SLAM_FULL, intensity) * (1.0 - _hang)
 	for i in _sparks.size():
 		var t := seconds - SLAM_LAG_SECONDS[i]
 		var drop := hammer_drop(fposmod(t, cycle), cycle) * stroke
@@ -314,16 +390,158 @@ func slam(beat: float, bpm: float, intensity: float) -> void:
 		var landed := floorf(t / cycle)
 		if bpm > 0.0 and landed != _landed[i]:
 			_landed[i] = landed
-			if stroke >= SPARK_FROM:
+			if stroke >= SPARK_FROM and _hammers.get_instance_transform(i).origin.z > SPARK_FAR_Z:
 				_sparks[i].color_ramp.set_color(0, Color(1.0, 1.0, 1.0, stroke))
 				_sparks[i].restart()
+	for i in BLOW_PAIRS * 2:
+		var row := i % 2
+		var t := fposmod(seconds - SLAM_LAG_SECONDS[row * PISTON_Z.size() + (i >> 1)], cycle)
+		var level := maxf(1.0 - t / BLOW_SECONDS, 0.0)
+		level *= level * (stroke if stroke >= SPARK_FROM else 0.0)
+		var color := _blow_colors[row]
+		_blows.set_instance_custom_data(i * 2, color.lerp(Color.WHITE, BLOW_WHITE) * (level * BLOW_BRIGHT.x))
+		_blows.set_instance_custom_data(i * 2 + 1, color * (level * BLOW_BRIGHT.y))
+
+## Adds the patches of light the nearest hammers' blows throw (see BLOW_PAIRS), dark until slam lights them: near to far,
+## left before right, on each the seam's and then the floor's.
+func _add_blow_lights() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		st.set_uv(corner)
+		st.add_vertex(Vector3(corner.x, 0.0, corner.y))
+	_blows = MultiMesh.new()
+	_blows.transform_format = MultiMesh.TRANSFORM_3D
+	_blows.use_custom_data = true
+	_blows.mesh = st.commit()
+	_blows.instance_count = BLOW_PAIRS * 4
+	for i in BLOW_PAIRS * 2:
+		var foot := Vector3(PISTON_X * (-1.0 if i % 2 == 0 else 1.0), 0.0, PISTON_Z[i >> 1])
+		_blows.set_instance_transform(i * 2, Transform3D(Basis(Vector3.RIGHT, PI / 2.0).scaled(Vector3(1.0, BLOW_FLAT, 1.0) * BLOW_SIZE.x),
+			foot + Vector3(0.0, ANVIL_TOP, DIE_HALF + POOL_LIFT)))
+		_blows.set_instance_transform(i * 2 + 1, Transform3D(Basis.from_scale(Vector3(BLOW_SIZE.y, 1.0, BLOW_SIZE.y)),
+			foot + Vector3.UP * POOL_LIFT))
+		_blows.set_instance_custom_data(i * 2, Color(0.0, 0.0, 0.0, 0.0))
+		_blows.set_instance_custom_data(i * 2 + 1, Color(0.0, 0.0, 0.0, 0.0))
+	var material := ShaderMaterial.new()
+	material.shader = BLOW_LIGHT
+	var instance := MultiMeshInstance3D.new()
+	instance.multimesh = _blows
+	instance.material_override = material
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(instance)
+
+## Shows how `near` the next drop is (EventDriver.build_up, 0 to 1; 0 on the drop and far from one), over `delta` seconds.
+func build(near: float, delta: float) -> void:
+	var on := near > 0.0
+	_build = move_toward(_build, 1.0 if on else 0.0, delta / (BUILD_IN_SECONDS if on else BUILD_OUT_SECONDS))
+	_hang = move_toward(_hang, 1.0 if near >= HANG_FROM else 0.0, delta / (BUILD_IN_SECONDS if on else BUILD_OUT_SECONDS))
+	# the light's edge comes from behind the far bay to past the near one
+	if on:
+		var lit_to := lerpf(BAY_Z[-1], BAY_Z[0], near)
+		_shaft_material.set_shader_parameter(&"fill_to", lit_to)
+		_glow_material.set_shader_parameter(&"fill_to", lit_to)
+		_vent_material.set_shader_parameter(&"vent_fill_to", lit_to)
+	var fill := Vector2(_build, WINDOW_BUILD)
+	_shaft_material.set_shader_parameter(&"fill", fill)
+	_glow_material.set_shader_parameter(&"fill", fill)
+	_vent_material.set_shader_parameter(&"vent_fill", fill)
 
 ## Lights the vents: the upper row in `upper` (the diagonal lasers' colour), the lower in `left` or `right` (the
-## waving lasers') by wall; black is off.
+## waving lasers') by wall; black is off. Their light on the panels follows more slowly (VENT_GLOW_SECONDS) and, when
+## they go dark, keeps VENT_REST of their last colour.
 func set_vent_colors(upper: Color, left: Color, right: Color) -> void:
 	_vent_material.set_shader_parameter(&"vent_upper_color", upper)
 	_vent_material.set_shader_parameter(&"vent_left_color", left)
 	_vent_material.set_shader_parameter(&"vent_right_color", right)
+	var step := 1.0 - exp(-get_process_delta_time() / VENT_GLOW_SECONDS)
+	var target: Array[Color] = [upper, left, right]
+	for i in 3:
+		_vent_last[i] = LightRig.hold_light(_vent_last[i], target[i])
+		var rest := _vent_last[i] * VENT_REST
+		if target[i].get_luminance() < rest.get_luminance():
+			target[i] = rest
+		_vent_glow[i] = _vent_glow[i].lerp(target[i], step)
+		_vent_material.set_shader_parameter(VENT_GLOW_PARAMS[i], _vent_glow[i])
+	_shaft_material.set_shader_parameter(&"light_color", _vent_glow[0])
+	_glow_material.set_shader_parameter(&"upper_light", _vent_glow[0])
+	_glow_material.set_shader_parameter(&"left_light", _vent_glow[1])
+	_glow_material.set_shader_parameter(&"right_light", _vent_glow[2])
+	_shafts.visible = _vent_glow[0].get_luminance() > SHAFT_DARK
+
+## Forgets the last song's light: the vents start this one dark.
+func forget_light() -> void:
+	_vent_last = [Color.BLACK, Color.BLACK, Color.BLACK]
+
+## Adds the light falling in through the panels' upper louvers, one block a bay on both walls (WindowShaft.gdshader).
+func _add_shafts() -> void:
+	var places: Array[Transform3D] = []
+	for side in [-1.0, 1.0]:
+		var basis := Basis.IDENTITY if side < 0.0 else Basis(Vector3.UP, PI)
+		for z in BAY_Z:
+			places.append(Transform3D(basis, Vector3(side * WALL_X.x, 0.0, z)))
+	_shaft_material = ShaderMaterial.new()
+	_shaft_material.shader = WINDOW_SHAFT
+	_shaft_material.set_shader_parameter(&"lean", SHAFT_LEAN)
+	_shaft_material.set_shader_parameter(&"size", SHAFT_SIZE)
+	_shafts = _add_multimesh(_shaft_mesh(), places, _shaft_material)
+
+## Adds the air's glow round the louvers (VentGlow.gdshader): a ribbon of cells down each wall, UV.x across it and UV.y how
+## much of the glow is there.
+func _add_vent_glow() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side: float in [-1.0, 1.0]:
+		for i in AIR_GLOW_CELLS:
+			for c: Vector2i in [Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(0, 1)]:
+				var z := lerpf(AIR_GLOW_Z.x, AIR_GLOW_Z.y, float(i + c.x) / AIR_GLOW_CELLS)
+				var from_end := minf(AIR_GLOW_Z.x - z, z - AIR_GLOW_Z.y)
+				st.set_uv(Vector2(c.y, smoothstep(0.0, AIR_GLOW_FADE, from_end)))
+				st.add_vertex(Vector3(side * WALL_X.x, AIR_GLOW_Y, z))
+	_glow_material = ShaderMaterial.new()
+	_glow_material.shader = AIR_GLOW
+	var instance := MeshInstance3D.new()
+	instance.mesh = st.commit()
+	instance.material_override = _glow_material
+	# the shader widens it: the hall's own bounds
+	instance.custom_aabb = AABB(Vector3(-WALL_X.y, 0.0, AIR_GLOW_Z.y), Vector3(WALL_X.y * 2.0, WALL_TOP + VAULT_RUN, AIR_GLOW_Z.x - AIR_GLOW_Z.y))
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(instance)
+
+## A shaft of window light about its panel's foot on a wall facing +x: its four sides as grids facing out (UV.x 0) and
+## the pool it lands in on the floor (UV.x 1).
+static func _shaft_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# a point of the block: across and along -1 to 1, down 0 (the louvers) to 1 (the floor)
+	var at := func(across: float, along: float, down: float) -> Vector3:
+		return Vector3(lerpf(SHAFT_LEAN.x, SHAFT_LEAN.y, down) + across * lerpf(SHAFT_LEAN.z, SHAFT_LEAN.w, down),
+			SHAFT_SIZE.z * (1.0 - down), along * lerpf(SHAFT_SIZE.x, SHAFT_SIZE.y, down))
+	var cells := SHAFT_CELLS
+	st.set_uv(Vector2(0.0, 0.0))
+	for side: float in [-1.0, 1.0]:
+		_add_face(st, cells.x, cells.z, func(u: float, v: float) -> Vector3: return at.call((u * 2.0 - 1.0) * side, side, v))
+		_add_face(st, cells.y, cells.z, func(u: float, v: float) -> Vector3: return at.call(side, (1.0 - u * 2.0) * side, v))
+	st.set_uv(Vector2(1.0, 0.0))
+	_add_face(st, cells.x, cells.y, func(u: float, v: float) -> Vector3:
+		return at.call(u * 2.0 - 1.0, v * 2.0 - 1.0, 1.0) + Vector3.UP * POOL_LIFT)
+	st.index()
+	return st.commit()
+
+## Adds a grid of `across` by `down` cells whose corners are place(u, v), u and v 0 to 1; its front is where u runs right
+## and v runs down.
+static func _add_face(st: SurfaceTool, across: int, down: int, place: Callable) -> void:
+	for j in down:
+		for i in across:
+			for c: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				st.add_vertex(place.call(float(i + c.x) / across, float(j + c.y) / down))
+
+## Runs the windows' light down the hall toward the player: `along` 0 at the far window to 1 past the near one, `strength`
+## 0 (all windows lit alike) to 1.
+func run_windows(along: float, strength: float) -> void:
+	var run := Vector2(lerpf(BAY_Z[-1], BAY_Z[0], along), strength)
+	_shaft_material.set_shader_parameter(&"run", run)
+	_glow_material.set_shader_parameter(&"run", run)
 
 ## Moves the wall panels for the song's `beat` at `bpm` and the show's `intensity` (0 to 1).
 func breathe(beat: float, bpm: float, intensity: float) -> void:
@@ -412,6 +630,19 @@ static func _vault(boxes: Array[Transform3D]) -> void:
 			boxes.append(_box(beam, Vector3(CORNER_BEAM, CORNER_BEAM, hall)))
 	for z in TRUSS_Z:
 		boxes.append(_box(Vector3(0.0, crown_y - RIB.x * 0.5, z), Vector3(crown_x * 2.0, RIB.x, RIB.y)))
+
+## Adds the hall behind the player (BEHIND_Z): its floor, walls, ledges, vault shell and back wall.
+static func _behind(boxes: Array[Transform3D]) -> void:
+	var crown_x := WALL_X.x - VAULT_RUN
+	var crown_y := WALL_TOP + VAULT_RUN
+	boxes.append(_span(Vector3(-FLOOR_X.y, -FLOOR_THICKNESS, BEHIND_Z), Vector3(FLOOR_X.y, -UNDER_TRACK, FLOOR_Z.x)))
+	boxes.append(_span(Vector3(-crown_x - VAULT_SHELL, crown_y, BEHIND_Z), Vector3(crown_x + VAULT_SHELL, crown_y + VAULT_SHELL, WALL_Z.x)))
+	for side in [-1.0, 1.0]:
+		boxes.append(_span(Vector3(side * WALL_X.x, -FLOOR_THICKNESS, BEHIND_Z), Vector3(side * WALL_X.y, WALL_TOP, WALL_Z.x)))
+		boxes.append(_span(Vector3(side * LEDGE_X, LEDGE_TOP - LEDGE_THICKNESS, BEHIND_Z), Vector3(side * WALL_X.x, LEDGE_TOP, WALL_Z.x)))
+		boxes.append(_slab(Vector3(side * WALL_X.x, WALL_TOP, 0.0), Vector3(side * crown_x, crown_y, 0.0), side, VAULT_SHELL, VAULT_SHELL,
+				BEHIND_Z - WALL_Z.x, (BEHIND_Z + WALL_Z.x) * 0.5))
+	boxes.append(_span(Vector3(-WALL_X.y, -FLOOR_THICKNESS, BEHIND_Z), Vector3(WALL_X.y, crown_y + VAULT_SHELL, BEHIND_Z + BACK_WALL)))
 
 ## A slab along the line from `a` to `b` (in x and y), `thickness` thick off the line on the side whose x sign is
 ## `toward` (away from the hall's middle for the shell, toward it for a rib), `extra` longer at each end so the joints

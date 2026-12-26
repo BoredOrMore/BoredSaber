@@ -154,7 +154,8 @@ func _update_history(time: int) -> void:
 	else:
 		history[history_tail] = [time, get_pointing()]
 	
-func add_score(position: Vector3, lane_rotation: float, accuracy: float, arc_head: bool, arc_tail: bool) -> void:
+## Scores a cut once its follow-through is over (at once at an arc's head); returns its approach in degrees.
+func add_score(position: Vector3, lane_rotation: float, accuracy: float, arc_head: bool, arc_tail: bool) -> float:
 	var time = Time.get_ticks_msec()
 	var pointing := get_pointing()
 	# Arcs as in Beat Saber (owner, 2026-10-26): the note an arc leaves from needs no follow-through (the arc carries the
@@ -165,11 +166,15 @@ func add_score(position: Vector3, lane_rotation: float, accuracy: float, arc_hea
 		Scoreboard.add_swing_score(position, lane_rotation, accuracy, preswing, Constants.TARGET_FOLLOWTHROUGH_ANGLE)
 	else:
 		score_queue.append([Time.get_ticks_msec(), position, lane_rotation, pointing, preswing, accuracy, approach[1]])
+	return preswing
 	
-func add_chain_head_score(position: Vector3, lane_rotation: float, accuracy: float) -> void:
+## Scores a chain head's cut; returns its approach in degrees.
+func add_chain_head_score(position: Vector3, lane_rotation: float, accuracy: float) -> float:
 	var time = Time.get_ticks_msec()
 	var pointing := get_pointing()
-	Scoreboard.add_swing_score(position, lane_rotation, accuracy, get_preswing(time)[0], 0., true)
+	var preswing: float = get_preswing(time)[0]
+	Scoreboard.add_swing_score(position, lane_rotation, accuracy, preswing, 0., true)
+	return preswing
 	
 ## The approach before a cut at time (ms): [degrees swept, the plane's normal at the cut (zero if the saber stood still)].
 func get_preswing(time: int) -> Array:
@@ -330,13 +335,12 @@ func _handle_area_collided(area: Area3D, from_inside: bool) -> void:
 		(note.beat/Map.current_info.beats_per_minute * 60.0)-
 		song_player_ref.get_playback_position()
 	)
-	saber_visual.hit(time_offset)
 	controller.simple_rumble(0.75, 0.1)
 	
 	var o := controller.global_transform.origin
 	var controller_speed: Vector3 = _tip_move / last_dt
 	var cutplane := Plane(o, saber_end, saber_end - _tip_move + Vector3(0, 0, Map.beat_distance * Map.beats_per_second() * 2.0 * last_dt)) # Account for relative position to track speed
-	note.cut(self, controller_speed, cutplane, controller)
+	saber_visual.hit(time_offset, note.cut(self, controller_speed, cutplane, controller))
 
 func _on_AnimationPlayer_animation_started(_anim_name: StringName) -> void:
 	_swing_cast.adjust_segments = true

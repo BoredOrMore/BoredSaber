@@ -47,6 +47,8 @@ arrangement (owner, 2026-10-27).
   panel behind it): every text, the multiplier in the ring too, gets `OUTLINE_COPIES` black copies sharing its
   `TextMesh` (so they follow its text and size), `OUTLINE_WIDTH` of its letter height round it and `OUTLINE_BEHIND`
   behind (`_add_outline`, placed and shown by `_place_outlines` at each `place`); they fade with the HUD. Untuned.
+  Each text's copies are one `MultiMesh` (one draw call, not eight); a MultiMesh keeps the bounds of the text it
+  started with, so the outline's own `custom_aabb` (`OUTLINE_REACH`) must hold the longest text.
 - `ComboHud.gd` (class `ComboHud`, on `Multiplier_Label`): combo count, the multiplier ring (`ring`, reparented onto
   the right panel by `Hud`), raise flash, broken-combo shake and tint, `milestone_reached` (50, then every 100).
   `rest_at(at)` sets where the shake returns; `set_multiplier_height(h)` sizes the multiplier in the ring.
@@ -60,8 +62,10 @@ arrangement (owner, 2026-10-27).
   `WORD_DISTANCE` ahead of the real eye in the grade font, drawn over the nearer HUD (`WORD_PRIORITY`, no depth test), white-hot with a danger-colour glow (Label3D outline layers,
   as the HUD grade's) and a faint mirror image in the deck; on a fail or a clear a `FADE_SECONDS` fade to black (a quad
   on the XR camera, no post-processing) and back up on the score screen. `stage_capture --failed-word 1`.
-- `HealthRails.gd` (class `HealthRails`) + `HealthRail.gdshader`: health as two strips beside the track (bar mode
-  shortens them, 4 Lives splits them into pips); `HealthRails.EDGE_PAD` must match `edge_pad` in the shader. `start_map(lives, how_full, eye)` places them from the
+- `HealthRails.gd` (class `HealthRails`) + `HealthRail.gdshader`: energy as two strips beside the track (bar mode
+  shortens them toward their far ends, near where the player looks, over a dim track of what's spent; at `LOW_FROM` and
+  below what's left and the bolt grow; 4 Lives splits them into pips, lost from the near end). It is the only energy
+  display in a Standard map: a second low-energy bar across the lanes was taken off as a duplicate (owner, 2026-12-23). `HealthRails.EDGE_PAD` must match `edge_pad` in the shader. `start_map(lives, how_full, eye)` places them from the
   player's eye: they start `RAIL_NEAR_DEGREES` (22°) below it and widen with that distance.
 
 ## Invariants and gotchas
@@ -71,6 +75,8 @@ arrangement (owner, 2026-10-27).
   the multiplier ring's shader and 3D labels; anything else new on a panel needs a case there (it reports it).
 
 - `TextMesh.font_size` is capped at 127: sizes go through `pixel_size` (`Hud._set_letters`, font 100 px).
+  Write the final size once: every new value builds the text again at once (setting a size, then scaling it, cost every
+  song start about 90 ms on the Pico, 2026-12-24).
 - The panels are placed from the player's real eye (the headset's place at a song's start, `BeepSaber_Game._eye`):
   `HUD_DISTANCE` (5.8 m) from it at `HUD_YAW` (19°) and `HUD_PITCH`, turned further out to clear the outer lane on
   the Wide modifiers, facing it and grown by `HUD_DISTANCE / HUD_LAID_OUT_DISTANCE` so the lines keep their size in

@@ -138,6 +138,10 @@ note_max_value={
 "type": "float",
 "value": 1.0
 }
+note_softly_lit={
+"type": "bool",
+"value": true
+}
 left_saber={
 "type": "vec3",
 "value": Vector3(-0.5, 0, 0)
@@ -189,6 +193,22 @@ fog_dither_on={
 result_air={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
+}
+result_air_most={
+"type": "float",
+"value": 1.0
+}
+lane_air={
+"type": "vec4",
+"value": Vector4(0, -1, 0, 0)
+}
+vapour_on={
+"type": "float",
+"value": 1.0
+}
+vapour_noise={
+"type": "sampler2D",
+"value": "res://game/env/vapour_noise.tres"
 }
 mr_portal_count={
 "type": "int",

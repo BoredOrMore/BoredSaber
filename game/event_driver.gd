@@ -11,6 +11,38 @@ const HAZE_LIGHT_WEIGHT := 0.08
 ## How far the air's colour leans to grey of the same brightness: haze reveals light, it doesn't paint the scene
 ## (AGENTS.md "Light", rule 6). Untuned.
 const HAZE_NEUTRAL := 0.5
+## the lights' colour the scenery takes on (env_light) has all of its hue from this brightness up and none at 0: a weak blue
+## on the warm grey rails and blocks read as green (stage review, 2026-12-24). Untuned.
+const SPILL_HUE_FROM := 0.6
+## In a song the air is an area of light, coloured as Beat Saber's (owner, 2026-12-23): each stage's air with every light
+## group lit (lower where it falls on a wide floor, which would outshine the stage: Neon Grid's plain, Pulse Void's dish,
+## and Monolith's cloud sea, kept no brighter than the owner's pick of 2026-11-01). Untuned.
+const AIR_LIGHT: Dictionary[String, float] = {
+	"classic": 0.45,
+	"neon_grid": 0.3,
+	"night_city": 0.8,
+	"pulse_void": 0.35,
+	"metal_factory": 0.4,
+	"henge": 0.8,
+	"monolith": 0.3,
+}
+## how many lit groups fill it to about two thirds (songs light about 3 of the 5 at once, median of 211 top BeatSaver
+## maps, and overshoot on flashes: the air stays level through both), and how far it leans to grey. Untuned.
+const AIR_FILL := 1.5
+const AIR_NEUTRAL := 0.1
+## How much of the air's light is gone right where the lane runs (owner, 2026-12-23: notes must stand out, without a dark
+## sheet behind them; fog_light.gdshaderinc lane_air): the air is lit from the sides. In Monolith it is the clouds' light
+## that goes (owner, 2026-12-25). None in the menus and mixed reality; it comes and goes over LANE_AIR_SECONDS. Untuned.
+const LANE_AIR: Dictionary[String, float] = {
+	"classic": 0.9,
+	"neon_grid": 0.9,
+	"night_city": 0.9,
+	"pulse_void": 0.9,
+	"metal_factory": 0.9,
+	"henge": 0.8,
+	"monolith": 0.8,
+}
+const LANE_AIR_SECONDS := 1.0
 ## A combo milestone (ComboHud) brightens the air for a moment: the haze jumps by this part of itself and fades
 ## out over COMBO_PULSE_SECONDS. Below the map's own flashes (FLASH_BOOST), so it reads as a bonus, not an event. Untuned.
 const COMBO_PULSE := 0.8
@@ -49,12 +81,17 @@ const HOUSE_COLOR := Color(0.62, 0.64, 0.68)
 ## (the sky most) and near things keep their own colour. A fail kills the stage lights and brings the danger colour in
 ## at FAIL_HAZE_LEVEL (about half way at 20 m); a clear warms the air (CLEAR_WARM at CLEAR_HAZE_LEVEL) and bursts
 ## CLEAR_SPARKS sparks in the note colours and white over the stage, once. Fades in over RESULT_FADE_IN_SECONDS (never a
-## flash, WCAG 2.3.1), holds RESULT_HOLD_SECONDS (owner: about 4 s), eases back over RESULT_FADE_OUT_SECONDS. Untuned.
+## flash, WCAG 2.3.1), holds RESULT_HOLD_SECONDS (owner: about 4 s), eases back over RESULT_FADE_OUT_SECONDS. A clear's
+## air is no darker than a fail's and leans to the house light (CLEAR_HOUSE_MIX), or it read as a power cut on every stage
+## (stage review, 2026-12-24); the scenery goes at most
+## CLEAR_AIR_MOST of the way into it, so the stage shows; a fail's goes all the way, as the owner picked. Untuned.
 const FAIL_HAZE_LEVEL := 0.35
 const FAIL_AIR_DENSITY := 0.035
 const CLEAR_WARM := Color(1.0, 0.78, 0.5)
-const CLEAR_HAZE_LEVEL := 0.15
+const CLEAR_HOUSE_MIX := 0.4
+const CLEAR_HAZE_LEVEL := 0.25
 const CLEAR_AIR_DENSITY := 0.02
+const CLEAR_AIR_MOST := 0.6
 const RESULT_FADE_IN_SECONDS := 1.0
 const RESULT_HOLD_SECONDS := 4.0
 const RESULT_FADE_OUT_SECONDS := 3.0
@@ -151,6 +188,8 @@ var _mistake_dip := 0.0
 ## the result's air colour and thickness (result_air) and seconds since result_mood (-1: none)
 var _result_color := Color.BLACK
 var _result_density := 0.0
+## how far into that air the scenery goes at most (CLEAR_AIR_MOST)
+var _result_most := 1.0
 var _result_time := -1.0
 const MISTAKE_DIP := 0.5
 const MISTAKE_DIP_SECONDS := 0.6
@@ -182,6 +221,35 @@ const INTENSITY_RISE_SECONDS := 1.0
 const INTENSITY_FALL_SECONDS := 3.0
 ## the song's beat now, set by the Playing state; the curve and the smoothed intensity
 var show_beat := 0.0
+## The song's drops, whether one is on at each step of _intensity_curve (SongDrops.find), and whether one is on now.
+## A drop comes when the song's sound steps up (time_drops), not when the light events of the last seconds add up to
+## it; the show then jumps to full intensity over DROP_RISE_SECONDS, while the build-up before keeps its timing. Untuned.
+const DROP_RISE_SECONDS := 0.25
+var _drops := PackedByteArray()
+var _drop := false
+## The show saves one thing for a song's second drop on (ENCORE_FROM), a different one on each stage, so a drop that comes
+## back isn't the first one again (stage review, 2026-12-24; owner, 2026-12-25): Classic's and Pulse Void's beams open as a
+## mirrored fan (ENCORE_FANS), light runs down Neon Grid's floor from the sun, up Night City's towers, down Metal
+## Factory's windows and out over Monolith's clouds, and Henge's horizon stands high. It eases in and out over ENCORE_SECONDS; what
+## runs takes a whole number of bars, at least ENCORE_PASS_SECONDS (ENCORE_GROUND_SECONDS over the ground, slow enough not to feel like moving), so
+## it never pulses near 3 a second. Untuned.
+const ENCORE_FROM := 2
+const ENCORE_SECONDS := 1.5
+const ENCORE_PASS_SECONDS := 2.0
+const ENCORE_GROUND_SECONDS := 4.0
+## how far the band of light goes over Monolith's clouds from the slab's foot: past the player (metres)
+const ENCORE_CLOUD_REACH := 650.0
+## how far up Night City's towers it goes (degrees over the horizon): what a player looking at the notes sees
+const ENCORE_TOWER_TOP := 45.0
+## how far ahead the light on Neon Grid's floor starts (metres)
+const ENCORE_GRID_FROM := 60.0
+var _encore := 0.0
+var _encore_drop := false
+## the song the show plays, the song decoded last with its jumps (SongDrops.jumps), and the workers still decoding
+var _drops_stream: AudioStream
+var _jumps_stream: AudioStream
+var _song_jumps := PackedFloat32Array()
+var _drop_tasks := {}
 ## The track turns with the notes on 90/360 maps (owner, 2026-10-29; no lane floor there now, only the HUD and the
 ## turn cue turn): the deck (TrackDeck.turn), the edge
 ## light strips with the map's left and right lights in them (TrackTurn) turn about the player's standing point to where the map's lanes point now (Map.track_rotation), easing in
@@ -239,8 +307,8 @@ var _sweep_phase := 0.0
 var _sweep_rest := {}
 ## the highest the smoothed intensity has been this song: what the crew has built so far (it never comes down)
 var _built := 0.0
-## whether the square bars were last left lowered with Classic's frames
-var _bars_lowered := false
+## whether the moving heads were last left hidden with Classic's hoisted scaffolds
+var _heads_hoisted := false
 
 @onready var ring_holder := $Level/rings as Node3D
 @onready var diagonal_lasers_holder := $Level/DiagonalLasers as Node3D
@@ -263,6 +331,7 @@ var _bars_lowered := false
 
 @onready var sphere_material := ($Level/Sphere as MeshInstance3D).material_override as ShaderMaterial
 @onready var classic_sky_material := sphere_material
+@onready var neon_floor_material := ($Level/NeonGrid/GridFloor as MeshInstance3D).material_override as ShaderMaterial
 @onready var neon_grid := $Level/NeonGrid as Node3D
 @onready var pulse_void := $Level/PulseVoid as PulseVoid
 @onready var diagonal_lasers_material := ($Level/DiagonalLasers/laser1/Bar7 as MeshInstance3D).material_override as ShaderMaterial
@@ -340,8 +409,7 @@ func _ready() -> void:
 				(sphere_material.get_shader_parameter(shader_param) as float) * 2.2
 			)
 	# Neon Grid's terrain stays flat under the arches' footings
-	(($Level/NeonGrid/GridFloor as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter(
-			&"flat_spots", NeonGridRig.ground_spots())
+	neon_floor_material.set_shader_parameter(&"flat_spots", NeonGridRig.ground_spots())
 	# set_environment skips the current environment, and it starts as "classic": apply that one in full (its rig's
 	# lights placed, the old rings left out) as the stage capture does
 	var start := environment
@@ -390,6 +458,8 @@ static func map_environment(map: MapInfo) -> String:
 func set_environment(id: String) -> void:
 	if id == environment:
 		return
+	_encore = 0.0
+	_show_encore()
 	environment = id
 	if SKY_SHADERS.has(id) and not _sky_materials.has(id):
 		var material := ShaderMaterial.new()
@@ -406,6 +476,9 @@ func set_environment(id: String) -> void:
 				sky.set_shader_parameter(param, value)
 	sphere_material = sky
 	($Level/Sphere as MeshInstance3D).material_override = sky
+	var sun: Variant = sky.get_shader_parameter(&"bg_4_tint")
+	_sun_goal = sun if sun != null else Color.BLACK
+	_sun_tint = _sun_goal
 	# the old Classic's rotating rings are retired (its new tunnel's ribs took their place, 2026-10-27)
 	rings_enabled = false
 	_apply_stinger_room(id)
@@ -428,24 +501,49 @@ func _apply_stinger_room(id: String) -> void:
 			target.set(property, room[effect][property])
 
 ## Build-up sweep (owner, 2026-10-28, after Beat Saber's beams rushing over the player before a drop, PC version
-## recording): in the BUILD_UP_SECONDS before the show reaches its drop (the intensity curve passing STRIP_DROP), the
-## moving heads turn from their own aim toward a point SWEEP_TARGET over the player's head and pan side to side,
-## SWEEP_HALF_WIDTH either way, faster as the drop nears (SWEEP_PERIOD_START to SWEEP_PERIOD_END seconds a sweep). Each
+## recording): in the BUILD_UP_SECONDS before the show reaches its drop (SongDrops), the
+## moving heads turn from their own aim toward a point over the player's head (SWEEPS) and pan side to side,
+## a set width either way, faster as the drop nears (SWEEP_PERIOD_START to SWEEP_PERIOD_END seconds a sweep). Each
 ## head pans on its own phase (SWEEP_PHASE_STEP), on a sine, so it eases at both ends like a machine; the beams keep
 ## their colour and events (no extra flashes). The heads turn back over SWEEP_EASE_SECONDS once the drop hits or the
 ## build-up ends. Over the head, not into the note corridor: the heads stand 20 m up (Classic) and the beams come down
-## to SWEEP_TARGET's height. Only on SWEEP_STAGES so far: on Night City the heads on the low roofs stand close, and
-## their beams crossed the view thick and bright (stage_capture --build-up 0.7, 2026-10-28). Untuned.
-const SWEEP_STAGES: Array[String] = ["classic"]
+## to the target's height. Every stage with beams has its own sweep in SWEEPS (stage review, 2026-12-24): the point the
+## heads turn toward, how far they pan either way, and the lowest head that sweeps. On Night City the heads on the low
+## roofs stand close and their beams crossed the view thick and bright (stage_capture --build-up 0.7, 2026-10-28), so only
+## the wall-platform heads high up sweep there. Metal Factory has no beams (its vents carry them). Untuned.
+const SWEEPS: Dictionary[String, Dictionary] = {
+	"classic": {"target": Vector3(0.0, 4.0, 1.0), "half_width": 6.0, "min_height": -INF},
+	"neon_grid": {"target": Vector3(0.0, 250.0, -400.0), "half_width": 60.0, "min_height": -INF},
+	"night_city": {"target": Vector3(0.0, 110.0, -60.0), "half_width": 20.0, "min_height": 15.0},
+	"pulse_void": {"target": Vector3(0.0, 30.0, -20.0), "half_width": 12.0, "min_height": -INF},
+	"henge": {"target": Vector3(0.0, 250.0, Constants.PLAYER_Z), "half_width": 40.0, "min_height": -INF},
+	"monolith": {"target": Vector3(0.0, 250.0, -350.0), "half_width": 60.0, "min_height": -INF},
+}
+## Where the heads turn on a song's second drop on (_encore), the stages whose beams answer it: a mirrored fan from the
+## nearest head to the farthest, degrees off straight up, away from the track on both sides.
+const ENCORE_FANS: Dictionary[String, Vector2] = {
+	"classic": Vector2(20.0, 65.0),
+	"pulse_void": Vector2(25.0, 60.0),
+}
 const BUILD_UP_SECONDS := 8.0
-const SWEEP_TARGET := Vector3(0.0, 4.0, 1.0)
-const SWEEP_HALF_WIDTH := 6.0
 const SWEEP_PERIOD_START := 4.0
 const SWEEP_PERIOD_END := 1.5
 const SWEEP_PHASE_STEP := 0.13
 const SWEEP_EASE_SECONDS := 1.5
+## The stage saves its light for a drop (stage review, 2026-12-24): over the run-up the wide areas (the air, the washes on
+## the structure, Classic's rooms, Night City's windows) sink to HOLD_LEVEL of their light, over HOLD_SECONDS; for the last
+## HUSH_SECONDS they and the stage's own strips and signs go dark, in HUSH_FALL_SECONDS; the drop brings all of it back in
+## HUSH_RISE_SECONDS. One dark a drop, so it is far from a flash rate (WCAG 2.3.1). The map's own beams and the lane's edges
+## stay the map's, and Neon Grid's sun never goes out. Untuned.
+const HOLD_LEVEL := 0.5
+const HOLD_SECONDS := 3.0
+const HUSH_SECONDS := 0.4
+const HUSH_FALL_SECONDS := 0.12
+const HUSH_RISE_SECONDS := 0.25
+var _hold := 1.0
+var _hush := 1.0
 ## The arches' strips climb with the show (owner, 2026-10-26): a strip segment is lit once the show has built up to its
-## height on the arch (as Night City's windows, _built), at least STRIP_MIN; on the drop (show intensity over STRIP_DROP)
+## height on the arch (as Night City's windows, _built), at least STRIP_MIN; on the drop (_drop; the intensity passing STRIP_DROP tells there is one)
 ## all of arch B lights; when the square bars' light is off they keep STRIP_QUIET of their last colour (dim, never
 ## dark). They carry the square bars' light group (NeonGridRig's strips; the bars are left out there). Untuned.
 const STRIP_MIN := 0.25
@@ -453,35 +551,143 @@ const STRIP_DROP := 0.85
 const STRIP_QUIET := 0.15
 const MENU_STRIPS := 0.5
 var _strip_last := Color.BLACK
+var _halo_color := Color.BLACK
 ## Classic's rib strips: how far from the far end they are lit, out of the song's drops, and how fast that runs
 const RIB_QUIET := 0.2
 const RIB_SWEEP_SECONDS := 1.2
 const RIB_FADE_SECONDS := 4.0
+## Classic's light rooms fill much of the view, so their light glides to the square bars' instead of jumping: over this
+## time a light blinking 3 times a second moves them by about a quarter of its swing, and the fog is dim and the
+## lamps narrow, so it stays short of a flash (WCAG 2.3.1: a change of a tenth of full white or more, over a quarter of the central view).
+## Halved with ROOM_SWAP_AT raised (owner, 2026-12-25): a new colour was at nine tenths only after 1.3 s, when many songs
+## had already changed it again; now after 0.6 s. Untuned.
+const ROOM_EASE_SECONDS := 0.3
+## Faster when the map turns every light off, so the dark before a drop reads as dark. Untuned.
+const ROOM_DARK_SECONDS := 0.15
+## To another hue they dip at that pace to this part of the new light, take its hue there and rise: eased straight across,
+## red to blue passes through purple. Hues whose directions agree by less than ROOM_SAME_HUE are another hue. Untuned.
+const ROOM_SWAP_AT := 0.5
+const ROOM_SAME_HUE := 0.9
+## how much brighter than the menus' dim house light the rooms are there, so the tunnel shows (untuned)
+const ROOM_MENU_GAIN := 2.5
+var _room_color := Color.BLACK
+## what the lights add to the air
+var _air_color := Color.BLACK
+## how much of it is gone where the lane runs now (LANE_AIR)
+var _lane_air := 0.0
 var _rib_sweep := 0.0
 
 ## the canyon's windows: how many the menu shows lit and how bright, and how bright they stay in a song's quiet parts
 const MENU_WINDOWS := 0.35
 const WINDOWS_QUIET := 0.4
+## In a song the canyon's windows take the live light of a group each (left the diagonal lasers, right the right waving
+## ones), eased, and keep WINDOWS_FLOOR of its last colour while it is off: on the notes' colours they hid the notes
+## (stage review, 2026-12-24). Untuned.
+const WINDOWS_FLOOR := 0.15
+var _window_last: Array[Color] = [Color.BLACK, Color.BLACK]
+var _windows: Array[Color] = [Color.BLACK, Color.BLACK]
+
+## The light of the windows on side `side` (0 left, 1 right) now, from light group `type` (see WINDOWS_FLOOR).
+func _window_light(side: int, type: int, delta: float) -> Color:
+	var color := _current_color(type)
+	if color.get_luminance() > 0.01:
+		_window_last[side] = color
+	else:
+		var last := _window_last[side] if _window_last[side].get_luminance() > 0.01 else (left_color if side == 0 else right_color)
+		color = last * WINDOWS_FLOOR
+	_windows[side] = _glide(_windows[side], color, delta)
+	return _windows[side] * (_hold * _hush)
+
+## Night City's show (stage review, 2026-12-24). Over the run-up to a drop the far towers light floor by floor up to
+## CITY_CLIMB_TOP degrees, while the signs and the beams wait at CITY_WAIT of their light; the drop brings everything at once
+## (CITY_DROP_SECONDS). From the drop on the nearest roof's beam, the brightest, swings slowly outward and back
+## (CITY_SWING radians, one way in CITY_SWING_SECONDS). The signs light at once, fade over CITY_SIGN_FADE_SECONDS and keep
+## CITY_SIGN_REST of their last light in the quiet. Untuned.
+const CITY_CLIMB_TOP := 45.0
+const CITY_WAIT := 0.4
+const CITY_IN_SECONDS := 1.0
+const CITY_DROP_SECONDS := 0.25
+const CITY_SWING := 0.6
+const CITY_SWING_SECONDS := 6.0
+const CITY_SIGN_FADE_SECONDS := 0.3
+const CITY_SIGN_REST := 0.1
+var _city_build := 0.0
+var _city_swing := 0.0
+var _city_swing_phase := 0.0
+var _city_sign := Color.BLACK
+var _city_sign_last := Color.BLACK
+
+## Moves Night City's show on by `delta` seconds.
+func _update_city(delta: float) -> void:
+	var near := 0.0 if menu_focus or _drop else build_up(_drops, show_beat, _show_bpm)
+	_city_build = move_toward(_city_build, 1.0 if near > 0.0 else 0.0, delta / (CITY_IN_SECONDS if near > 0.0 else CITY_DROP_SECONDS))
+	if near > 0.0:
+		sphere_material.set_shader_parameter(&"window_climb", Vector2(near * CITY_CLIMB_TOP, _city_build))
+	elif sphere_material.get_shader_parameter(&"window_climb") != Vector2.ZERO:
+		sphere_material.set_shader_parameter(&"window_climb", Vector2(CITY_CLIMB_TOP, _city_build) if _city_build > 0.0 else Vector2.ZERO)
+	var level := lerpf(1.0, CITY_WAIT, _city_build)
+	_rig.dim_beams(level)
+	# the signs burn in the square bars' light
+	var bars: Color = square_lasers_material.get_shader_parameter(&"light_color")
+	_city_sign_last = LightRig.hold_light(_city_sign_last, bars)
+	var goal := bars if bars.get_luminance() > _city_sign_last.get_luminance() * CITY_SIGN_REST else _city_sign_last * CITY_SIGN_REST
+	_city_sign = goal if goal.get_luminance() >= _city_sign.get_luminance() else _city_sign.lerp(goal, 1.0 - exp(-delta * 3.0 / CITY_SIGN_FADE_SECONDS))
+	if night_city_rig.sign_material:
+		night_city_rig.sign_material.set_shader_parameter(&"light_color", _city_sign * (level * _hush))
+	_city_swing = move_toward(_city_swing, 1.0 if _drop else 0.0, delta / CITY_IN_SECONDS)
+	if _city_swing <= 0.0:
+		_city_swing_phase = 0.0
+		return
+	_city_swing_phase += delta / CITY_SWING_SECONDS
+	var out := (0.5 - 0.5 * cos(PI * _city_swing_phase)) * smoothstep(0.0, 1.0, _city_swing) * CITY_SWING
+	LightRig.aim(diagonal_lasers[diagonal_lasers.size() >> 1], LightRig.roof_beam_spot(0),
+			LightRig.ROOF_BEAM_LEAN.rotated(Vector3.BACK, out * NightCityRig.WALL_SIDE))
+
+## The strips' show (stage review, 2026-12-24): over the run-up to a drop they climb again from the footings (in from the
+## rim) to STRIP_CLIMB of the way, however far the show had lit them; the drop then runs along them in STRIP_RUN_SECONDS,
+## from the far arch to the near one (in from the rim). In Neon Grid a band of full light runs the same way once a bar
+## (STRIP_BAR beats) while the drop lasts. Pulse Void's keep STRIP_HIT_REST while the map has them off, as its fast hits
+## are on them. Untuned.
+const STRIP_CLIMB: Dictionary[String, float] = {"neon_grid": 0.7, "pulse_void": 0.3}
+const STRIP_RUN_SECONDS: Dictionary[String, float] = {"neon_grid": 0.8, "pulse_void": 0.5}
+const STRIP_LEVEL_SECONDS := 0.5
+const STRIP_BAR := 4.0
+const STRIP_HIT_REST := 0.5
+var _strip_level := STRIP_MIN
+var _strip_drop := 0.0
+
+## Moves the strips' show on by `delta` seconds.
+func _run_strips(delta: float) -> void:
+	_strip_drop = move_toward(_strip_drop, 1.0, delta / float(STRIP_RUN_SECONDS[environment])) if _drop else 0.0
+	var goal := maxf(STRIP_MIN, _built)
+	var near := 0.0 if menu_focus or _drop else build_up(_drops, show_beat, _show_bpm)
+	if near > 0.0:
+		goal = lerpf(STRIP_MIN, STRIP_CLIMB[environment], near)
+	elif _drop and _strip_drop < 1.0:
+		# the run does the lighting
+		goal = _strip_level
+	_strip_level = move_toward(_strip_level, goal, delta / STRIP_LEVEL_SECONDS)
+
 ## Neon Grid's arch strips and Pulse Void's dish seams: how far up (in from the rim) they are lit (how far the show has
 ## built, all of arch B or the whole dish on the drop) and their light, never dark.
 func _update_strips(material: ShaderMaterial) -> void:
-	material.set_shader_parameter(&"level", MENU_STRIPS if menu_focus else maxf(STRIP_MIN, _built))
-	material.set_shader_parameter(&"drop", 1.0 if not menu_focus and _intensity > STRIP_DROP else 0.0)
+	material.set_shader_parameter(&"level", MENU_STRIPS if menu_focus else _strip_level)
+	material.set_shader_parameter(&"drop", _strip_drop)
 	var color: Color = square_lasers_material.get_shader_parameter(&"light_color")
 	if color.get_luminance() > 0.01:
 		_strip_last = color
 	else:
 		var last := _strip_last if _strip_last.get_luminance() > 0.01 else left_color
-		color = Color(last.r * STRIP_QUIET, last.g * STRIP_QUIET, last.b * STRIP_QUIET)
-	material.set_shader_parameter(&"light_color", color)
+		color = last * (STRIP_HIT_REST if environment == "pulse_void" and not menu_focus else STRIP_QUIET)
+	material.set_shader_parameter(&"light_color", color * _hush)
 
-## Classic's rib strips, the tunnel's test lights: in the square bars' light, never dark (as Neon Grid's strips); a few
-## far ribs lit through the song, and on the drop they run from far to near (RIB_SWEEP_SECONDS), back on a lull.
+## Classic's light rooms and rib strips, the tunnel's test lights: in the square bars' light, never dark (as Neon Grid's
+## strips); a few far ribs lit through the song, and on the drop they run from far to near (RIB_SWEEP_SECONDS), back on a lull. The
+## rooms go dark for the result moment, whose air has its own colour.
 func _update_rib_strips(delta: float) -> void:
 	var material := classic_rig.rib_strip_material
-	var drop := not menu_focus and _intensity > STRIP_DROP
 	var rest := MENU_STRIPS if menu_focus else RIB_QUIET
-	_rib_sweep = move_toward(_rib_sweep, 1.0 if drop else rest, delta / (RIB_SWEEP_SECONDS if drop else RIB_FADE_SECONDS))
+	_rib_sweep = move_toward(_rib_sweep, 1.0 if _drop else rest, delta / (RIB_SWEEP_SECONDS if _drop else RIB_FADE_SECONDS))
 	material.set_shader_parameter(&"level", _rib_sweep)
 	var color: Color = square_lasers_material.get_shader_parameter(&"light_color")
 	if color.get_luminance() > 0.01:
@@ -489,7 +695,62 @@ func _update_rib_strips(delta: float) -> void:
 	else:
 		var last := _strip_last if _strip_last.get_luminance() > 0.01 else left_color
 		color = Color(last.r * STRIP_QUIET, last.g * STRIP_QUIET, last.b * STRIP_QUIET)
-	material.set_shader_parameter(&"light_color", color)
+	material.set_shader_parameter(&"light_color", color * _hush)
+	classic_rig.rib_halo_material.set_shader_parameter(&"level", _rib_sweep)
+	_light_halo(classic_rig.rib_halo_material, material, delta)
+	var gain := ROOM_MENU_GAIN if menu_focus else 1.0
+	_room_color = _glide(_room_color, color * gain * (1.0 - _result_weight()), delta)
+	classic_rig.set_room_light(_room_color * (_hold * _hush))
+
+## Gives the air's glow round the strips (StripHalo.gdshader) their `strips` material's light, gliding, as it covers wide areas.
+func _light_halo(halo: ShaderMaterial, strips: ShaderMaterial, delta: float) -> void:
+	_halo_color = _glide(_halo_color, (strips.get_shader_parameter(&"light_color") as Color) * (1.0 - _result_weight()), delta)
+	halo.set_shader_parameter(&"light_color", _halo_color)
+
+## The light of the air or Classic's rooms a frame on from `now`, on its way to `to` without a jump or a mixed hue.
+func _glide(now: Color, to: Color, delta: float) -> Color:
+	var from := Vector3(now.r, now.g, now.b)
+	var goal := Vector3(to.r, to.g, to.b)
+	if from.length() > 0.001 and goal.length() > 0.001 and from.normalized().dot(goal.normalized()) < ROOM_SAME_HUE:
+		if from.length() > goal.length() * ROOM_SWAP_AT:
+			return now.lerp(Color.BLACK, 1.0 - exp(-delta / ROOM_DARK_SECONDS))
+		now = to * (from.length() / goal.length())
+	var dark := true
+	for color in _group_lights():
+		dark = dark and color.get_luminance() < 0.01
+	return now.lerp(to, 1.0 - exp(-delta / (ROOM_DARK_SECONDS if dark else ROOM_EASE_SECONDS)))
+
+## Per light group, its light as the scenery it washes shows it now (_wash).
+var _washes: Array[Color] = [Color.BLACK, Color.BLACK, Color.BLACK, Color.BLACK, Color.BLACK]
+
+## A light group's light for the wide areas it washes where its beams are too far off to be seen (Neon Grid's arches,
+## Pulse Void's dish, Henge's slabs and gaps, Monolith's face): eased, as a large area must never flash, and out for the result moment.
+func _wash(type: int, delta: float) -> Color:
+	var color := _current_color(type) if type != EventInfo.TYPE_FLOOR_LIGHTS or _track_lit() else Color.BLACK
+	_washes[type] = _glide(_washes[type], color * (1.0 - _result_weight()), delta)
+	return _washes[type] * (_hold * _hush)
+
+## The light of each of the map's groups now (black when off), the square bars' (Classic's rooms) first.
+func _group_lights() -> Array[Color]:
+	var lights: Array[Color] = []
+	for m: ShaderMaterial in [square_lasers_material, diagonal_lasers_material, left_waving_lasers_material, right_waving_lasers_material]:
+		lights.append(m.get_shader_parameter(&"light_color"))
+	if track_lights_holder.visible and _track_lit():
+		lights.append(floor_material.albedo_color)
+	return lights
+
+## What the lit groups add to the air in a song: their brightness together, in one hue, that of the first lit group (the
+## square bars', the stage's built-in strips and lamps, before the lasers). Both note colours together, lit a quarter of the time in 211 top BeatSaver maps,
+## would mix to a purple that means nothing.
+func _one_hue_air(lights: Array[Color]) -> Color:
+	var amount := 0.0
+	var hue := Color.BLACK
+	for color in lights:
+		var peak := maxf(color.r, maxf(color.g, color.b))
+		if peak > 0.01 and hue == Color.BLACK:
+			hue = Color(color.r / peak, color.g / peak, color.b / peak)
+		amount += peak
+	return hue * AIR_LIGHT[environment] * (1.0 - exp(-amount / AIR_FILL))
 
 ## Shows the environment's own scenery (Neon Grid's floor, Pulse Void's rings, the smoke) except in mixed reality,
 ## where opaque scenery would cover the player's room: there only the track, notes and the track's light strips are drawn
@@ -536,6 +797,7 @@ func set_background() -> void:
 	track_lights_material.set_shader_parameter(&"fade_z", track_deck.fade_z())
 	track_lights_material.set_shader_parameter(&"min_pixels", TrackDeck.STRIP_MIN_PIXELS)
 	track_lights_material.set_shader_parameter(&"top_white", TrackDeck.STRIP_TOP_WHITE)
+	track_lights_material.set_shader_parameter(&"far_dim", TrackDeck.STRIP_FAR_DIM)
 	for strip: MeshInstance3D in [track_lights_left, track_lights_right]:
 		# none ahead of the round platform: its ring carries the track lights
 		strip.visible = not track_deck.is_round()
@@ -614,10 +876,13 @@ func _process(delta: float) -> void:
 			delta / (COMBO_RISE_SECONDS if _combo_target > _combo_level else COMBO_FALL_SECONDS))
 	if menu_focus:
 		_breathe(delta)
+	left_laser_anim_player.speed_scale = move_toward(left_laser_anim_player.speed_scale, _laser_speeds[0], LASER_SPEED_EASE * delta)
+	right_laser_anim_player.speed_scale = move_toward(right_laser_anim_player.speed_scale, _laser_speeds[1], LASER_SPEED_EASE * delta)
 	_since_event += delta
 	var quiet := not menu_focus and Settings.atmosphere == "Eerie" and _since_event > QUIET_AFTER_SECONDS
 	_quiet = move_toward(_quiet, 1.0 if quiet else 0.0, delta / (QUIET_FADE_SECONDS if quiet else QUIET_RISE_SECONDS))
-	_update_haze()
+	_update_haze(delta)
+	_update_lane_air(delta)
 	_turn_track(delta)
 	if track_deck.visible:
 		track_deck.deck_material.set_shader_parameter(&"light_color", floor_material.albedo_color)
@@ -626,25 +891,43 @@ func _process(delta: float) -> void:
 	if monolith_rig.visible:
 		_update_monolith(delta)
 	if environment == "metal_factory":
-		metal_factory_rig.set_vent_colors(diagonal_lasers_material.get_shader_parameter(&"light_color"),
-				left_waving_lasers_material.get_shader_parameter(&"light_color"),
-				right_waving_lasers_material.get_shader_parameter(&"light_color"))
+		metal_factory_rig.set_vent_colors(_hushed(diagonal_lasers_material), _hushed(left_waving_lasers_material),
+				_hushed(right_waving_lasers_material))
 	_update_show(delta)
 	_update_sweep(delta)
 	if environment == "night_city":
 		# the canyon's windows: the rooms the show has built light up (the menu shows a few), dimmer in quiet parts
 		var level := MENU_WINDOWS if menu_focus else _built
 		var glow := MENU_WINDOWS if menu_focus else lerpf(WINDOWS_QUIET, 1.0, _intensity)
-		night_city_rig.set_windows(left_color, right_color, level, glow)
-		# the billboards burn in the square bars' light
-		if night_city_rig.billboard_material:
-			night_city_rig.billboard_material.set_shader_parameter(&"light_color",
-				square_lasers_material.get_shader_parameter(&"light_color"))
+		if menu_focus:
+			night_city_rig.set_windows(left_color, right_color, level, glow)
+		else:
+			night_city_rig.set_windows(_window_light(0, EventInfo.TYPE_DIAGONAL_LASERS, delta),
+				_window_light(1, EventInfo.TYPE_RIGHT_WAVING_LASERS, delta), level, glow)
+		# the street under the clouds in the floor lights'
+		night_city_rig.set_street_light(_wash(EventInfo.TYPE_FLOOR_LIGHTS, delta))
+		_update_city(delta)
 	if environment == "neon_grid" and neon_grid_rig.strip_material:
-		_update_strips(neon_grid_rig.strip_material)
+		_run_strips(delta)
+		var run := Vector2(fposmod(show_beat / STRIP_BAR, 1.0), _strip_drop)
+		for material: ShaderMaterial in [neon_grid_rig.strip_material, neon_grid_rig.flood_material, neon_grid_rig.halo_material]:
+			_update_strips(material)
+			material.set_shader_parameter(&"run", run)
+		_light_halo(neon_grid_rig.halo_material, neon_grid_rig.strip_material, delta)
+		_update_glides(delta)
+		neon_grid_rig.flood_material.set_shader_parameter(&"footing_light", _wash(EventInfo.TYPE_DIAGONAL_LASERS, delta))
+		neon_grid_rig.flood_material.set_shader_parameter(&"crane_light", _wash(EventInfo.TYPE_RIGHT_WAVING_LASERS, delta))
 	if environment == "pulse_void" and pulse_void.seam_material:
+		_run_strips(delta)
 		_update_strips(pulse_void.seam_material)
-		pulse_void.drop_beam.visible = not menu_focus and _intensity > STRIP_DROP
+		_update_strips(pulse_void.panel_material)
+		_update_glides(delta)
+		pulse_void.panel_material.set_shader_parameter(&"beacon_left", _wash(EventInfo.TYPE_LEFT_WAVING_LASERS, delta))
+		pulse_void.panel_material.set_shader_parameter(&"beacon_right", _wash(EventInfo.TYPE_RIGHT_WAVING_LASERS, delta))
+		pulse_void.drop_beam.visible = _drop
+		pulse_void.beam_material.set_shader_parameter(&"light_color", pulse_void.seam_material.get_shader_parameter(&"light_color"))
+		sphere_material.set_shader_parameter(&"core_light", _wash(EventInfo.TYPE_FLOOR_LIGHTS, delta))
+		sphere_material.set_shader_parameter(&"halo_light", _wash(EventInfo.TYPE_DIAGONAL_LASERS, delta))
 	if environment == "classic" and classic_rig.rib_strip_material:
 		_update_rib_strips(delta)
 	_follow_frames()
@@ -659,34 +942,52 @@ func _process(delta: float) -> void:
 		if environment == "metal_factory":
 			metal_factory_rig.spin_rings(delta, -ring_rot_speed if ring_rot_inv_dir else ring_rot_speed)
 
+## Thins the air's light out where the lane runs now, in a song.
+func _update_lane_air(delta: float) -> void:
+	var goal: float = 0.0 if menu_focus or Settings.mixed_reality else LANE_AIR.get(environment, 0.0)
+	_lane_air = move_toward(_lane_air, goal, delta / LANE_AIR_SECONDS)
+	var ahead := -TrackDeck.turned(track_angle).basis.z
+	RenderingServer.global_shader_parameter_set(&"lane_air", Vector4(ahead.x, ahead.z, _lane_air, 0.0))
+
 ## Tints the shared haze with the light groups that are on, so a flash lights up the air around the track.
-func _update_haze() -> void:
+## In a song the air glides to its light like Classic's rooms, since it fills the view.
+func _update_haze(delta: float) -> void:
 	var haze := HAZE_BASE
 	# the lights' own colour, which the scenery takes on (env_light, EnvSolid.gdshader)
 	var light := Color.BLACK
-	for m: ShaderMaterial in [diagonal_lasers_material, square_lasers_material, left_waving_lasers_material, right_waving_lasers_material]:
-		light += m.get_shader_parameter(&"light_color") as Color
-	if track_lights_holder.visible:
-		light += floor_material.albedo_color
-	haze += light * HAZE_LIGHT_WEIGHT
+	var lights := _group_lights()
+	for color in lights:
+		light += color
+	var eerie := Settings.atmosphere == "Eerie"
+	var coloured := not menu_focus and not eerie and not Settings.mixed_reality
+	if coloured:
+		_air_color = _glide(_air_color, _one_hue_air(lights), delta)
+	else:
+		_air_color = light * HAZE_LIGHT_WEIGHT
+	haze += _air_color
 	var pulse := _combo_pulse * _combo_pulse
 	var level := (1.0 + COMBO_HAZE_BOOST * _combo_level + COMBO_PULSE * pulse) * (1.0 - MISTAKE_DIP * _mistake_dip) \
-			* (1.0 - QUIET_DIM * _quiet)
+			* (1.0 - QUIET_DIM * _quiet) * _hold * _hush
 	haze *= level
 	light *= level
-	var eerie := Settings.atmosphere == "Eerie"
 	if eerie:
 		haze *= EERIE_HAZE_DIM
 		light *= EERIE_HAZE_DIM
 	var grey := haze.r * 0.299 + haze.g * 0.587 + haze.b * 0.114
-	haze = haze.lerp(Color(grey, grey, grey), EERIE_HAZE_NEUTRAL if eerie else HAZE_NEUTRAL)
+	haze = haze.lerp(Color(grey, grey, grey), EERIE_HAZE_NEUTRAL if eerie else AIR_NEUTRAL if coloured else HAZE_NEUTRAL)
 	if eerie:
 		haze *= Constants.EERIE_HAZE_TINT
 	haze.a = 1.0
 	RenderingServer.global_shader_parameter_set(&"env_haze", haze)
 	var air := _result_density * _result_weight()
 	RenderingServer.global_shader_parameter_set(&"result_air", Vector4(_result_color.r, _result_color.g, _result_color.b, air))
-	light = light.clamp()
+	RenderingServer.global_shader_parameter_set(&"result_air_most", _result_most)
+	# scaled, not cut off at 1: that turned the blue greenish and the red white at the brightest moments
+	var peak := maxf(light.r, maxf(light.g, light.b))
+	light *= 1.0 / maxf(peak, 1.0)
+	var weak := 1.0 - smoothstep(0.0, SPILL_HUE_FROM, peak)
+	var plain := light.get_luminance()
+	light = light.lerp(Color(plain, plain, plain), weak)
 	light.a = 1.0
 	RenderingServer.global_shader_parameter_set(&"env_light", light)
 	RenderingServer.global_shader_parameter_set(&"combo_glow", COMBO_LASER_BOOST * _combo_level + COMBO_PULSE_LASER * pulse
@@ -708,6 +1009,7 @@ func _apply_track_turn() -> void:
 	track_turn.transform = TrackDeck.turned(track_angle)
 	track_deck.turn(track_angle)
 	track_lights_material.set_shader_parameter(&"track_angle", track_angle)
+	classic_rig.light_room_material.set_shader_parameter(&"track_angle", track_angle)
 	track_turned.emit(track_angle)
 
 func set_combo_multiplier(multiplier: int) -> void:
@@ -724,10 +1026,12 @@ func result_mood(failed: bool) -> void:
 	if failed:
 		_result_color = Constants.DANGER_COLOR * FAIL_HAZE_LEVEL
 		_result_density = FAIL_AIR_DENSITY
+		_result_most = 1.0
 		set_all_off()
 		return
-	_result_color = CLEAR_WARM * CLEAR_HAZE_LEVEL
+	_result_color = CLEAR_WARM.lerp(HOUSE_COLOR, CLEAR_HOUSE_MIX) * CLEAR_HAZE_LEVEL
 	_result_density = CLEAR_AIR_DENSITY
+	_result_most = CLEAR_AIR_MOST
 	for i in CLEAR_SPARK_PLACES.size():
 		_spark_burst(CLEAR_SPARK_PLACES[i], Map.color_left if i == 0 else Map.color_right)
 
@@ -781,79 +1085,166 @@ func mistake_dip() -> void:
 func combo_pulse() -> void:
 	_combo_pulse = 1.0
 
-## A song starts: work out its intensity curve and take the stage down, to be built again as the song builds.
+## A song starts: work out its intensity curve and take the stage down, to be built again as the song builds. Its drops
+## come by the lights alone until time_drops has the song's sound.
 func start_show(events: Array[EventInfo], bpm: float) -> void:
 	_intensity_curve = intensity_curve(events, bpm)
+	_drops_stream = null
+	_drops = SongDrops.find(_intensity_curve, PackedFloat32Array(), bpm)
 	_result_time = -1.0
 	_show_bpm = bpm
 	_intensity = 0.0
 	_built = 0.0
-	_henge_drop = false
+	_drop = false
+	_encore_drop = false
+	_encore = 0.0
+	_show_encore()
 	_henge_flood = 0.0
-	_monolith_drop = false
 	_monolith_slit = 0.0
+	_monolith_last = [Color.BLACK, Color.BLACK]
+	_city_sign_last = Color.BLACK
 	show_beat = 0.0
 	classic_rig.set_built(0.0)
+	metal_factory_rig.forget_light()
+
+## Moves the show's drops (start_show's) to where `stream`, the song about to play, steps up; decoded on a worker (0.5 s for a
+## 3 minute song on a desktop), or at once when it is the song decoded last (a restart).
+func time_drops(stream: AudioStream) -> void:
+	_drops_stream = stream
+	if _intensity_curve.is_empty():
+		return
+	if stream != _jumps_stream:
+		var decoded: Array[PackedFloat32Array] = []
+		var task := WorkerThreadPool.add_task(func() -> void: decoded.append(SongDrops.jumps(stream)), false, "SongDrops")
+		_drop_tasks[task] = true
+		while not WorkerThreadPool.is_task_completed(task):
+			await get_tree().process_frame
+		WorkerThreadPool.wait_for_task_completion(task)
+		_drop_tasks.erase(task)
+		if stream != _drops_stream:
+			return
+		_jumps_stream = stream
+		_song_jumps = decoded[0]
+	_drops = SongDrops.find(_intensity_curve, _song_jumps, _show_bpm)
+
+## Stops the decodes still running before the game closes.
+func _exit_tree() -> void:
+	SongDrops.stopping = true
+	for task: int in _drop_tasks:
+		WorkerThreadPool.wait_for_task_completion(task)
+	SongDrops.stopping = false
 
 func _update_show(delta: float) -> void:
+	var was_drop := _drop
+	_drop = false
 	if menu_focus or _intensity_curve.is_empty():
+		_update_hold(delta)
+		_update_encore(delta)
 		return
-	var target := _intensity_curve[clampi(int(show_beat / INTENSITY_STEP), 0, _intensity_curve.size() - 1)]
-	var seconds := INTENSITY_RISE_SECONDS if target > _intensity else INTENSITY_FALL_SECONDS
+	var step := clampi(int(show_beat / INTENSITY_STEP), 0, _intensity_curve.size() - 1)
+	_drop = _drops[step] == 1
+	_update_hold(delta)
+	if _drop and not was_drop:
+		_encore_drop = drop_number(_drops, step) >= ENCORE_FROM
+	_update_encore(delta)
+	var target := 1.0 if _drop else _intensity_curve[step]
+	var seconds := DROP_RISE_SECONDS if _drop else (INTENSITY_RISE_SECONDS if target > _intensity else INTENSITY_FALL_SECONDS)
 	_intensity = move_toward(_intensity, target, delta / seconds)
 	if _intensity > _built:
 		_built = _intensity
 		classic_rig.set_built(_built)
 	if environment == "metal_factory":
+		metal_factory_rig.build(0.0 if _drop else build_up(_drops, show_beat, _show_bpm), delta)
 		metal_factory_rig.slam(show_beat, _show_bpm, _intensity)
+		_factory_strips(delta)
 		metal_factory_rig.turn_gears(delta, _intensity)
 		metal_factory_rig.breathe(show_beat, _show_bpm, _intensity)
+
+## The light strips on Metal Factory's rails have three levels (stage review, 2026-12-24: always full, they were the
+## brightest thing by the lane): this share of their light in a quiet part, on the way in between, all of it on a drop.
+const FACTORY_STRIP_QUIET := 0.3
+const FACTORY_STRIP_SHOW := 0.6
+const FACTORY_STRIP_SECONDS := 0.4
+var _factory_strip := FACTORY_STRIP_QUIET
+
+## Eases the rails' strips to the level the show is at.
+func _factory_strips(delta: float) -> void:
+	var goal := 1.0 if _drop else lerpf(FACTORY_STRIP_QUIET, FACTORY_STRIP_SHOW, _intensity)
+	_factory_strip = move_toward(_factory_strip, goal, delta / FACTORY_STRIP_SECONDS)
+	_rig.dim_bars(_factory_strip * _hush)
+
+## Which of the song's drops (SongDrops.find) the one on at `step` is, 1 for the first; 0 before any.
+static func drop_number(drops: PackedByteArray, step: int) -> int:
+	var number := 0
+	for i in step + 1:
+		if drops[i] == 1 and (i == 0 or drops[i - 1] == 0):
+			number += 1
+	return number
+
+## How far the light that runs during an encore is on its way, 0 to 1: a pass takes 4 beats, doubled until it is at least
+## `seconds` long.
+func _encore_pass(seconds: float) -> float:
+	if _show_bpm <= 0.0:
+		return 0.0
+	var beats := 4.0
+	while beats * 60.0 / _show_bpm < seconds:
+		beats *= 2.0
+	return fposmod(show_beat / beats, 1.0)
+
+## Eases what the stage saves for the second drop in and out (see ENCORE_FROM); the fans are _update_sweep's.
+func _update_encore(delta: float) -> void:
+	var was := _encore
+	_encore = move_toward(_encore, 1.0 if _drop and _encore_drop else 0.0, delta / ENCORE_SECONDS)
+	if _encore != 0.0 or was != 0.0:
+		_show_encore()
+
+## Shows what the stage saves for the second drop as far as it has eased in (_encore).
+func _show_encore() -> void:
+	var level := smoothstep(0.0, 1.0, _encore)
+	var along := _encore_pass(ENCORE_PASS_SECONDS)
+	match environment:
+		"neon_grid":
+			var down := _encore_pass(ENCORE_GROUND_SECONDS)
+			neon_floor_material.set_shader_parameter(&"grid_run", Vector2(ENCORE_GRID_FROM * (1.0 - down), level * sin(PI * down)))
+		"night_city":
+			sphere_material.set_shader_parameter(&"window_run", Vector2(along * ENCORE_TOWER_TOP, level * sin(PI * along)))
+		"metal_factory":
+			metal_factory_rig.run_windows(along * 1.3 - 0.15, level)
+		"henge":
+			sphere_material.set_shader_parameter(&"rise", level)
 
 ## Henge's show (doc/world/GAME_BIBLE.md: held breath, then release), from the show's intensity (intensity_curve, the
 ## map's light events): the slabs' edges light one by one from straight ahead out to both sides as the show builds (HENGE_BUILT_SHARE of the
 ## ring by _built) and all the way round over the run-up to a drop (build_up); on the drop every gap floods
 ## (HengeFloor.gdshader's flood), easing in over HENGE_FLOOD_RISE_SECONDS and out over HENGE_FLOOD_FALL_SECONDS, never
-## a flash. The intensity hovers at STRIP_DROP for a while (desktop run over 18 maps: drops of under a second, on and
-## off), so a drop holds on until it falls under HENGE_DROP_RELEASE and has lasted HENGE_DROP_HOLD_SECONDS
-## (henge_drop). A map without light events builds nothing: Henge stays dark (the owner's rule). Untuned.
+## a flash. A map without light events builds nothing: Henge stays dark (the owner's rule). Untuned.
 const HENGE_BUILT_SHARE := 0.5
 const HENGE_FLOOD_RISE_SECONDS := 0.6
 const HENGE_FLOOD_FALL_SECONDS := 2.5
-const HENGE_DROP_RELEASE := 0.6
-const HENGE_DROP_HOLD_SECONDS := 4.0
-var _henge_drop := false
-var _henge_drop_seconds := 0.0
 var _henge_flood := 0.0
 
 ## Lights Henge's slab edges (in the left and right lasers' colours, by where the track points) and the floor ring (in
 ## the floor lights'), with its build-up and drop (see HENGE_BUILT_SHARE).
 func _update_henge(delta: float) -> void:
-	_henge_drop_seconds = _henge_drop_seconds + delta if _henge_drop else 0.0
-	_henge_drop = not menu_focus and henge_drop(_henge_drop, _intensity, _henge_drop_seconds)
 	var lit := 1.0
 	if not menu_focus:
-		lit = 1.0 if _henge_drop else maxf(_built * HENGE_BUILT_SHARE, build_up(_intensity_curve, show_beat, _show_bpm))
-	_henge_flood = move_toward(_henge_flood, 1.0 if _henge_drop else 0.0,
-			delta / (HENGE_FLOOD_RISE_SECONDS if _henge_drop else HENGE_FLOOD_FALL_SECONDS))
-	# the strips, and the floor they light (HengeFloor.gdshader)
-	for material: ShaderMaterial in [henge_rig.strip_material, henge_rig.floor_material]:
-		material.set_shader_parameter(&"left_color", left_waving_lasers_material.get_shader_parameter(&"light_color"))
-		material.set_shader_parameter(&"right_color", right_waving_lasers_material.get_shader_parameter(&"light_color"))
+		lit = 1.0 if _drop else maxf(_built * HENGE_BUILT_SHARE, build_up(_drops, show_beat, _show_bpm))
+	_henge_flood = move_toward(_henge_flood, 1.0 if _drop else 0.0,
+			delta / (HENGE_FLOOD_RISE_SECONDS if _drop else HENGE_FLOOD_FALL_SECONDS))
+	# the strips, and the slabs and floor they light (HengeFloor.gdshader)
+	for material: ShaderMaterial in [henge_rig.strip_material, henge_rig.slab_material, henge_rig.floor_material]:
+		material.set_shader_parameter(&"left_color", _hushed(left_waving_lasers_material))
+		material.set_shader_parameter(&"right_color", _hushed(right_waving_lasers_material))
 		material.set_shader_parameter(&"track_angle", track_angle)
 		material.set_shader_parameter(&"lit", lit)
 	henge_rig.floor_material.set_shader_parameter(&"flood", _henge_flood)
-	henge_rig.ring_material.set_shader_parameter(&"light_color", track_lights_material.get_shader_parameter(&"light_color"))
-
-## Whether Henge's drop is on: it starts when `intensity` passes STRIP_DROP and, once on (`was`), holds until the
-## intensity falls under HENGE_DROP_RELEASE after HENGE_DROP_HOLD_SECONDS (`held`, seconds it has been on).
-static func henge_drop(was: bool, intensity: float, held: float) -> bool:
-	if intensity > STRIP_DROP:
-		return true
-	return was and (intensity >= HENGE_DROP_RELEASE or held < HENGE_DROP_HOLD_SECONDS)
+	henge_rig.floor_material.set_shader_parameter(&"gap_light", _wash(EventInfo.TYPE_SQUARE_LASERS, delta))
+	henge_rig.slab_material.set_shader_parameter(&"foot_light", _wash(EventInfo.TYPE_DIAGONAL_LASERS, delta))
+	henge_rig.floor_material.set_shader_parameter(&"ring_color", _hushed(track_lights_material) * _hold)
 
 ## Monolith's show (doc/world/GAME_BIBLE.md: standing before something that was here before you), from the show's
 ## intensity like Henge's: the slab's seams light from its foot up as the show builds (MONOLITH_BUILT_SHARE of them by
-## _built) and all the way over the run-up to a drop (build_up); a drop (henge_drop's rule and hold) opens the slit up
+## _built) and all the way over the run-up to a drop (build_up); a drop opens the slit up
 ## its face to the top, easing over MONOLITH_SLIT_RISE_SECONDS and closing to MONOLITH_SLIT_REST over
 ## MONOLITH_SLIT_FALL_SECONDS after. A map without light events builds nothing: the slab stays dark (the owner's rule).
 ## Untuned.
@@ -861,79 +1252,145 @@ const MONOLITH_BUILT_SHARE := 0.5
 const MONOLITH_SLIT_REST := 0.15
 const MONOLITH_SLIT_RISE_SECONDS := 1.5
 const MONOLITH_SLIT_FALL_SECONDS := 4.0
-var _monolith_drop := false
-var _monolith_drop_seconds := 0.0
 var _monolith_slit := 0.0
+## The slab's outline is calm (stage review, 2026-12-24): it follows its lasers over MONOLITH_EDGE_SECONDS and, once lit in
+## a song, never falls under MONOLITH_EDGE_REST of its last colour, so the slab stays there in the quiet; the fast hits are
+## on the thin lines inside. Untuned.
+const MONOLITH_EDGE_SECONDS := 0.17
+const MONOLITH_EDGE_REST := 0.2
+## each edge's light now and the last colour it was lit in, left then right
+var _monolith_edges: Array[Color] = [Color.BLACK, Color.BLACK]
+var _monolith_last: Array[Color] = [Color.BLACK, Color.BLACK]
+
+## The light of the slab's edge `side` (0 left, 1 right) `delta` seconds on, following its lasers' `material`.
+func _monolith_edge(side: int, material: ShaderMaterial, delta: float) -> Color:
+	var color: Color = material.get_shader_parameter(&"light_color")
+	_monolith_last[side] = LightRig.hold_light(_monolith_last[side], color)
+	var rest := _monolith_last[side] * MONOLITH_EDGE_REST
+	if color.get_luminance() < rest.get_luminance():
+		color = rest
+	_monolith_edges[side] = _monolith_edges[side].lerp(color, 1.0 - exp(-delta / MONOLITH_EDGE_SECONDS))
+	return _monolith_edges[side]
 
 ## Lights the Monolith's face: its edges in the left and right lasers' colours, its seams in the square bars' with the
 ## build-up, its slit and foot strip in the floor lights' with the drop.
 func _update_monolith(delta: float) -> void:
-	_monolith_drop_seconds = _monolith_drop_seconds + delta if _monolith_drop else 0.0
-	_monolith_drop = not menu_focus and henge_drop(_monolith_drop, _intensity, _monolith_drop_seconds)
 	var lit := 1.0
 	if not menu_focus:
-		lit = 1.0 if _monolith_drop else maxf(_built * MONOLITH_BUILT_SHARE, build_up(_intensity_curve, show_beat, _show_bpm))
-	_monolith_slit = move_toward(_monolith_slit, 1.0 if _monolith_drop else MONOLITH_SLIT_REST,
-			delta / (MONOLITH_SLIT_RISE_SECONDS if _monolith_drop else MONOLITH_SLIT_FALL_SECONDS))
+		lit = 1.0 if _drop else maxf(_built * MONOLITH_BUILT_SHARE, build_up(_drops, show_beat, _show_bpm))
+	_monolith_slit = move_toward(_monolith_slit, 1.0 if _drop else MONOLITH_SLIT_REST,
+			delta / (MONOLITH_SLIT_RISE_SECONDS if _drop else MONOLITH_SLIT_FALL_SECONDS))
 	var face := monolith_rig.face_material
-	face.set_shader_parameter(&"left_color", left_waving_lasers_material.get_shader_parameter(&"light_color"))
-	face.set_shader_parameter(&"right_color", right_waving_lasers_material.get_shader_parameter(&"light_color"))
-	face.set_shader_parameter(&"bar_color", square_lasers_material.get_shader_parameter(&"light_color"))
-	face.set_shader_parameter(&"floor_color", track_lights_material.get_shader_parameter(&"light_color"))
+	# the outline steps back while the seams climb toward a drop, and comes back with it
+	var outline := 1.0 if menu_focus or _drop else 1.0 - build_up(_drops, show_beat, _show_bpm)
+	var left := _monolith_edge(0, left_waving_lasers_material, delta) * outline
+	var right := _monolith_edge(1, right_waving_lasers_material, delta) * outline
+	for material: ShaderMaterial in [face, monolith_rig.glow_material]:
+		material.set_shader_parameter(&"left_color", left)
+		material.set_shader_parameter(&"right_color", right)
+	face.set_shader_parameter(&"bar_color", _hushed(square_lasers_material))
+	face.set_shader_parameter(&"floor_color", _hushed(track_lights_material))
+	var lamps := _wash(EventInfo.TYPE_DIAGONAL_LASERS, delta)
+	face.set_shader_parameter(&"ledge_light", lamps)
+	# the encore's band leaves the slab's foot and fades out past the player
+	var along := _encore_pass(ENCORE_GROUND_SECONDS)
+	monolith_rig.set_cloud_light(lamps, Vector2(along * ENCORE_CLOUD_REACH, _encore * sin(PI * along)))
 	face.set_shader_parameter(&"lit", lit)
 	face.set_shader_parameter(&"slit", _monolith_slit)
 
-## How close the drop after `beat` in `curve` (intensity_curve at `bpm`) is: 0 when none comes within BUILD_UP_SECONDS,
+## How close the drop after `beat` in `drops` (SongDrops.find at `bpm`) is: 0 when none comes within BUILD_UP_SECONDS,
 ## rising to 1 as it arrives.
-static func build_up(curve: PackedFloat32Array, beat: float, bpm: float) -> float:
-	if curve.is_empty() or bpm <= 0.0:
+static func build_up(drops: PackedByteArray, beat: float, bpm: float) -> float:
+	if drops.is_empty() or bpm <= 0.0:
 		return 0.0
 	var steps := maxi(1, roundi(BUILD_UP_SECONDS * bpm / 60.0 / INTENSITY_STEP))
 	var now := int(beat / INTENSITY_STEP)
 	for k in range(1, steps + 1):
-		if now + k >= curve.size():
+		if now + k >= drops.size():
 			break
-		if curve[now + k] > STRIP_DROP:
+		if drops[now + k] == 1:
 			return 1.0 - float(k) / steps
 	return 0.0
 
-## Turns the moving heads toward the build-up sweep and back (see BUILD_UP_SECONDS), on SWEEP_STAGES.
+## Moves the hold before a drop on by `delta` seconds (see HOLD_LEVEL).
+func _update_hold(delta: float) -> void:
+	var left := INF if menu_focus or _drop else drop_in(_drops, show_beat, _show_bpm)
+	_hold = move_toward(_hold, HOLD_LEVEL if left <= BUILD_UP_SECONDS else 1.0,
+			delta * (1.0 - HOLD_LEVEL) / (HOLD_SECONDS if left <= BUILD_UP_SECONDS else HUSH_RISE_SECONDS))
+	var dark := left <= HUSH_SECONDS
+	_hush = move_toward(_hush, 0.0 if dark else 1.0, delta / (HUSH_FALL_SECONDS if dark else HUSH_RISE_SECONDS))
+	sphere_material.set_shader_parameter(&"hold", _hold * _hush)
+
+## The light a group's `material` gives the stage's own strips now: dark right before a drop (HUSH_SECONDS).
+func _hushed(material: ShaderMaterial) -> Color:
+	return (material.get_shader_parameter(&"light_color") as Color) * _hush
+
+## Seconds from `beat` to the drop after it in `drops` (SongDrops.find at `bpm`), INF when none comes within
+## BUILD_UP_SECONDS.
+static func drop_in(drops: PackedByteArray, beat: float, bpm: float) -> float:
+	var near := build_up(drops, beat, bpm)
+	if near <= 0.0:
+		return INF
+	var steps := maxi(1, roundi(BUILD_UP_SECONDS * bpm / 60.0 / INTENSITY_STEP))
+	return (roundf((1.0 - near) * steps) - fposmod(beat / INTENSITY_STEP, 1.0)) * INTENSITY_STEP * 60.0 / bpm
+
+## Turns the moving heads toward the build-up sweep and back (see BUILD_UP_SECONDS), on the stages in SWEEPS.
 func _update_sweep(delta: float) -> void:
-	var sweeping := environment in SWEEP_STAGES and not menu_focus and _intensity <= STRIP_DROP
-	var target := build_up(_intensity_curve, show_beat, _show_bpm) if sweeping else 0.0
-	if environment in SWEEP_STAGES and DebugView.flags & DebugView.FORCE_SWEEP != 0:
+	var sweeping := environment in SWEEPS and not menu_focus and not _drop
+	var target := build_up(_drops, show_beat, _show_bpm) if sweeping else 0.0
+	if environment in SWEEPS and DebugView.flags & DebugView.FORCE_SWEEP != 0:
 		target = 1.0
-	_sweep = move_toward(_sweep, target, delta / SWEEP_EASE_SECONDS)
-	if _sweep == 0.0:
+	_sweep = move_toward(_sweep, target, delta / SWEEP_EASE_SECONDS) if environment in SWEEPS else 0.0
+	var fan := smoothstep(0.0, 1.0, _encore) if environment in ENCORE_FANS else 0.0
+	if _sweep == 0.0 and fan == 0.0:
 		for laser: Node3D in _sweep_rest:
 			laser.global_transform = _sweep_rest[laser]
 		_sweep_rest.clear()
 		return
+	var sweep: Dictionary = SWEEPS[environment]
 	if _sweep_rest.is_empty():
 		for laser: Node3D in diagonal_lasers:
-			_sweep_rest[laser] = laser.global_transform
+			if laser.global_position.y >= sweep["min_height"]:
+				_sweep_rest[laser] = laser.global_transform
 	_sweep_phase = fmod(_sweep_phase + delta / lerpf(SWEEP_PERIOD_START, SWEEP_PERIOD_END, _sweep), 1.0)
 	var turn := smoothstep(0.0, 1.0, _sweep)
 	for i in diagonal_lasers.size():
 		var laser: Node3D = diagonal_lasers[i]
+		if not _sweep_rest.has(laser):
+			continue
 		var rest: Transform3D = _sweep_rest[laser]
-		var pan := sin(TAU * (_sweep_phase + i * SWEEP_PHASE_STEP)) * SWEEP_HALF_WIDTH
-		var toward := (SWEEP_TARGET + Vector3(pan, 0.0, 0.0) - rest.origin).normalized()
-		LightRig.aim(laser, rest.origin, (-rest.basis.z.normalized()).slerp(toward, turn))
+		var pan := sin(TAU * (_sweep_phase + i * SWEEP_PHASE_STEP)) * float(sweep["half_width"])
+		var toward := (Vector3(sweep["target"]) + Vector3(pan, 0.0, 0.0) - rest.origin).normalized()
+		var direction := (-rest.basis.z.normalized()).slerp(toward, turn)
+		if fan > 0.0:
+			direction = direction.slerp(_encore_aim(rest.origin), fan).normalized()
+		LightRig.aim(laser, rest.origin, direction)
 
-## In Classic the square light bars hang on the tunnel's frames: a frame that isn't standing yet has no lights on it
-## (the crew hangs them once it is up), so its bars are hidden until it stands. Lowered bars used to shine up through
-## the note track (the player saw it on the headset, 2026-10-24).
+## Which way `laser`, a diagonal laser at rest at `from`, points on a song's second drop (ENCORE_FANS): by its place among
+## the heads on its side, near to far, so both sides mirror each other whatever order the stage hung them in.
+func _encore_aim(from: Vector3) -> Vector3:
+	var place := 0
+	var count := 0
+	for laser: Node3D in _sweep_rest:
+		var other: Vector3 = _sweep_rest[laser].origin
+		if signf(other.x) == signf(from.x):
+			count += 1
+			if other.z > from.z + 0.01 or (absf(other.z - from.z) <= 0.01 and absf(other.x) < absf(from.x) - 0.01):
+				place += 1
+	var angles := ENCORE_FANS[environment]
+	var angle := deg_to_rad(lerpf(angles.x, angles.y, float(place) / maxi(count - 1, 1)))
+	return Vector3(signf(from.x) * sin(angle), cos(angle), 0.0)
+
+## In Classic the moving heads stand on the hanging scaffolds: they ride up and down with theirs, their beams hidden until
+## it is in place.
 func _follow_frames() -> void:
-	if environment != "classic" or (classic_rig.standing() and not _bars_lowered):
+	if environment != "classic" or (classic_rig.standing() and not _heads_hoisted):
 		return
-	for bar in _rig.square_bars():
-		if bar.get_parent() == square_lasers_holder:
-			bar.visible = classic_rig.drop_at(bar.global_position.z) == 0.0
-	# the moving heads stand on the scaffolds too
 	for laser: Node3D in diagonal_lasers:
-		laser.visible = classic_rig.drop_at(laser.global_position.z) == 0.0
-	_bars_lowered = not classic_rig.standing()
+		var up := classic_rig.drop_at(laser.global_position.z)
+		laser.visible = up == 0.0
+		laser.global_position.y = ClassicRig.SCAFFOLD_Y + LaserFixtures.YOKE_FOOT + up
+	_heads_hoisted = not classic_rig.standing()
 
 ## The intensity, 0 to 1, every INTENSITY_STEP beats from the song's start to its last light event (see
 ## INTENSITY_WINDOW_SECONDS). Empty when the map has no light events.
@@ -977,14 +1434,14 @@ func set_menu_focus(on: bool) -> void:
 		_apply_menu_lights()
 		return
 	menu_focus = on
+	RenderingServer.global_shader_parameter_set(&"vapour_on", 0.0 if on else 1.0)
 	if not on:
 		stage_smoke.dissipate()
 		# the show starts: every light goes dark, the song turns its own lights on (BeepSaber_Game.start_map)
 		if not disabled:
 			for type in 5:
 				turn_light_off(type)
-		left_laser_anim_player.speed_scale = 1.0
-		right_laser_anim_player.speed_scale = 1.0
+		_laser_speeds = [1.0, 1.0]
 		return
 	_menu_time = 0.0
 	# between songs the rig stands complete and the pistons rest raised
@@ -993,8 +1450,9 @@ func set_menu_focus(on: bool) -> void:
 	stage_smoke.refill()
 	_combo_target = 0.0
 	ring_rot_speed = 0.0
-	for player: AnimationPlayer in [left_laser_anim_player, right_laser_anim_player]:
-		player.speed_scale = player.current_animation_length / MENU_LASER_SWEEP_SECONDS
+	for side in 2:
+		var player := [left_laser_anim_player, right_laser_anim_player][side] as AnimationPlayer
+		_laser_speeds[side] = player.current_animation_length / MENU_LASER_SWEEP_SECONDS
 		player.seek(randf_range(0.0, player.current_animation_length), true)
 	_apply_menu_lights()
 
@@ -1105,13 +1563,24 @@ func process_event(data: EventInfo) -> void:
 				ring_anim_player.play(&"out" if rings_in else &"in")
 				rings_in = not rings_in
 			12:
-				var val := float(data.value) * 0.125
-				left_laser_anim_player.speed_scale = val
-				left_laser_anim_player.seek(randf_range(0.0, left_laser_anim_player.current_animation_length), true)
+				_set_laser_speed(0, float(data.value) * 0.125)
 			13:
-				var val := float(data.value) * 0.125
-				right_laser_anim_player.speed_scale = val
-				right_laser_anim_player.seek(randf_range(0.0, right_laser_anim_player.current_animation_length), true)
+				_set_laser_speed(1, float(data.value) * 0.125)
+
+## How fast the left and right waving lasers sweep (animation speed), and how much that changes a second on the way
+## to a new speed: heads turn like machines (AGENTS.md "Light", rule 7). Untuned.
+const LASER_SPEED_EASE := 4.0
+var _laser_speeds: Array[float] = [1.0, 1.0]
+
+## The map gives the waving lasers of `side` (0 left, 1 right) a new speed. Dark, they also start from a new place, so
+## the two sides don't sweep alike; lit, they sweep on from where they are: a lit beam never jumps (owner, 2026-12-25).
+func _set_laser_speed(side: int, speed: float) -> void:
+	_laser_speeds[side] = speed
+	if _current_color(EventInfo.TYPE_LEFT_WAVING_LASERS + side).get_luminance() > 0.01:
+		return
+	var player := left_laser_anim_player if side == 0 else right_laser_anim_player
+	player.speed_scale = speed
+	player.seek(randf_range(0.0, player.current_animation_length), true)
 
 var prev_tweeners: Array[Tween] = [null,null,null,null,null]
 
@@ -1137,9 +1606,9 @@ func turn_light_off(type: int) -> void:
 			right_waving_lasers_holder.visible = false
 			right_waving_lasers_material.set_shader_parameter(&"light_color", Color.BLACK)
 		EventInfo.TYPE_FLOOR_LIGHTS:
-			track_lights_holder.visible = false
-			track_lights_material.set_shader_parameter(&"light_color", Color.BLACK)
-			floor_material.albedo_color = Color.BLACK
+			var rest := _track_rest(_current_color(type))
+			track_lights_material.set_shader_parameter(&"light_color", rest)
+			floor_material.albedo_color = rest
 	
 func turn_light_on(type: int, color: Color) -> void:
 	_set_light_param(StringName("bg_%d_tint" % type), color)
@@ -1214,8 +1683,25 @@ func _current_color(type: int) -> Color:
 		_:
 			return floor_material.albedo_color
 
+## The track lights never go out (stage review, 2026-12-24): off, they keep their last colour at this
+## brightness, so a blackout never takes the lane away. Untuned.
+const TRACK_LIGHT_FLOOR := 0.1
+
+## The track lights' colour when off, after `color` (see TRACK_LIGHT_FLOOR): the same however often they are turned off,
+## and black if they were never lit (a map without lights stays dark).
+func _track_rest(color: Color) -> Color:
+	return Color.from_hsv(color.h, color.s, minf(color.v, TRACK_LIGHT_FLOOR))
+
+## Whether the track lights are on, not just at rest (TRACK_LIGHT_FLOOR): at rest they light neither the air nor the
+## scenery, so a blackout stays one.
+func _track_lit() -> bool:
+	return floor_material.albedo_color.v > TRACK_LIGHT_FLOOR + 0.01
+
 func fade_light(type: int, from: Color, to: Color, turn_off_after_fade: bool, trans_type: Tween.TransitionType, ease_type: Tween.EaseType) -> void:
 	stop_prev_tween(type)
+	var track_off := type == EventInfo.TYPE_FLOOR_LIGHTS and turn_off_after_fade
+	if track_off:
+		to = _track_rest(from)
 	
 	var group: Node3D
 	var material: Array[Material] = []
@@ -1251,7 +1737,7 @@ func fade_light(type: int, from: Color, to: Color, turn_off_after_fade: bool, tr
 	prev_tweeners[type] = tween
 	await tween.finished
 	if turn_off_after_fade:
-		group.visible = false
+		group.visible = track_off
 		tween.kill()
 		_on_Tween_tween_step(Color.BLACK, type)
 
@@ -1260,4 +1746,26 @@ func _on_Tween_tween_step(value: Color, id: int) -> void:
 
 ## Sets one of the sky's light parameters.
 func _set_light_param(param: StringName, value: Variant) -> void:
+	if param == &"bg_4_tint" and environment == "neon_grid":
+		# Neon Grid's sun is a large area where the notes come out: its hue glides (_update_glides), its brightness
+		# keeps the events' beat
+		_sun_goal = value
+		return
 	sphere_material.set_shader_parameter(param, value)
+
+## Large areas whose colour came straight from the events glide to it instead (stage review, 2026-12-24: hue cuts every
+## half second on wide surfaces are a comfort risk; AGENTS.md "Light", rule 7): Neon Grid's sun and Pulse Void's glass.
+## Thin strips and beams still snap.
+var _sun_goal := Color.BLACK
+var _sun_tint := Color.BLACK
+var _panel_color := Color.BLACK
+
+## Eases the large areas' colours toward their goals (see _sun_goal).
+func _update_glides(delta: float) -> void:
+	if environment == "neon_grid":
+		_sun_tint = _glide(_sun_tint, _sun_goal, delta)
+		sphere_material.set_shader_parameter(&"bg_4_tint", _sun_tint)
+	if environment == "pulse_void" and pulse_void.panel_material:
+		var goal: Color = pulse_void.panel_material.get_shader_parameter(&"light_color")
+		_panel_color = _glide(_panel_color, goal, delta)
+		pulse_void.panel_material.set_shader_parameter(&"light_color", _panel_color)

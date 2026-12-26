@@ -9,8 +9,9 @@ class_name NeonGridRig
 ## survey masts makes the arches read as enormous. The arches don't mirror across the track (owner's exception); the
 ## site gates in the middle ground do (the symmetry rule for new main elements, owner, 2026-10-27).
 ## The lights hang on things that belong to the site (AGENTS.md "Light", rule 5: the carrier belongs to the world):
-## the diagonal lasers are floodlights at B's and C's footings, fanning up and away from the sun; the left waving
-## lasers are survey beacons on masts along the grid; the right ones the crane's work lights along its jib; the square
+## the diagonal lasers are floodlights at B's and C's footings, fanning up and away from the sun, and washing every
+## arch up from its feet; the left waving lasers are survey beacons on masts along the grid; the right ones the crane's
+## work lights along its jib, washing arch C (flood_material: their beams are too far off to be seen); the square
 ## bars' light runs in strips along the arches' inner edges (_add_strips). The sun and horizon stay clear.
 ## Dark boxes in one MultiMesh with the scenery's shader. Positions shared with EventDriver's Neon Grid rig.
 ## Sizes in metres, blockout, untuned. A tool script, so the arches show in the editor too (built, not saved: no owner).
@@ -18,13 +19,32 @@ class_name NeonGridRig
 const ENV_SOLID := preload("res://game/env/EnvSolid.gdshader")
 ## a see-through copy of the arches' boxes that softens their outlines against the sky (EnvSolid layer 10)
 const ENV_SOLID_SHELL := preload("res://game/env/EnvSolidShell.gdshader")
+## the arches and the crane, lit by the site's floodlights (EnvSolid layer 14)
+const ENV_SOLID_FLOODS := preload("res://game/env/EnvSolidFloods.gdshader")
 const ARCH_STRIP := preload("res://game/env/ArchStrip.gdshader")
 ## The arches' light strips (ArchStrip.gdshader): a segment on each of an arch's boxes, along the underside of its curve
 ## (its inner face; owner, 2026-10-27: on the side facing the player they read as beside the arch), this wide (part of
 ## the arch's width) and thick; one MultiMesh, one draw call. EventDriver sets the material's light and level.
 const STRIP_WIDTH := 0.3
 const STRIP_THICK := 0.6
+const STRIP_HALO := preload("res://game/env/StripHalo.gdshader")
+## how far the air glows to either side of them (in segment lengths) and how brightly. Untuned.
+const STRIP_HALO_REACH := 1.8
+const STRIP_HALO_GLOW := 0.6
+## how far ahead the drop's run along the strips starts (EnvSolid layer 14 lights the arches by the same: STRIP_FROM)
+const DROP_FROM := 760.0
+## the props beside the player: darker than the scenery, as grey concrete they were the lightest thing at the player's
+## side (stage review, 2026-12-24)
+const PROPS_ALBEDO := Color(0.05, 0.05, 0.055)
+## how much of the lights' colour they take (EnvSolid light_spill, 1 elsewhere): big plain faces right beside the lane, so
+## less than the scenery, or in red light they read as something to dodge. Untuned.
+const PROPS_SPILL := 0.7
 var strip_material: ShaderMaterial
+## the air's glow round the strips, their material's second pass
+var halo_material: ShaderMaterial
+## the arches' and the crane's material: the diagonal lasers' light from the footings up, the right ones' from the crane
+## down (footing_light, crane_light, set each frame by EventDriver)
+var flood_material: ShaderMaterial
 ## An arch: [centre of its span on the ground (x, z), radius, the span's direction (degrees from +x toward +z: 0 across
 ## the track, 90 along it), lean (degrees, turned about its span's line), how much of the half circle is built (1 all),
 ## section (width, depth)]. B and C are turned partly toward the player (owner, 2026-10-27: they sat too far out of
@@ -51,10 +71,11 @@ const ARCH_SCAFFOLD := preload("res://game/models/arch_scaffold.glb")
 const ARCH_SECTION_AXES := Basis(Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0), Vector3(0.0, -1.0, 0.0))
 const SCAFFOLD_BELOW_END := 20.0
 ## The tower crane at C's unfinished end (doc/assets/tower_crane/spec.md): the model stands on the end; its jib's root
-## is CRANE_JIB_Y above its foot, the jib CRANE_JIB.x long toward the track, the work lights CRANE_JIB.y under it.
+## is CRANE_JIB_Y above its foot, the jib CRANE_JIB.x long toward the track, the work lights CRANE_JIB.y under it, at
+## its lower chords.
 const TOWER_CRANE := preload("res://game/models/tower_crane.glb")
 const CRANE_JIB_Y := 32.6
-const CRANE_JIB := Vector2(70.0, 3.0)
+const CRANE_JIB := Vector2(70.0, 1.2)
 ## Survey masts on the left (x, z, height), uneven, carrying the left waving lasers' beacons at their tops
 ## (doc/assets/survey_mast/spec.md: modelled SURVEY_MAST_HEIGHT tall, scaled to each height; one MultiMesh).
 const SURVEY_MAST := preload("res://game/models/survey_mast.glb")
@@ -98,16 +119,22 @@ func _ready() -> void:
 	mast_instance.material_override = material
 	mast_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mast_instance)
-	_add_arches(material)
+	flood_material = material.duplicate() as ShaderMaterial
+	flood_material.shader = ENV_SOLID_FLOODS
+	flood_material.set_shader_parameter(&"crane_at", crane_top())
+	_add_arches(flood_material)
 	var props := MeshInstance3D.new()
 	props.mesh = LaserFixtures._model_mesh(SITE_PROPS)
-	props.material_override = material
+	var props_material := material.duplicate() as ShaderMaterial
+	props_material.set_shader_parameter(&"albedo", PROPS_ALBEDO)
+	props_material.set_shader_parameter(&"light_spill", PROPS_SPILL)
+	props.material_override = props_material
 	props.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(props)
 	var crane := MeshInstance3D.new()
 	crane.mesh = LaserFixtures._model_mesh(TOWER_CRANE)
 	crane.position = arch_point(ARCH_C, PI * float(ARCH_C[4])).origin
-	crane.material_override = material
+	crane.material_override = flood_material
 	crane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(crane)
 	_add_strips()
@@ -163,7 +190,7 @@ func _add_arches(material: ShaderMaterial) -> void:
 	scaffold.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(scaffold)
 
-## The strips' MultiMesh: a segment per arch box, custom data its height on the arch and whether the arch is B.
+## The strips' MultiMesh: a segment per arch box, custom data its height on the arch and its turn on the drop.
 func _add_strips() -> void:
 	var spots: Array[Transform3D] = []
 	var data: Array[Color] = []
@@ -176,8 +203,8 @@ func _add_strips() -> void:
 			var t := arch_point(arch, angle)
 			var size := Vector3(section.x * STRIP_WIDTH, STRIP_THICK, radius * step * 1.02)
 			spots.append(Transform3D(t.basis * Basis.from_scale(size), t.origin + t.basis.y * (section.y * 0.5 + STRIP_THICK * 0.5)))
-			# all of B and the gates light on the drop
-			data.append(Color(sin(angle), 0.0 if arch == ARCH_A or arch == ARCH_C else 1.0, 0.0, 0.0))
+			# its turn on the drop: from the farthest strip toward the player, none behind them
+			data.append(Color(sin(angle), maxf(1.0 + t.origin.z / DROP_FROM, 0.01) if t.origin.z < 0.0 else 0.0, 0.0, 0.0))
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_custom_data = true
@@ -188,6 +215,11 @@ func _add_strips() -> void:
 		multimesh.set_instance_custom_data(i, data[i])
 	strip_material = ShaderMaterial.new()
 	strip_material.shader = ARCH_STRIP
+	halo_material = ShaderMaterial.new()
+	halo_material.shader = STRIP_HALO
+	halo_material.set_shader_parameter(&"reach", STRIP_HALO_REACH)
+	halo_material.set_shader_parameter(&"glow", STRIP_HALO_GLOW)
+	strip_material.next_pass = halo_material
 	var instance := MultiMeshInstance3D.new()
 	instance.multimesh = multimesh
 	instance.material_override = strip_material

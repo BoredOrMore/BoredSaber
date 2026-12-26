@@ -10,7 +10,7 @@
   -55 every 8 m, running down through the floor; the inner edge stays 6.2 m from the track's axis (the note corridor
   reaches 1.3 m from it).
 - Silhouette landmarks / required features: chunky tapered teeth that read as a gear at 15-55 m.
-- Materials / palette / emission: the hall's EnvSolid material (light_spill 0.3); occlusion baked into vertex colour red.
+- Materials / palette / emission: the hall's EnvSolid material (`HALL_GREY`, `LIGHT_SPILL`); occlusion baked into vertex colour red.
 - Motion: turns on ring-spin events at half Classic's ring speed (`MetalFactoryRig.RING_SPIN`), neighbours in
   opposite directions like meshed gears, so the view round the track never all flows one way (vection, plan doc).
 - Collision or hitbox requirements: none.

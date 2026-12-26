@@ -27,7 +27,7 @@ Classic Style Frame": target look, look spec, materials).
 | Note colour A/B | from the preset or the map | "cut this": notes, sabers, the lights | Nothing else uses them |
 | Danger | `DANGER_COLOR` (ff3030) or the map's wall colour | "dodge": walls, bombs | Never decoration |
 | House light | `EventDriver.HOUSE_COLOR` | menus, before the show | Near neutral |
-| Haze | `env_haze`, mostly neutral | air | Tinted only a little by the lights |
+| Haze | `env_haze` | air | In a song: coloured, one light group's hue at a time; menus, Eerie and mixed reality: tinted only a little by the lights |
 
 ## Materials and light
 - Everything is unshaded and fakes its lighting in its own shader (no real lights, shadows, bloom or screen reads).
@@ -35,6 +35,8 @@ Classic Style Frame": target look, look spec, materials).
 - Emitters: white-hot core, coloured falloff; brighten toward white, never past 1.
 - Scenery: dark matte metal that takes on the lights' colour (`env_light`); rings keep a lit inner edge.
 - Fixtures: dark metal with baked occlusion; lens and glow in the beam's colour.
+- In a song the air is brightest at the lamps and dark away from them (owner, 2026-12-25, from Beat Saber's trailer): the lamps'
+  own glow (Classic's ribs, Neon Grid's arches, Metal Factory's louvers, Monolith's edges) over a thinner even haze.
 - Haze reveals light; far things lose contrast toward it. Rings take half the haze to stay dark shapes.
 
 ## Light carriers (owner, 2026-10-25)
@@ -55,7 +57,15 @@ headset: measure with `tools/bench.sh` before relying on it.
    adds overdraw, so keep halos small and few.
 4. Transparent beams from moving heads (Classic, Neon Grid, Night City, Pulse Void): long see-through beams that stack
    over much of the screen; the main overdraw cost of a stage.
-5. Real Godot lights, shadows, volumetric fog or post-processing bloom: not used (Light rule 10).
+5. Light room (Classic, 2026-12-23): a block of soft lit fog under a row of crisp lamps, an area of light instead of lines, worked
+   out at the vertices of a coarse grid so a pixel only fades it (`LightRoom.gdshader`). Few and separated by dark, or
+   they run together into a flat wash. Cost from the Adreno compiler's instruction counts, not measured: about as much as
+   a third of the tunnel's own pixels a room.
+6. Vapour (2026-12-25): the fog a stage already has breaks into slow wisps in a song, each in its own way: steam that climbs
+   (Metal Factory, Night City), mist on the slab (Monolith), a streaming signal wind (Pulse Void), low banks (Henge), flat
+   ground haze (Neon Grid), curls under the lamps (Classic). Never over the lane, never in the menus. Its wisps belong to
+   what is near; far things keep a smooth haze (owner, 2026-12-25).
+7. Real Godot lights, shadows, volumetric fog or post-processing bloom: not used (Light rule 10).
 
 ## Prohibited
 Floating primitives, decoration without a purpose, glow that erases silhouettes, uncontrolled flashing, detail that

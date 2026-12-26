@@ -25,6 +25,9 @@ const JUMP_FACE_CHARACTERISTICS: Array[String] = ["90Degree", "360Degree"]
 ## (Wall.gd, through the portal; Bored, 2026-11-03).
 const FLY_SECONDS := 0.975
 const FLY_DISTANCE := 300.0
+## How far back up its lane from where a note is given up (Constants.MISS_Z, behind the player) its MISS shows: 2 m ahead of
+## the eye (miss_place).
+const MISS_BACK := 3.5
 var _jump_visual: Node3D
 var _jump_turn := 0.0
 var _jump_face := false
@@ -38,10 +41,15 @@ var _piece_death_count := 0
 func set_collision_disabled(value: bool) -> void:
 	return
 
-# overriden by bombs and cubes
+## Overridden by bombs, notes and chain links. Returns how good the cut was, for its sound: 0 a mistake, up to 1 perfect
+## (Scoreboard.cut_quality).
 @warning_ignore("unused_parameter")
-func cut(saber: LightSaber, cut_speed: Vector3, cut_plane: Plane, controller: BeepSaberController) -> void:
-	return
+func cut(saber: LightSaber, cut_speed: Vector3, cut_plane: Plane, controller: BeepSaberController) -> float:
+	return 0.0
+
+## Where a missed note's MISS shows and sounds: back up its own lane, in front of the player whichever way it is turned.
+func miss_place() -> Vector3:
+	return global_transform.origin - _forward * MISS_BACK
 
 # this too
 func on_miss() -> void:
