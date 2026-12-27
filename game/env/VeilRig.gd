@@ -17,8 +17,8 @@ const FLOOR_SHADER := preload("res://game/env/VeilFloor.gdshader")
 ## the plain's height and reach (inside the sky sphere's 950 m)
 const PLAIN_Y := -6.0
 const PLAIN_RADIUS := 940.0
-## the seams: how far to each side of the track
-const SEAM_X := 70.0
+## the seams: how far to each side of the track (owner 2026-12-27: 70 m was too far out to notice while playing)
+const SEAM_X := 40.0
 ## the curtains: from CURTAIN_NEAR to CURTAIN_FAR along each seam (z, round the player), a thread every THREAD_STEP
 const CURTAIN_NEAR := -60.0
 const CURTAIN_FAR := -260.0
