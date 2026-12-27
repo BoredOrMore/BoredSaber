@@ -1506,7 +1506,7 @@ func _update_slash_block() -> void:
 			left_saber.set_color(colors[0])
 			right_saber.set_color(colors[1])
 	slash_block.set_shown(gamestate == gamestate_mapselection and main_menu.visible and not main_menu.disable_collision
-			and not highscore_keyboard.visible and menu.can_play())
+			and not highscore_keyboard.visible and menu.can_play(), Hud.HUD_EYE.y + menu_lift)
 
 ## Opens "Who's playing?" in front of the song menu; the menu behind takes no pointer input until it closes. The
 ## view keeps its height until the panel closes (_adjust_height).
@@ -1678,14 +1678,17 @@ func _on_ScenePool_new_scene_instanced(obj: Node3D, during_presizing: bool) -> v
 		else:
 			obj.visible = false
 
-## Turns and moves the play space to face the headset, and measures the menus' eye height again from it.
-func recenter():
+## Turns and moves the play space to face the headset. With measure_menus (Settings > Recenter) it also measures the
+## menus' eye height again; the headset's own recenter, which Pico OS also sends when the headset wakes, keeps the
+## height set before (owner, 2026-12-27).
+func recenter(measure_menus := false):
 	var xr_camera := $XROrigin3D/XRCamera3D as XRCamera3D
 	xr_origin.rotation.y -= xr_camera.global_rotation.y
 	xr_origin.position -= (xr_camera.global_position * Vector3(1,0,1)) - Vector3(0,0,1)
 	MixedReality.play_space_moved()
-	_menu_lift_measured = false
-	_place_menus()
+	if measure_menus:
+		_menu_lift_measured = false
+		_place_menus()
 
 func _set_hand(right: bool, hand: bool) -> void:
 	var angle_offset := -45. if hand else 0.
