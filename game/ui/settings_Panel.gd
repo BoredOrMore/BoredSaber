@@ -615,7 +615,7 @@ func _on_recenter_button_up() -> void:
 	await get_tree().create_timer(1).timeout
 	recenter_button.text = "Recenter"
 	recenter_button.disabled = false
-	beepsaber_game.recenter()
+	beepsaber_game.recenter(true)
 
 ## Opens or closes the left saber's colour picker; only one picker is open at a time, so they never overlap.
 func _on_left_saber_col_pressed() -> void:
