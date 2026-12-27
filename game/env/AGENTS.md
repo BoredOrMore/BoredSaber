@@ -111,12 +111,17 @@ Light stages (Veil, Lumia, Meridian: no built structure, only moving light on a 
 "movement and light play, no detailed Construct"; BLOCKOUT 2026-12-27, untuned, GPU unmeasured, not in the picker or
 the Auto pool yet; capture with `--env veil|lumia|meridian`)
 - `light_stage.gdshaderinc`: shared uniforms the three stages' materials take (`diag/bar/left/right/floor_color`,
-  `level` show intensity, `build` never-falling build-up, `drop` eased drop, `clock` show-paced seconds) and helpers
+  `level` show intensity, `build` never-falling build-up, `drop` eased drop, `clock` show-paced seconds, `chapter`
+  0-2 eased) and helpers
   (`ls_line`, `ls_ground`, `ls_far_fade`, `ls_hot`); include after `fog_light.gdshaderinc`. Every frame
   `EventDriver._update_light_stage` sets them on the visible rig's `materials` and on the sky (`LIGHT_*` consts there).
 - `VeilRig.gd` (tool, `VeilRig`): a plain (`VeilFloor.gdshader`: seams at +-`SEAM_X`, pools under the curtains) and
-  one mesh of upright thread quads on both sides from `CURTAIN_NEAR` to `CURTAIN_FAR` (`VeilThread.gdshader`: height
-  and lean from `level`, `build`, `drop`, pulses on `clock`, min pixel width). `LightRig` "veil": diagonal beams from
+  one mesh of thread quads on both sides from `CURTAIN_NEAR` to `CURTAIN_FAR` (`VeilThread.gdshader`: each thread a
+  segment morphing through three chapters by `chapter` (owner 2026-12-27): Veil curtains (height and lean from
+  `level`, `build`, `drop`), Loom (threads woven into a canopy over the aisle, above y 40 over the track), Rise
+  (strokes drifting up off the seams); pulses on `clock`, min pixel width). Chapters begin at the song's two longest
+  peak sections and stay to the end (`EventDriver.chapter_beats`, `CHAPTER_*` consts; tested in
+  `tests/test_show_intensity.gd`). `LightRig` "veil": diagonal beams from
   `beam_foot` meet at `BEAM_MEET`, waving lasers at `far_spot`. `VeilSky.gdshader`: dark with the air's glow.
 - `LumiaRig.gd` (tool, `LumiaRig`): a plain to just past the horizon fixtures (`LumiaFloor.gdshader`: three seams a
   side with gliding segments, two raking bands swinging from the hinges, the track's shadow). `LightRig` "lumia":

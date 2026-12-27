@@ -810,6 +810,8 @@ func start_show(events: Array[EventInfo], bpm: float) -> void:
 	_monolith_slit = 0.0
 	_light_drop = false
 	_light_drop_ease = 0.0
+	_light_chapter_beats = chapter_beats(_intensity_curve, bpm)
+	_light_chapter = 0.0
 	show_beat = 0.0
 	classic_rig.set_built(0.0)
 
@@ -917,6 +919,16 @@ var _light_drop := false
 var _light_drop_seconds := 0.0
 var _light_drop_ease := 0.0
 var _light_clock := 0.0
+## The light stages' chapters (owner 2026-12-27: the stage changes shape at the song's two biggest drops and stays so):
+## a chapter starts at each peak section, a run of the curve over STRIP_DROP held CHAPTER_PEAK_SECONDS, the
+## CHAPTER_COUNT - 1 longest taken in song order; a song with fewer peaks changes at its steepest rise after each
+## CHAPTER_FALLBACK share of the song instead. The shape morphs over CHAPTER_MORPH_SECONDS (untuned).
+const CHAPTER_COUNT := 3
+const CHAPTER_PEAK_SECONDS := 8.0
+const CHAPTER_FALLBACK: Array[float] = [1.0 / 3.0, 2.0 / 3.0]
+const CHAPTER_MORPH_SECONDS := 1.5
+var _light_chapter_beats := PackedFloat32Array()
+var _light_chapter := 0.0
 
 ## Drives a light-and-motion stage's `materials` and the sky from the light groups and the show.
 func _update_light_stage(materials: Array[ShaderMaterial], delta: float) -> void:
@@ -927,6 +939,11 @@ func _update_light_stage(materials: Array[ShaderMaterial], delta: float) -> void
 	_light_drop_ease = move_toward(_light_drop_ease, 1.0 if _light_drop else 0.0,
 			delta / (LIGHT_DROP_RISE_SECONDS if _light_drop else LIGHT_DROP_FALL_SECONDS))
 	_light_clock += delta * (LIGHT_CLOCK_REST + LIGHT_CLOCK_GAIN * _intensity)
+	var chapter := 0
+	if not menu_focus:
+		for beat in _light_chapter_beats:
+			chapter += 1 if show_beat >= beat else 0
+	_light_chapter = move_toward(_light_chapter, chapter, delta / CHAPTER_MORPH_SECONDS)
 	var values := {
 		&"diag_color": diagonal_lasers_material.get_shader_parameter(&"light_color"),
 		&"bar_color": square_lasers_material.get_shader_parameter(&"light_color"),
@@ -937,10 +954,47 @@ func _update_light_stage(materials: Array[ShaderMaterial], delta: float) -> void
 		&"build": build,
 		&"drop": smoothstep(0.0, 1.0, _light_drop_ease),
 		&"clock": _light_clock,
+		&"chapter": floorf(_light_chapter) + smoothstep(0.0, 1.0, fmod(_light_chapter, 1.0)),
 	}
 	for material: ShaderMaterial in materials + [sphere_material]:
 		for key: StringName in values:
 			material.set_shader_parameter(key, values[key])
+
+## The beats where the light stages' chapters 2 and up begin in `curve` (intensity_curve at `bpm`), in song order: the
+## starts of the longest peak sections, else the steepest rise in each span from one CHAPTER_FALLBACK share to the next (see CHAPTER_COUNT). Empty for a
+## song without light events, which stays dark and never changes.
+static func chapter_beats(curve: PackedFloat32Array, bpm: float) -> PackedFloat32Array:
+	var beats := PackedFloat32Array()
+	if curve.is_empty() or bpm <= 0.0:
+		return beats
+	var hold := roundi(CHAPTER_PEAK_SECONDS * bpm / 60.0 / INTENSITY_STEP)
+	var peaks: Array[Vector2i] = []  # (start step, length in steps)
+	var start := -1
+	for i in curve.size() + 1:
+		var high := i < curve.size() and curve[i] > STRIP_DROP
+		if high and start < 0:
+			start = i
+		elif not high and start >= 0:
+			if i - start >= hold:
+				peaks.append(Vector2i(start, i - start))
+			start = -1
+	peaks.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y > b.y)
+	peaks.resize(mini(peaks.size(), CHAPTER_COUNT - 1))
+	if peaks.size() == CHAPTER_COUNT - 1:
+		peaks.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.x < b.x)
+		for peak in peaks:
+			beats.append(peak.x * INTENSITY_STEP)
+		return beats
+	for k in CHAPTER_FALLBACK.size():
+		# each fallback looks only up to the next one's share, so two never land together
+		var from := int(CHAPTER_FALLBACK[k] * (curve.size() - 1))
+		var to := int(CHAPTER_FALLBACK[k + 1] * (curve.size() - 1)) if k + 1 < CHAPTER_FALLBACK.size() else curve.size()
+		var best := from + 1
+		for i in range(from + 1, to):
+			if curve[i] - curve[i - 1] > curve[best] - curve[best - 1]:
+				best = i
+		beats.append(mini(best, curve.size() - 1) * INTENSITY_STEP)
+	return beats
 
 ## How close the drop after `beat` in `curve` (intensity_curve at `bpm`) is: 0 when none comes within BUILD_UP_SECONDS,
 ## rising to 1 as it arrives.

@@ -1,7 +1,8 @@
 extends Node
 # Headless checks for the show's intensity curve (EventDriver.intensity_curve), which builds the stage as the song builds,
 # and for the track's turn on 90/360 maps (EventDriver.Turn): eased in and out, never jerking when a new turn comes;
-# and for Henge's drop (EventDriver.henge_drop): held through the intensity's flicker at the threshold.
+# and for Henge's drop (EventDriver.henge_drop): held through the intensity's flicker at the threshold;
+# and for the light stages' chapters (EventDriver.chapter_beats): at the two longest peaks, else a fallback.
 # Run: godot --headless --path . res://tests/test_show_intensity.tscn
 
 var failures := 0
@@ -94,6 +95,7 @@ func _ready() -> void:
 
 	check_turn()
 	check_henge_drop()
+	check_chapters()
 	print("%d failure(s)" % failures)
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -142,3 +144,24 @@ func check_henge_drop() -> void:
 	var none: Array[EventInfo] = []
 	check(EventDriver.build_up(EventDriver.intensity_curve(none, 120.0), 4.0, 120.0) == 0.0,
 		"without light events nothing builds up: Henge stays dark")
+
+## Chapters begin at the two longest peak sections in song order, a short peak doesn't count, a song without peaks falls
+## back to the steepest rise in its second and last thirds, and a song without lights never changes.
+func check_chapters() -> void:
+	# 120 BPM, 0.5-beat steps (8 s = 32 steps): peaks of 40, 10 (too short) and 36 steps over a low curve
+	var curve := PackedFloat32Array()
+	curve.resize(400)
+	curve.fill(0.1)
+	for range_: Vector2i in [Vector2i(60, 100), Vector2i(150, 160), Vector2i(250, 286)]:
+		for i in range(range_.x, range_.y):
+			curve[i] = 1.0
+	var beats := EventDriver.chapter_beats(curve, 120.0)
+	check(beats == PackedFloat32Array([30.0, 125.0]), "chapters start at the two longest peaks (got %s)" % beats)
+	var one := PackedFloat32Array()
+	one.resize(300)
+	one.fill(0.1)
+	for i in range(200, 240):
+		one[i] = 0.5
+	var fallback := EventDriver.chapter_beats(one, 120.0)
+	check(fallback == PackedFloat32Array([50.0, 100.0]), "no peaks: the steepest rise in each later third (got %s)" % fallback)
+	check(EventDriver.chapter_beats(PackedFloat32Array(), 120.0).is_empty(), "no lights: no chapters")
