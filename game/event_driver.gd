@@ -91,6 +91,9 @@ const SKY_SHADERS := {
 	"metal_factory": preload("res://game/env/MetalFactorySky.gdshader"),
 	"henge": preload("res://game/env/HengeSky.gdshader"),
 	"monolith": preload("res://game/env/MonolithSky.gdshader"),
+	"veil": preload("res://game/env/VeilSky.gdshader"),
+	"lumia": preload("res://game/env/LumiaSky.gdshader"),
+	"meridian": preload("res://game/env/MeridianSky.gdshader"),
 }
 
 var ring_rot_speed := 0.0
@@ -127,7 +130,11 @@ const STINGER_ROOMS := {
 	# Monolith: an open plain, near dry, one late slap off the slab 520 m away (about 3 s there and back, faint), to its side
 	"monolith": [{&"room_size": 0.15, &"damping": 0.6, &"wet": 0.04},
 			{&"tap1_active": true, &"tap1_delay_ms": 3000.0, &"tap1_level_db": -26.0, &"tap1_pan": -0.5,
-			&"tap2_active": false}]
+			&"tap2_active": false}],
+	# Veil, Lumia, Meridian: an open plain with nothing to answer back, near dry
+	"veil": [{&"room_size": 0.15, &"damping": 0.6, &"wet": 0.04}, {&"tap1_active": false, &"tap2_active": false}],
+	"lumia": [{&"room_size": 0.15, &"damping": 0.6, &"wet": 0.04}, {&"tap1_active": false, &"tap2_active": false}],
+	"meridian": [{&"room_size": 0.15, &"damping": 0.6, &"wet": 0.04}, {&"tap1_active": false, &"tap2_active": false}]
 }
 
 ## The scenery around the track, one of the ids in Settings.ENVIRONMENTS other than "auto".
@@ -289,6 +296,9 @@ const PLATFORM_LIGHTS := preload("res://game/env/platform_lights.tres")
 @onready var metal_factory_rig := $Level/MetalFactoryRig as MetalFactoryRig
 @onready var henge_rig := $Level/HengeRig as HengeRig
 @onready var monolith_rig := $Level/MonolithRig as MonolithRig
+@onready var veil_rig := $Level/VeilRig as VeilRig
+@onready var lumia_rig := $Level/LumiaRig as LumiaRig
+@onready var meridian_rig := $Level/MeridianRig as MeridianRig
 
 @onready var ring_anim_player := $Level/rings/AnimationPlayer as AnimationPlayer
 @onready var left_laser_anim_player := $Level/LeftWavingLasers/AnimationPlayer as AnimationPlayer
@@ -503,6 +513,9 @@ func show_scenery_for_mixed_reality() -> void:
 	metal_factory_rig.visible = environment == "metal_factory" and not Settings.mixed_reality
 	henge_rig.visible = environment == "henge" and not Settings.mixed_reality
 	monolith_rig.visible = environment == "monolith" and not Settings.mixed_reality
+	veil_rig.visible = environment == "veil" and not Settings.mixed_reality
+	lumia_rig.visible = environment == "lumia" and not Settings.mixed_reality
+	meridian_rig.visible = environment == "meridian" and not Settings.mixed_reality
 	stage_smoke.visible = Settings.smoke and not Settings.mixed_reality
 	_dust.visible = not Settings.mixed_reality
 	# Metal Factory has no moving heads: its lights glow in the wall vents
@@ -625,6 +638,9 @@ func _process(delta: float) -> void:
 		_update_henge(delta)
 	if monolith_rig.visible:
 		_update_monolith(delta)
+	for rig: Node3D in [veil_rig, lumia_rig, meridian_rig]:
+		if rig.visible:
+			_update_light_stage(rig.get(&"materials"), delta)
 	if environment == "metal_factory":
 		metal_factory_rig.set_vent_colors(diagonal_lasers_material.get_shader_parameter(&"light_color"),
 				left_waving_lasers_material.get_shader_parameter(&"light_color"),
@@ -792,6 +808,8 @@ func start_show(events: Array[EventInfo], bpm: float) -> void:
 	_henge_flood = 0.0
 	_monolith_drop = false
 	_monolith_slit = 0.0
+	_light_drop = false
+	_light_drop_ease = 0.0
 	show_beat = 0.0
 	classic_rig.set_built(0.0)
 
@@ -882,6 +900,47 @@ func _update_monolith(delta: float) -> void:
 	face.set_shader_parameter(&"floor_color", track_lights_material.get_shader_parameter(&"light_color"))
 	face.set_shader_parameter(&"lit", lit)
 	face.set_shader_parameter(&"slit", _monolith_slit)
+
+## The light-and-motion stages' show (Veil, Lumia, Meridian; blockouts 2026-12-27, owner: "movement and light play"),
+## the same for all three, from the show's intensity like Monolith's: `level` the show built so far (LIGHT_BUILT_SHARE
+## of the way by _built) or the run-up to a drop (build_up), `build` the run-up alone, `drop` a drop (henge_drop's rule
+## and hold) easing in over LIGHT_DROP_RISE_SECONDS and out over LIGHT_DROP_FALL_SECONDS, `clock` a time that runs
+## LIGHT_CLOCK_REST to LIGHT_CLOCK_REST + LIGHT_CLOCK_GAIN times as fast as the intensity rises (motion speeds with the
+## song). Set on every one of the stage's materials and its sky (light_stage.gdshaderinc). A map without light events
+## builds nothing and its colours stay black: the stage stays dark (the owner's rule). Untuned.
+const LIGHT_BUILT_SHARE := 0.6
+const LIGHT_DROP_RISE_SECONDS := 1.2
+const LIGHT_DROP_FALL_SECONDS := 4.0
+const LIGHT_CLOCK_REST := 0.5
+const LIGHT_CLOCK_GAIN := 1.0
+var _light_drop := false
+var _light_drop_seconds := 0.0
+var _light_drop_ease := 0.0
+var _light_clock := 0.0
+
+## Drives a light-and-motion stage's `materials` and the sky from the light groups and the show.
+func _update_light_stage(materials: Array[ShaderMaterial], delta: float) -> void:
+	_light_drop_seconds = _light_drop_seconds + delta if _light_drop else 0.0
+	_light_drop = not menu_focus and henge_drop(_light_drop, _intensity, _light_drop_seconds)
+	var build := 0.0 if menu_focus else build_up(_intensity_curve, show_beat, _show_bpm)
+	var level := 1.0 if menu_focus else maxf(_built * LIGHT_BUILT_SHARE, build)
+	_light_drop_ease = move_toward(_light_drop_ease, 1.0 if _light_drop else 0.0,
+			delta / (LIGHT_DROP_RISE_SECONDS if _light_drop else LIGHT_DROP_FALL_SECONDS))
+	_light_clock += delta * (LIGHT_CLOCK_REST + LIGHT_CLOCK_GAIN * _intensity)
+	var values := {
+		&"diag_color": diagonal_lasers_material.get_shader_parameter(&"light_color"),
+		&"bar_color": square_lasers_material.get_shader_parameter(&"light_color"),
+		&"left_color": left_waving_lasers_material.get_shader_parameter(&"light_color"),
+		&"right_color": right_waving_lasers_material.get_shader_parameter(&"light_color"),
+		&"floor_color": track_lights_material.get_shader_parameter(&"light_color"),
+		&"level": level,
+		&"build": build,
+		&"drop": smoothstep(0.0, 1.0, _light_drop_ease),
+		&"clock": _light_clock,
+	}
+	for material: ShaderMaterial in materials + [sphere_material]:
+		for key: StringName in values:
+			material.set_shader_parameter(key, values[key])
 
 ## How close the drop after `beat` in `curve` (intensity_curve at `bpm`) is: 0 when none comes within BUILD_UP_SECONDS,
 ## rising to 1 as it arrives.

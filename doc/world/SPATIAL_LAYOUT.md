@@ -112,6 +112,14 @@ Plain boxes in `HengeRig.gd`, every size a named constant there; for 90 and 360 
 - Note corridor: within 320 m in any direction nothing rises above y -5 but the platform itself; the notes' 300 m
   fly-in is clear.
 
+## Light stages (BLOCKOUT 2026-12-27, `game/env/VeilRig.gd`, `LumiaRig.gd`, `MeridianRig.gd`)
+- Veil: plain at y -6; thread curtains at x +-60 to 70 m (`SEAM_X`), from z -60 to -260, 40 m tall at rest, up to
+  140 m at a drop; diagonal beams rise from the curtains' feet and meet over the track at (0, 70, -180), so they
+  cross y -5 to +30 only out at the sides, never in the notes' fly-in path.
+- Lumia: plain at y -6 out to 440 m; horizon fixtures at z -420 (beyond the 320 m clear zone), hinges at x +-160.
+- Meridian: plain at y -12 only; every laser stowed at y -40; fronts are drawn on the plain, so nothing stands in the
+  note corridor.
+
 ## Exclusion zones
 - The note corridor: lanes ±1.2 m (more when wide), y 0 to 2.5, from the player to the far spawn. No scenery,
   particles or bright light inside it.

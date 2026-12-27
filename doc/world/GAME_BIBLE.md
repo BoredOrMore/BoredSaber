@@ -66,6 +66,13 @@ See `SPATIAL_LAYOUT.md` (origin, bounds, corridor, exclusion zones) and the root
   cloud" and "clouds only far away"). The clouds are stylized like the
   owner's reference: layered upright flats with rows of round puffs on top and a thin bright rim, paler with distance.
 
+## Light stages: Veil, Lumia, Meridian (owner, 2026-12-27)
+- The owner cancelled Datum and asked for no more detailed constructed scenery ("Construct"); new stages are about
+  movement and light play. Three concepts were blocked out together for him to compare: Veil (two walls of light
+  threads that rise and lean with the song), Lumia (a horizon with swinging sky lines and a V of beams), Meridian
+  (light fronts sweeping across a blank plain). Concepts doc: https://claude.ai/artifact/STp66Q8eT6CXkwAykb1KQN .
+- Blockouts only: untuned, GPU unmeasured, not in the picker or the Auto pool until the owner picks one.
+
 ## Stage stories (agreed with the owner, 2026-10-24, as a first version)
 - Classic: a steel tunnel where a lighting crew rehearses its show. The rings are calibration gates; the moving
   heads are the crew's rig, waiting for the song to start.

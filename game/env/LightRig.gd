@@ -95,7 +95,16 @@ const FOG_KEYS := {
 	"henge": Vector4(0.0, 0.05, -1.0, 0.04),
 	# Monolith: the horizon's glow behind the slab, 30 degrees left of ahead, gently (MonolithSky.gdshader)
 	"monolith": Vector4(-0.5, 0.05, -0.866, 0.06),
+	# Veil, Lumia, Meridian: the horizon straight ahead, gently (their skies)
+	"veil": Vector4(0.0, 0.05, -1.0, 0.05),
+	"lumia": Vector4(0.0, 0.05, -1.0, 0.05),
+	"meridian": Vector4(0.0, 0.05, -1.0, 0.05),
 }
+
+## the light-and-motion stages (blockouts 2026-12-27): no square bars; Meridian has no beams at all
+const LIGHT_STAGES := ["veil", "lumia", "meridian"]
+## Lumia's beams: how thick the air they fade into is, a part of the beams' own (untuned)
+const LUMIA_BEAM_FOG := 0.25
 
 ## Monolith's diagonal beams: how far they lean out from the slab's face as they rise (untuned)
 const MONOLITH_LEAN := -0.08
@@ -148,14 +157,14 @@ func apply(id: String) -> void:
 	for laser: Node3D in _d.diagonal_lasers + waving:
 		for beam in laser.get_children():
 			if beam is MeshInstance3D:
-				(beam as MeshInstance3D).visible = id != "metal_factory"
+				(beam as MeshInstance3D).visible = id != "metal_factory" and id != "meridian"
 	# the sky sphere (100 m) would hide the canyon's far city and landmark tower (to 800 m out) and Neon Grid's arches:
 	# there it is drawn CANYON_SKY_SCALE or NEON_SKY_SCALE times as far; elsewhere at its size, where it hides the beams'
 	# far ends
 	var sky_scale := 1.0
 	if id == "night_city":
 		sky_scale = CANYON_SKY_SCALE
-	elif id == "neon_grid" or id == "classic" or id == "pulse_void" or id == "henge" or id == "monolith":
+	elif id == "neon_grid" or id == "classic" or id == "pulse_void" or id == "henge" or id == "monolith" or id in LIGHT_STAGES:
 		# Classic's tunnel runs 600 m ahead (ClassicRig): the sky behind its far end
 		sky_scale = NEON_SKY_SCALE
 	(_d.get_node(^"Level/Sphere") as Node3D).scale = Vector3.ONE * sky_scale
@@ -173,12 +182,14 @@ func apply(id: String) -> void:
 				if value == null:
 					value = RenderingServer.shader_get_parameter_default(material.shader.get_rid(), param)
 				# the dummy renderer (headless runs) knows no defaults: NeonRibbon.gdshader's, kept in step by hand
-				return value if value != null else {&"width": 0.4, &"brightness": 3.5}[param]
-			_beam_rest[material] = [rest_of.call(&"width"), rest_of.call(&"brightness")]
+				return value if value != null else {&"width": 0.4, &"brightness": 3.5, &"fog_density": 0.005}[param]
+			_beam_rest[material] = [rest_of.call(&"width"), rest_of.call(&"brightness"), rest_of.call(&"fog_density")]
 		var rest: Array = _beam_rest[material]
 		var void_stage := id == "pulse_void"
 		material.set_shader_parameter(&"width", rest[0] * VOID_BEAM_WIDTH if void_stage else rest[0])
 		material.set_shader_parameter(&"brightness", rest[1] * VOID_BEAM_BRIGHTNESS if void_stage else rest[1])
+		# Lumia's beams stand on the horizon, 400 m out: thinner air, or they fade before they show
+		material.set_shader_parameter(&"fog_density", rest[2] * LUMIA_BEAM_FOG if id == "lumia" else rest[2])
 	# Classic's waving lasers leave from follow spots, every other laser from a moving head (LaserFixtures)
 	for i in waving.size():
 		_d._fixtures.set_kind(_d.diagonal_lasers.size() + i, LaserFixtures.FOLLOW_SPOT if id == "classic" else LaserFixtures.MOVING_HEAD)
@@ -251,6 +262,39 @@ func apply(id: String) -> void:
 				aim(_d.diagonal_lasers[i], MonolithRig.ledge_spot((i + 0.5) / diagonal), MonolithRig.up_face(MONOLITH_LEAN))
 			for i in waving.size():
 				waving[i].global_position = MonolithRig.ledge_spot((i + 1.0) / (waving.size() + 1.0))
+			for bar in square_bars():
+				bar.visible = false
+		"veil":
+			# two curtains of light (VeilRig, blockout): the diagonal lasers' beams rise from the seams' near ends to meet over
+			# the track ahead, the waving lasers' fixtures stand at the seams' far ends; the curtains, seams and horizon carry
+			# the rest (EventDriver._update_light_stage), so the square bars are left out
+			var diagonal := _d.diagonal_lasers.size()
+			for i in diagonal:
+				var foot := VeilRig.beam_foot(i, diagonal)
+				aim(_d.diagonal_lasers[i], foot, VeilRig.beam_way(foot))
+			for i in waving.size():
+				waving[i].global_position = VeilRig.far_spot(i, waving.size())
+			for bar in square_bars():
+				bar.visible = false
+		"lumia":
+			# the horizon that sings (LumiaRig, blockout): the waving lasers stand on the horizon and swing as the sky lines,
+			# drawn SKY_LINE_STRETCH times as long; the diagonal lasers fan up from its middle as a V; no square bars
+			var diagonal := _d.diagonal_lasers.size()
+			for i in diagonal:
+				aim(_d.diagonal_lasers[i], LumiaRig.v_root(), LumiaRig.v_way(i, diagonal))
+			for i in waving.size():
+				var laser := waving[i]
+				laser.global_position = LumiaRig.hinge_spot(i, waving.size())
+				laser.scale.z *= LumiaRig.SKY_LINE_STRETCH
+			for bar in square_bars():
+				bar.visible = false
+		"meridian":
+			# light crossing a plain (MeridianRig, blockout): no beams (hidden above); the fixtures are put away under the
+			# plain, out of sight; no square bars
+			var i := 0
+			for laser: Node3D in _d.diagonal_lasers + waving:
+				laser.global_position = MeridianRig.stowed_spot(i)
+				i += 1
 			for bar in square_bars():
 				bar.visible = false
 		"metal_factory":

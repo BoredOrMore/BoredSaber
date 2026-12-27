@@ -9,7 +9,7 @@ Read the root `AGENTS.md` first ("Light", "Colour rules", "Pico 4 constraints").
 
 - Scene: `game/event_driver.tscn` (`Level/`): the sky `Sphere`, the five light-group holders (`DiagonalLasers`,
   `SquareLasers`, `Left/RightWavingLasers`, `TrackTurn/TrackLights`), the old `rings`, `ClassicRig`, `NeonGridRig`,
-  `NightCityRig`, `MetalFactoryRig`, `PulseVoid`, `HengeRig`, `MonolithRig`, `NeonGrid` floor, `TrackDeck`, `StageSmoke`. Every rig is built at load
+  `NightCityRig`, `MetalFactoryRig`, `PulseVoid`, `HengeRig`, `MonolithRig`, `VeilRig`, `LumiaRig`, `MeridianRig`, `NeonGrid` floor, `TrackDeck`, `StageSmoke`. Every rig is built at load
   (tool scripts, `_ready`) and stays in memory; only visibility changes.
 - The track turns with the notes on 90/360 maps (`EventDriver._turn_track`): `Level/TrackTurn` (the edge light strips) and `TrackDeck.turn` (deck and curbs) turn about the player's
   standing point (`Constants.PLAYER_Z`) to `Map.track_rotation(show_beat)`, easing over `TRACK_TURN_TIME` (0.8 s,
@@ -106,6 +106,27 @@ Henge (24 monoliths round the player, for 90/360 maps; BLOCKOUT 2026-10-29)
 - `HengeFloor.gdshader`: dark ground plus vertex-colour bands of the haze's colour; `flood` (the drop, eased) brightens
   the bands and adds `FLOOD_LEVEL` grey, capped at `FLOOR_MAX` below the notes. `HengeSky.gdshader`: dark with a
   neutral horizon glow (no `bg_<type>`). Picked only in the menu or for 90/360 maps; never by Follow map.
+
+Light stages (Veil, Lumia, Meridian: no built structure, only moving light on a bare dark plain; owner 2026-12-27
+"movement and light play, no detailed Construct"; BLOCKOUT 2026-12-27, untuned, GPU unmeasured, not in the picker or
+the Auto pool yet; capture with `--env veil|lumia|meridian`)
+- `light_stage.gdshaderinc`: shared uniforms the three stages' materials take (`diag/bar/left/right/floor_color`,
+  `level` show intensity, `build` never-falling build-up, `drop` eased drop, `clock` show-paced seconds) and helpers
+  (`ls_line`, `ls_ground`, `ls_far_fade`, `ls_hot`); include after `fog_light.gdshaderinc`. Every frame
+  `EventDriver._update_light_stage` sets them on the visible rig's `materials` and on the sky (`LIGHT_*` consts there).
+- `VeilRig.gd` (tool, `VeilRig`): a plain (`VeilFloor.gdshader`: seams at +-`SEAM_X`, pools under the curtains) and
+  one mesh of upright thread quads on both sides from `CURTAIN_NEAR` to `CURTAIN_FAR` (`VeilThread.gdshader`: height
+  and lean from `level`, `build`, `drop`, pulses on `clock`, min pixel width). `LightRig` "veil": diagonal beams from
+  `beam_foot` meet at `BEAM_MEET`, waving lasers at `far_spot`. `VeilSky.gdshader`: dark with the air's glow.
+- `LumiaRig.gd` (tool, `LumiaRig`): a plain to just past the horizon fixtures (`LumiaFloor.gdshader`: three seams a
+  side with gliding segments, two raking bands swinging from the hinges, the track's shadow). `LightRig` "lumia":
+  diagonal beams in a V from `v_root`, waving lasers lying along the horizon at `hinge_spot`, stretched
+  `SKY_LINE_STRETCH`, in thinner air (`LightRig.LUMIA_BEAM_FOG`). `LumiaSky.gdshader`: horizon line and a dawn band
+  that swells with `level` and `drop`.
+- `MeridianRig.gd` (tool, `MeridianRig`): only a plain (`MeridianFloor.gdshader`: slanted light fronts sweeping in
+  from the horizon, a full-width front at a drop, seams with pulses, a pool round the platform). All lasers are
+  stowed under the plain (`stowed_spot`). `MeridianSky.gdshader`: horizon line and two meridians lit by the drop.
+  Risk to check on the headset: large fronts moving toward the player can cause vection (felt self-motion).
 
 Monolith (one colossal slab down a valley filled by a cloud sea between hills, seen from a tall pillar, abstract; in
 the Auto pool; BLOCKOUT 2026-10-31; cloud sea and hills from GPT, owner 2026-11-01)
