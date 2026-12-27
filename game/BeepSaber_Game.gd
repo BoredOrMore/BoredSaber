@@ -1251,7 +1251,7 @@ func on_settings_changed(key: StringName) -> void:
 
 ## Tells the note shaders which look to draw (Note style).
 func _apply_note_style() -> void:
-	RenderingServer.global_shader_parameter_set(&"note_softly_lit", Settings.note_style == "Softly lit")
+	RenderingServer.global_shader_parameter_set(&"note_plain", Settings.note_style == "Plain")
 
 ## Tells the note shaders how bright their colours may be (Darker notes).
 func _apply_note_brightness() -> void:

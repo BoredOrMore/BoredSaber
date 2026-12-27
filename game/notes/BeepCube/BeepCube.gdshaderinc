@@ -1,5 +1,5 @@
 // A note's look, whole and cut: BeepCube.gdshader draws whole notes (and halves in the Reflective look), CutHalf.gdshader
-// (#define CUT_HALF) the halves of Softly lit ones. A cut's halves fly up to a metre from the eye, so they cover much of the
+// (#define CUT_HALF) the halves of Plain ones. A cut's halves fly up to a metre from the eye, so they cover much of the
 // view, and in the whole note's shader their pixels were the dearest part of a cut (doc/research/cut-dust-plan.md, section
 // 8). A half's smooth plastic shade is worked out at the mesh's corners instead, and only its arrow and cut edge per pixel.
 #include "res://game/env/portal_mask.gdshaderinc"

@@ -138,7 +138,7 @@ note_max_value={
 "type": "float",
 "value": 1.0
 }
-note_softly_lit={
+note_plain={
 "type": "bool",
 "value": true
 }

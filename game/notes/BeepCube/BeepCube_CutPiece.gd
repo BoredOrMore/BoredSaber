@@ -3,7 +3,7 @@ class_name CutPiece
 
 # structure of nodes that represent a cut piece of a cube (ie. one half)
 static var cube_phys_mat := load("res://game/notes/BeepCube/BeepCube_Cut.phymat") as PhysicsMaterial
-## The whole note's shader, and the lighter one a Softly lit note's halves take (BeepCube.gdshaderinc says why). The
+## The whole note's shader, and the lighter one a Plain note's halves take (BeepCube.gdshaderinc says why). The
 ## Reflective look needs its shade per pixel, so its halves keep the note's; a chain link's halves keep their own.
 const NOTE_SHADER := preload("res://game/notes/BeepCube/BeepCube.gdshader")
 const HALF_SHADER := preload("res://game/notes/BeepCube/CutHalf.gdshader")
@@ -48,7 +48,7 @@ func _init(parent: Node3D, mesh_in: Mesh, mat_in: ShaderMaterial, bouncy: bool) 
 ## Gives a note's half the shader for the note style picked in the settings.
 func _pick_shader() -> void:
 	if _of_note:
-		var shader := HALF_SHADER if Settings.note_style == "Softly lit" else NOTE_SHADER
+		var shader := HALF_SHADER if Settings.note_style == "Plain" else NOTE_SHADER
 		var material := mesh.material_override as ShaderMaterial
 		if material.shader != shader:
 			material.shader = shader

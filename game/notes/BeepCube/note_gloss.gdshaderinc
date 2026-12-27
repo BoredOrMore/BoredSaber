@@ -1,10 +1,10 @@
 // The note looks, shared by BeepCube.gdshader and ChainLink.gdshader. The player picks one (Settings.note_style, the global
-// note_softly_lit; owner, 2026-12-25): Softly lit, plain plastic (the default), or Reflective, polished and colour-coated as
+// note_plain; owner, 2026-12-25): Plain, glossy plastic (the default), or Reflective, polished and colour-coated as
 // measured on Beat Saber's trailer (309 frames of its notes, doc https://claude.ai/artifact/4EKjj2qjV4at3xMr6NqACz).
 // Fake light only (AGENTS.md "Light", rule 10), a few math operations per pixel, no texture:
 //   1. glow: the note's colour glowing on its own, faces turned up brighter, faces turned down darker
-//   2. Softly lit (note_plastic): the glow is brighter and the plastic mirrors one wide soft light over the player's
-//      shoulders. A face toward the player is evenly bright and its rounded edges fall off to a darker rim
+//   2. Plain (note_plastic): the glow alone, at a medium level so the colour stays clear in a dark scene (the look from
+//      before 2026-12-25: the owner found the brighter Softly lit plastic too bright on the headset, 2026-12-27)
 //      Reflective (note_polished): the face mirrors a room of its own (note_studio): one wide light ahead, a soft dark
 //      spot to each side, dark straight above and below. The face mirrors as if slightly hollow, so the spots slide over
 //      it as the note comes in and squeeze into thin lines where it turns into its rounded edge (kept: taken out and put
@@ -21,7 +21,7 @@
 // The arrow and dot (white-hot core going to the note's colour, with a halo) are drawn by the note's own shader.
 // All values untuned until a headset playtest.
 
-global uniform bool note_softly_lit;
+global uniform bool note_plain;
 
 const float GLOSS_GLOW = 0.2;
 const float STUDIO_LIGHT = 0.85;
@@ -42,12 +42,8 @@ const vec2 SPOT_SIZE = vec2(0.17, 0.272);
 // height)
 const float POLE_DARK = 0.85;
 const vec2 POLE_FROM = vec2(0.52, 0.85);
-// Softly lit: the body's own glow, and the wide light it mirrors: how bright, how far over the eye it hangs, and from where
-// to where a mirrored direction runs into it (cosine)
-const float PLASTIC_GLOW = 0.5;
-const float SHEEN = 0.42;
-const float SHEEN_RISE = 0.3;
-const vec2 SHEEN_SPREAD = vec2(-0.7, 0.95);
+// Plain: the body's own glow
+const float PLASTIC_GLOW = 0.55;
 const float GLOSS_FORM_TOP = 1.15;
 const float GLOSS_FORM_BOTTOM = 0.55;
 const float GLOSS_F0 = 0.04;
@@ -72,10 +68,9 @@ float note_studio(vec3 dir, vec3 front) {
 	return light * (1.0 - POLE_DARK * smoothstep(POLE_FROM.x, POLE_FROM.y, abs(dir.y)));
 }
 
-// The Softly lit look's colour for a face: `form` the shade for how far it faces up, the rest as in note_gloss.
-vec3 note_plastic(vec3 body, vec3 n, vec3 v, float form) {
-	float ahead = dot(reflect(-v, n), normalize(v + vec3(0.0, SHEEN_RISE, 0.0)));
-	return body * (PLASTIC_GLOW * form + SHEEN * smoothstep(SHEEN_SPREAD.x, SHEEN_SPREAD.y, ahead));
+// The Plain look's colour for a face: `form` the shade for how far it faces up.
+vec3 note_plastic(vec3 body, float form) {
+	return body * PLASTIC_GLOW * form;
 }
 
 // The Reflective look's colour for a face: `form` the shade for how far it faces up, the rest as in note_gloss.
@@ -91,8 +86,8 @@ vec3 note_polished(vec3 body, vec3 n, vec3 v, float form, float bevel, vec3 plac
 vec3 note_gloss(vec3 body, vec3 n, vec3 v, float bevel, vec3 place, vec3 front) {
 	float form = mix(GLOSS_FORM_BOTTOM, GLOSS_FORM_TOP, n.y * 0.5 + 0.5);
 	vec3 lit;
-	if (note_softly_lit) {
-		lit = note_plastic(body, n, v, form);
+	if (note_plain) {
+		lit = note_plastic(body, form);
 	} else {
 		lit = note_polished(body, n, v, form, bevel, place, front);
 	}

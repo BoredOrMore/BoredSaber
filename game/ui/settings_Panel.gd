@@ -323,7 +323,7 @@ const ATMOSPHERE_HINTS := {
 }
 const NOTE_STYLE_HINTS := {
 	"Reflective": "Notes shine like polished metal",
-	"Softly lit": "Notes look like plain plastic",
+	"Plain": "Notes look like glossy coloured plastic",
 }
 var _note_style_chips := {}
 var _note_style_hint := Label.new()

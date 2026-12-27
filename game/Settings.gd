@@ -326,9 +326,9 @@ var resolution: String:
 		resolution = value
 		set_and_emit(&"resolution", value)
 
-## How notes and chain links are drawn: "Softly lit" (plain plastic under one wide light) or "Reflective" (polished,
-## mirroring a room of their own); owner, 2026-12-25.
-const NOTE_STYLES := ["Softly lit", "Reflective"]
+## How notes and chain links are drawn: "Plain" (glossy plastic, the look from before 2026-12-25) or "Reflective" (polished,
+## mirroring a room of their own); owner, 2026-12-25, Plain brought back 2026-12-27.
+const NOTE_STYLES := ["Plain", "Reflective"]
 var note_style: String:
 	set(value):
 		# from the saved config, so it may be anything
@@ -503,7 +503,7 @@ var default_values = {
 	msaa = "4x",
 	glow_quality = "Soft",
 	atmosphere = "Normal",
-	note_style = "Softly lit",
+	note_style = "Plain",
 	darker_notes = false,
 	background_texture = "res://game/data/background/stage_sky.png",
 	health_mode = true,
