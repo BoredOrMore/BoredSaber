@@ -19,7 +19,7 @@ const BELOW_EYES := 0.5
 const PLAYER_Z := 1.0
 ## Edge of the note in metres (the game's notes are 0.4 m): 13.7 degrees across at its distance.
 const NOTE_SIZE := 0.3
-## Eye height used when no headset camera is there (desktop runs).
+## Eye height set_shown takes when the caller gives none (hiding the note).
 const FALLBACK_EYES := 1.6
 ## Share of the note's size, around its centre, a saber has to cross (the player's pick: grazing an edge doesn't
 ## count). The pointer's hit area stays the whole note, as drawn.
@@ -249,10 +249,11 @@ func set_note(colors: Array[Color]) -> void:
 	_other_material.set_shader_parameter(&"arrows_enabled", Settings.arrows_enabled)
 	_label.text = SLASH_DOWN_TEXT if Settings.arrows_enabled else SLASH_TEXT
 
-## Shows the note (placed for the player's eye height at that moment, facing them) or hides it and its hit area.
-func set_shown(shown: bool) -> void:
+## Shows the note (placed for eyes at the menus' eye height, facing the player) or hides it and its hit area. The
+## height is the menus' measured one, not the headset's now, so lying down after a wake it doesn't sink into the floor
+## (owner, 2026-12-27).
+func set_shown(shown: bool, eyes := FALLBACK_EYES) -> void:
 	if shown and not _shown:
-		var eyes := vr.vrCamera.global_position.y if vr.vrCamera else FALLBACK_EYES
 		var side := -1.0 if Settings.left_handed else 1.0
 		var yaw := deg_to_rad(YAW_DEGREES) * side
 		global_position = Vector3(HORIZONTAL * sin(yaw), eyes - BELOW_EYES, PLAYER_Z - HORIZONTAL * cos(yaw))
