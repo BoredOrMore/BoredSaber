@@ -17,6 +17,8 @@ uniform float drop = 0.0;
 uniform float clock = 0.0;
 // which chapter of the song the stage is in, 0 to 2, eased between (EventDriver.chapter_beats)
 uniform float chapter = 0.0;
+// the song's beat (beats since its start; 0 in the menu)
+uniform float beat = 0.0;
 
 // the ground: a neutral grey it keeps, the haze's share at the far ground (strongest straight ahead) and where it is
 // reached; the share of the haze's colour things fade to with distance, from LS_FADE_NEAR to LS_FADE_FAR metres

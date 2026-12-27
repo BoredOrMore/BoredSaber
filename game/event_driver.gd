@@ -922,13 +922,24 @@ var _light_clock := 0.0
 ## The light stages' chapters (owner 2026-12-27: the stage changes shape at the song's two biggest drops and stays so):
 ## a chapter starts at each peak section, a run of the curve over STRIP_DROP held CHAPTER_PEAK_SECONDS, the
 ## CHAPTER_COUNT - 1 longest taken in song order; a song with fewer peaks changes at its steepest rise after each
-## CHAPTER_FALLBACK share of the song instead. The shape morphs over CHAPTER_MORPH_SECONDS (untuned).
+## CHAPTER_FALLBACK share of the song instead. Over the CHAPTER_LEAD_SECONDS before a change the shape eases
+## CHAPTER_LEAD of the way to the next (a hint in the build-up), then morphs the rest over CHAPTER_MORPH_SECONDS at the
+## change (EF review 2026-12-27; untuned).
 const CHAPTER_COUNT := 3
 const CHAPTER_PEAK_SECONDS := 8.0
 const CHAPTER_FALLBACK: Array[float] = [1.0 / 3.0, 2.0 / 3.0]
 const CHAPTER_MORPH_SECONDS := 1.5
+const CHAPTER_LEAD := 0.15
+const CHAPTER_LEAD_SECONDS := 8.0
 var _light_chapter_beats := PackedFloat32Array()
 var _light_chapter := 0.0
+## The left and right lasers' colours as the light stages show them: a group turning on comes up over
+## LIGHT_SIDE_RISE_SECONDS and one turning off fades over LIGHT_SIDE_FALL_SECONDS, so fast left-right swaps read as a
+## sweep instead of two half-lit sides (EF review 2026-12-27; untuned).
+const LIGHT_SIDE_RISE_SECONDS := 0.06
+const LIGHT_SIDE_FALL_SECONDS := 0.3
+var _light_left := Color.BLACK
+var _light_right := Color.BLACK
 
 ## Drives a light-and-motion stage's `materials` and the sky from the light groups and the show.
 func _update_light_stage(materials: Array[ShaderMaterial], delta: float) -> void:
@@ -944,21 +955,37 @@ func _update_light_stage(materials: Array[ShaderMaterial], delta: float) -> void
 		for beat in _light_chapter_beats:
 			chapter += 1 if show_beat >= beat else 0
 	_light_chapter = move_toward(_light_chapter, chapter, delta / CHAPTER_MORPH_SECONDS)
+	var shown := int(_light_chapter)
+	var eased := shown + smoothstep(0.0, 1.0, _light_chapter - shown)
+	if not menu_focus and _show_bpm > 0.0 and shown < _light_chapter_beats.size():
+		var lead_beats := CHAPTER_LEAD_SECONDS * _show_bpm / 60.0
+		var lead := clampf((show_beat - _light_chapter_beats[shown] + lead_beats) / lead_beats, 0.0, 1.0)
+		eased = maxf(eased, shown + CHAPTER_LEAD * smoothstep(0.0, 1.0, lead))
+	_light_left = _light_side(_light_left, left_waving_lasers_material.get_shader_parameter(&"light_color"), delta)
+	_light_right = _light_side(_light_right, right_waving_lasers_material.get_shader_parameter(&"light_color"), delta)
 	var values := {
 		&"diag_color": diagonal_lasers_material.get_shader_parameter(&"light_color"),
 		&"bar_color": square_lasers_material.get_shader_parameter(&"light_color"),
-		&"left_color": left_waving_lasers_material.get_shader_parameter(&"light_color"),
-		&"right_color": right_waving_lasers_material.get_shader_parameter(&"light_color"),
+		&"left_color": _light_left,
+		&"right_color": _light_right,
 		&"floor_color": track_lights_material.get_shader_parameter(&"light_color"),
 		&"level": level,
 		&"build": build,
 		&"drop": smoothstep(0.0, 1.0, _light_drop_ease),
 		&"clock": _light_clock,
-		&"chapter": floorf(_light_chapter) + smoothstep(0.0, 1.0, fmod(_light_chapter, 1.0)),
+		&"chapter": eased,
+		&"beat": 0.0 if menu_focus else show_beat,
 	}
 	for material: ShaderMaterial in materials + [sphere_material]:
 		for key: StringName in values:
 			material.set_shader_parameter(key, values[key])
+
+## The colour a light stage shows for a side, from `shown` toward the group's `target`: up over
+## LIGHT_SIDE_RISE_SECONDS when it brightens, down over LIGHT_SIDE_FALL_SECONDS when it dims.
+func _light_side(shown: Color, target: Color, delta: float) -> Color:
+	var brighter := target.get_luminance() > shown.get_luminance()
+	var weight := clampf(delta / (LIGHT_SIDE_RISE_SECONDS if brighter else LIGHT_SIDE_FALL_SECONDS), 0.0, 1.0)
+	return shown.lerp(target, weight)
 
 ## The beats where the light stages' chapters 2 and up begin in `curve` (intensity_curve at `bpm`), in song order: the
 ## starts of the longest peak sections, else the steepest rise in each span from one CHAPTER_FALLBACK share to the next (see CHAPTER_COUNT). Empty for a
