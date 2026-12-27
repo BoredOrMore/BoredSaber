@@ -572,6 +572,12 @@ func reload() -> void:
 			msaa = "4x"
 		config.set_value(SECTION, NORMAL_MSAA_4X, true)
 
+## Saves the settings when Android sends the app to the background (the headset sleeps or the Pico home opens), so
+## what was set but not yet saved, such as a measured Height, survives if the system then closes the app.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		save()
+
 func save() -> void:
 	var error := config.save(CONFIG_PATH)
 	if error != OK:
