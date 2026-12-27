@@ -11,10 +11,13 @@ render_mode unshaded, cull_back, blend_mix;
 //      when widened, so far walls don't break up (as the classic wall's frame)
 //   2. glass: front faces only, so one layer. Dark danger colour, faint where it faces the player and denser toward
 //      grazing angles (Schlick's Fresnel), so notes behind it read and it still looks like a dark slab
-//   3. halo: a narrow, faint glow in the danger colour along the glass's edges (Light rule 2: small bright areas)
-//   5. energy: the frame itself is an unstable laser: inside a bar LASER_ROOM times the frame's width, the beam sways
-//      across (SWAY), swells and thins (WIDTH_*, FLICKER) along each edge and over time by value noise (JITTER_*), with
-//      a faint glow round it, and bright packets run along it (ENERGY_*). Live, never still, a motion no stage light
+//   3. halo: a narrow, faint glow in the danger colour along the glass's edges; off (HALO_ALPHA 0) since the frame
+//      became a wave: a straight glow beside it read as a straight line (owner 2026-12-27: no straight line)
+//   5. energy: the frame itself is an unstable laser wave, no straight line: inside a bar LASER_ROOM times the frame's
+//      width (each bar drawn as a ribbon turned to face the eye, so it is one strand from any side), the beam waves
+//      across the edge's line (WAVE_*),
+//      wobbles off it (SWAY), swells and thins (WIDTH_*, FLICKER) along the edge and over time by value noise
+//      (JITTER_*), with a faint glow round it, and bright packets run along it (ENERGY_*). Live, never still, a motion no stage light
 //      has, so a wall still reads apart when the map's own lights are red (owner 2026-12-27, after the EF review)
 //   4. near fade: the glass and halo fade out within NEAR_FADE metres of the eye, so a wall at the head never fills
 //      the view; the frame stays, so the player still sees where the wall is
@@ -34,15 +37,22 @@ const float GLASS_ALPHA_FACING = 0.18;
 const float GLASS_ALPHA_GRAZING = 0.6;
 // 3. halo: how far in it fades (metres) and its alpha at the frame
 const float HALO_WIDTH = 0.09;
-const float HALO_ALPHA = 0.35;
-// 5. energy: the room the laser moves in (times FRAME_HALF), how far it sways from the edge's line and its narrowest
-// and widest (times FRAME_HALF), how much its whole width flickers (+- share) and how fast; the noise's features per
+const float HALO_ALPHA = 0.0;
+// 5. energy: the room the laser moves in (times FRAME_HALF); the wave's height (times FRAME_HALF), length (metres) and
+// speed (m/s); how far noise sways it more and its narrowest and widest (times FRAME_HALF; owner: 25% thicker), how much its whole width flickers (+- share) and how fast; the noise's features per
 // metre along the edge and their speed (m/s); its glow's width (times FRAME_HALF) and alpha; the packets' spacing
 // (metres) and speed (m/s), how sharp they are, and the core's brightness between them
-const float LASER_ROOM = 3.0;
-const float SWAY = 1.2;
-const float WIDTH_MIN = 0.4;
-const float WIDTH_MAX = 1.6;
+const float LASER_ROOM = 5.5;
+const float WAVE_RADIUS = 2.4;
+const float WAVE_LENGTH = 0.25;
+const float WAVE_SPEED = 0.6;
+const float SWAY = 0.6;
+// far away the wave grows to at least WAVE_PIXELS_LONG pixels per wavelength and WAVE_PIXELS_RADIUS pixels of radius,
+// so far walls keep a clear wave instead of zig-zag noise or a straight line
+const float WAVE_PIXELS_LONG = 12.0;
+const float WAVE_PIXELS_RADIUS = 1.5;
+const float WIDTH_MIN = 0.5;
+const float WIDTH_MAX = 2.0;
 const float FLICKER = 0.3;
 const float FLICKER_SPEED = 9.0;
 const float JITTER_FREQ = 6.0;
@@ -67,6 +77,9 @@ varying vec3 bar;
 // the frame's brightness after widening to MIN_FRAME_PIXELS, and the bar's half width (metres)
 varying float frame_dim;
 varying float bar_half;
+// the wave's length and radius at this distance (metres)
+varying float wave_length;
+varying float wave_radius;
 
 void vertex() {
 	if ((debug_view & 1) != 0) {
@@ -82,8 +95,19 @@ void vertex() {
 	float pixel = max(depth, 0.0) * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
 	float min_half = pixel * MIN_FRAME_PIXELS * 0.5;
 	frame_dim = max(FRAME_HALF / max(FRAME_HALF, min_half), MIN_FRAME_DIM);
-	bar_half = max(FRAME_HALF * LASER_ROOM, min_half);
-	VERTEX += bar * bar_half / size;
+	wave_length = max(WAVE_LENGTH, pixel * WAVE_PIXELS_LONG);
+	wave_radius = max(WAVE_RADIUS * FRAME_HALF, pixel * WAVE_PIXELS_RADIUS);
+	bar_half = max(FRAME_HALF * LASER_ROOM, wave_radius + min_half * 2.0);
+	// 5. each bar becomes a ribbon turned to face the eye: its first cross axis spreads across the view, its second
+	// folds onto it (one of the two faces it makes faces the eye, the other is culled; the side faces collapse)
+	vec3 on_axis = step(abs(bar), vec3(1e-5));
+	if (dot(bar, bar) > 0.0) {
+		vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 edge = normalize(mat3(MODEL_MATRIX) * on_axis);
+		vec3 across = normalize(cross(edge, CAMERA_POSITION_WORLD - world));
+		float spread = on_axis.x > 0.5 ? bar.y : bar.x;
+		VERTEX += inverse(mat3(MODEL_MATRIX)) * across * spread * bar_half;
+	}
 }
 
 // Smooth value noise, 0-1, along x.
@@ -100,13 +124,14 @@ float middle(vec3 v) {
 
 void fragment() {
 	if (dot(bar, bar) > 0.0) {
-		// 1. a bar, 5. its laser: along the bar (metres) on the axis its offset never leaves; across this face (metres) on
-		// the other axis that isn't at the face
+		// 1. a bar, 5. its laser: along the bar (metres) on the axis its offset never leaves; the bar's cross section on
+		// the other two, of which this face shows the one not at the face's ±1
 		vec3 on_axis = step(abs(bar), vec3(1e-5));
 		float along = dot(pos, on_axis);
-		vec3 a = abs(bar) + on_axis * 10.0;
-		float x = (a.x <= min(a.y, a.z) ? bar.x : (a.y <= a.z ? bar.y : bar.z)) * bar_half;
-		float centre = (value_noise(along * JITTER_FREQ - TIME * JITTER_SPEED) * 2.0 - 1.0) * SWAY * FRAME_HALF;
+		float x = (on_axis.x > 0.5 ? bar.y : bar.x) * bar_half;
+		float phase = TAU * (along - TIME * WAVE_SPEED) / wave_length;
+		float sway = (value_noise(along * JITTER_FREQ - TIME * JITTER_SPEED) * 2.0 - 1.0) * SWAY;
+		float centre = sin(phase) * (wave_radius + sway * FRAME_HALF);
 		float swell = value_noise(along * JITTER_FREQ * 2.3 + TIME * JITTER_SPEED * 1.7 + 17.0);
 		float flicker = 1.0 + FLICKER * (value_noise(TIME * FLICKER_SPEED + along) * 2.0 - 1.0);
 		float width = FRAME_HALF * mix(WIDTH_MIN, WIDTH_MAX, swell) * flicker;
