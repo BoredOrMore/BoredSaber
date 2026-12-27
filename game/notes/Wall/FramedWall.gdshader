@@ -40,21 +40,21 @@ const float GLASS_ALPHA_GRAZING = 0.6;
 const float HALO_WIDTH = 0.09;
 const float HALO_ALPHA = 0.0;
 // 5. energy: the room the laser moves in (times FRAME_HALF); the wave's height (times FRAME_HALF), length (metres) and
-// speed (m/s); how far noise sways it more and its narrowest and widest (times FRAME_HALF; owner: 25% thicker), how much its whole width flickers (+- share) and how fast; the noise's features per
+// speed (m/s); how far noise sways it more and its narrowest and widest (times FRAME_HALF; owner: 25% thicker, and all its motion at 25% of the first try), how much its whole width flickers (+- share) and how fast; the noise's features per
 // metre along the edge and their speed (m/s); its glow's width (times FRAME_HALF) and alpha; the packets' spacing
 // (metres) and speed (m/s), how sharp they are, and the core's brightness between them
 const float LASER_ROOM = 5.5;
 const float WAVE_RADIUS = 0.0;
 const float WAVE_LENGTH = 0.25;
 const float WAVE_SPEED = 0.6;
-const float SWAY = 1.2;
+const float SWAY = 0.3;
 // far away the wave grows to at least WAVE_PIXELS_LONG pixels per wavelength and WAVE_PIXELS_RADIUS pixels of radius,
 // so far walls keep a clear wave instead of zig-zag noise or a straight line
 const float WAVE_PIXELS_LONG = 12.0;
 const float WAVE_PIXELS_RADIUS = 1.5;
-const float WIDTH_MIN = 0.5;
-const float WIDTH_MAX = 2.0;
-const float FLICKER = 0.3;
+const float WIDTH_MIN = 1.0625;
+const float WIDTH_MAX = 1.4375;
+const float FLICKER = 0.075;
 const float FLICKER_SPEED = 9.0;
 const float JITTER_FREQ = 6.0;
 const float JITTER_SPEED = 1.5;
