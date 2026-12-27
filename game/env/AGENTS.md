@@ -18,7 +18,7 @@ Read the root `AGENTS.md` first ("Light", "Colour rules", "Pico 4 constraints").
   The turn cue (`TrackDeck.set_cue`, a chevron on the floor) eases the same way to `Map.cue_rotation(show_beat)`, the
   map's rotation events, so it leads the lanes (inner class `Turn` eases both).
 - Stage choice: `Settings.ENVIRONMENTS` (`Settings.gd:35`, ids `classic`, `neon_grid`, `pulse_void`, `night_city`,
-  `metal_factory`, `henge`, `monolith`, plus `auto`). `EventDriver.pick_environment(map)`: a 90/360 difficulty
+  `metal_factory`, `henge`, `monolith`, `veil`, plus `auto`). `EventDriver.pick_environment(map)`: a 90/360 difficulty
   (`Map.TURNING_CHARACTERISTICS`) always gets `henge`, the only stage ready for them (owner, 2026-10-29); else the
   player's pick, else `map_environment`:
   `Constants.MAP_ENVIRONMENTS` (map's Beat Saber env name), then `TAG_ENVIRONMENTS` (genre), then a folder-name hash
@@ -108,7 +108,7 @@ Henge (24 monoliths round the player, for 90/360 maps; BLOCKOUT 2026-10-29)
   neutral horizon glow (no `bg_<type>`). Picked only in the menu or for 90/360 maps; never by Follow map.
 
 Light stages (Veil, Lumia, Meridian: no built structure, only moving light on a bare dark plain; owner 2026-12-27
-"movement and light play, no detailed Construct"; BLOCKOUT 2026-12-27, untuned, GPU unmeasured, not in the picker or
+"movement and light play, no detailed Construct"; BLOCKOUT 2026-12-27, untuned, GPU unmeasured, in the picker (Veil only), not in
 the Auto pool yet; capture with `--env veil|lumia|meridian`)
 - `light_stage.gdshaderinc`: shared uniforms the three stages' materials take (`diag/bar/left/right/floor_color`,
   `level` show intensity, `build` never-falling build-up, `drop` eased drop, `clock` show-paced seconds, `chapter`
