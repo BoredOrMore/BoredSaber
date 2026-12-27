@@ -12,9 +12,9 @@ render_mode unshaded, cull_back, blend_mix;
 //   2. glass: front faces only, so one layer. Dark danger colour, faint where it faces the player and denser toward
 //      grazing angles (Schlick's Fresnel), so notes behind it read and it still looks like a dark slab
 //   3. halo: a narrow, faint glow in the danger colour along the glass's edges (Light rule 2: small bright areas)
-//   5. corners: the frame burns fully white over its last CORNER_LENGTH at each corner and a small white glow spreads on
-//      the glass there, so a wall reads as a box with eight white-hot corners: a shape no stage light has, which still
-//      tells a wall apart when the map's own lights are red (EF review 2026-12-27; the danger colour alone did not)
+//   5. energy: the frame is a laser carrying waves of energy: a thin laser line waves along each edge on the glass just
+//      inside the frame (WAVE_*), and bright packets run along it and the frame's core (ENERGY_*), so a wall reads as live energy, a motion no stage light has, which still
+//      tells it apart when the map's own lights are red (owner 2026-12-27, after the EF review; replaces white corners)
 //   4. near fade: the glass and halo fade out within NEAR_FADE metres of the eye, so a wall at the head never fills
 //      the view; the frame stays, so the player still sees where the wall is
 // All values untuned until a headset playtest.
@@ -34,10 +34,19 @@ const float GLASS_ALPHA_GRAZING = 0.6;
 // 3. halo: how far in it fades (metres) and its alpha at the frame
 const float HALO_WIDTH = 0.09;
 const float HALO_ALPHA = 0.35;
-// 5. corners: how far along each bar the white reaches (metres), the glow's size on the glass (metres) and its alpha
-const float CORNER_LENGTH = 0.12;
-const float CORNER_GLOW = 0.08;
-const float CORNER_ALPHA = 0.6;
+// 5. energy: the wave line's distance in from the edge and how far it swings either way, its half width (metres, never
+// under MIN_FRAME_PIXELS) and alpha, the waves' length (metres) and speed (m/s); the packets' spacing (metres) and
+// speed (m/s), how sharp they are, and the brightness between them
+const float WAVE_OFFSET = 0.05;
+const float WAVE_AMP = 0.03;
+const float WAVE_HALF = 0.005;
+const float WAVE_ALPHA = 0.9;
+const float WAVE_LENGTH = 0.25;
+const float WAVE_SPEED = 0.6;
+const float ENERGY_SPACING = 0.8;
+const float ENERGY_SPEED = 2.5;
+const float ENERGY_SHARP = 6.0;
+const float ENERGY_BASE = 0.55;
 // 4. near fade: none closer than x metres, all from y
 const vec2 NEAR_FADE = vec2(0.3, 1.0);
 
@@ -77,11 +86,12 @@ float middle(vec3 v) {
 void fragment() {
 	if (dot(bar, bar) > 0.0) {
 		// 1. a bar: across it, 0 on the edge's line to 1 at its sides
+		// 5. along the bar (metres): the bar's own axis is the one its offset never leaves
+		float along = dot(pos, step(abs(bar), vec3(1e-5)));
 		float across = middle(abs(bar));
 		float core = 1.0 - smoothstep(FRAME_CORE * 0.5, FRAME_CORE, across);
-		// 5. near a corner every axis is near its face: the largest distance left is the one along the bar
-		vec3 d = half_size - abs(pos);
-		core = max(core, 1.0 - smoothstep(CORNER_LENGTH * 0.5, CORNER_LENGTH, max(d.x, max(d.y, d.z))));
+		float energy = pow(0.5 + 0.5 * sin(TAU * (along - TIME * ENERGY_SPEED) / ENERGY_SPACING), ENERGY_SHARP);
+		core *= mix(ENERGY_BASE, 1.0, energy);
 		ALBEDO = mix(danger_color.rgb, vec3(1.0), FRAME_WHITE * core) * frame_dim;
 		ALPHA = 1.0;
 	} else {
@@ -94,11 +104,17 @@ void fragment() {
 		float alpha = mix(GLASS_ALPHA_FACING, GLASS_ALPHA_GRAZING, fresnel);
 		vec3 col = mix(danger_color.rgb * GLASS_BRIGHTNESS, danger_color.rgb, halo);
 		alpha = alpha + (1.0 - alpha) * halo;
-		// 5. the corner's glow: near a corner both distances along this face are small
-		float to_corner = length(vec2(to_edge, max(d.x, max(d.y, d.z))));
-		float corner = exp(-max(to_corner - FRAME_HALF, 0.0) / CORNER_GLOW) * CORNER_ALPHA;
-		col = mix(col, vec3(1.0), corner / max(alpha + (1.0 - alpha) * corner, 1e-3));
-		alpha = alpha + (1.0 - alpha) * corner;
+		// 5. the wave line along the nearest edge: along it is the face's axis farthest from any edge
+		float along = dot(pos, step(vec3(max(d.x, max(d.y, d.z))), d));
+		float offset = WAVE_OFFSET + WAVE_AMP * sin(TAU * (along - TIME * WAVE_SPEED) / WAVE_LENGTH);
+		float from_line = abs(to_edge - offset);
+		float pixel = fwidth(to_edge) + 1e-5;
+		float drawn = max(WAVE_HALF, pixel * MIN_FRAME_PIXELS * 0.5);
+		float energy = pow(0.5 + 0.5 * sin(TAU * (along - TIME * ENERGY_SPEED) / ENERGY_SPACING), ENERGY_SHARP);
+		float line = clamp((drawn - from_line) / pixel + 0.5, 0.0, 1.0) * WAVE_HALF / drawn * WAVE_ALPHA
+				* mix(ENERGY_BASE, 1.0, energy);
+		col = mix(col, mix(danger_color.rgb, vec3(1.0), FRAME_WHITE * energy), line / max(alpha + (1.0 - alpha) * line, 1e-3));
+		alpha = alpha + (1.0 - alpha) * line;
 		// 4. near fade
 		alpha *= smoothstep(NEAR_FADE.x, NEAR_FADE.y, length(VERTEX));
 		if (alpha < 0.01) {
