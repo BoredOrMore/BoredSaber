@@ -49,9 +49,10 @@ const FOG_SONG_SECONDS := 20.0
 ## The flag file's mode for the floor reflection and the build-up sweep (tools/bench.sh --only reflection), in a
 ## song on Classic: all on, the reflection left out, each twice, then the sweep held on and all on again.
 const REFLECTION := "reflection"
-## The flag file's mode for the cut sparks (tools/bench.sh --only cuts): in a song on Classic, no cuts against
-## full-swing cuts fired by the benchmark CUTS_PER_SECOND at the hit plane, left and right in turn (nobody swings during
-## a run), twice each.
+## The flag file's mode for what a cut draws (tools/bench.sh --only cuts): in a song in Night City, no cuts against
+## full-swing cuts fired by the benchmark CUTS_PER_SECOND at arm's length in front of the headset, wherever it lies or
+## looks (CUTS_AT), left and right in turn (nobody swings during a run): their sparks alone, the notes' halves alone, and
+## both, twice each.
 const CUTS := "cuts"
 ## The flag file's mode for switching stages (tools/bench.sh --only stages): in the song menu, every stage in turn for
 ## STAGE_SECONDS, twice (the first pass meets each stage for the first time since launch, the second again), each frame
@@ -65,7 +66,7 @@ const STAGES := "stages"
 const PARTS_MODE := "parts"
 const PARTS_SONG_SECONDS := 15.0
 const PARTS := [["walls", DebugView.WALLS], ["plain_notes", DebugView.PLAIN_NOTES], ["lasers", DebugView.LASERS],
-	["rings", DebugView.RINGS], ["flat_scenery", DebugView.FLAT_SCENERY], ["sky", DebugView.SKY], ["dust", DebugView.DUST],
+	["light_rooms", DebugView.LIGHT_ROOMS], ["rings", DebugView.RINGS], ["flat_scenery", DebugView.FLAT_SCENERY], ["sky", DebugView.SKY], ["dust", DebugView.DUST],
 	["sabers", DebugView.HIDE_SABERS], ["reflection", DebugView.NO_REFLECTION], ["glow", DebugView.GLOW_OFF],
 	["msaa", DebugView.MSAA_OFF]]
 ## The flag file's mode for mixed reality's parts (tools/bench.sh --only mr): mixed reality turned on for the whole run
@@ -86,6 +87,9 @@ const HITCH_SECONDS := 0.025
 var _hitch_phase := ""
 const CUTS_PER_SECOND := 4.0
 const CUTS_SWING := Vector3(0.0, -6.0, 0.0)
+## where the cuts happen from the eye (m; x to either side in turn), as a player sees them: at the hit plane they may be
+## out of view of a headset lying on a table, so a run there couldn't tell their cost (2026-12-25)
+const CUTS_AT := Vector3(0.3, -0.35, -0.8)
 const CUTS_NOTE_HALF := 0.2
 ## a blade the benchmark swings side to side through the sparks while it cuts (CutFlash.test_blade), so their cost
 ## includes the blades' push: CUTS_BLADE_HZ sweeps a second, CUTS_BLADE_HALF either side of the middle (m)
@@ -188,17 +192,26 @@ func _show_stage(id: String, phase_name: String) -> void:
 	Settings.environment = id
 	print("BENCH switch %.1f" % ((Time.get_ticks_usec() - started) / 1000.0))
 
-## Fires full-swing cuts at the hit plane CUTS_PER_SECOND, left and right in turn, up to `t` seconds into the phase,
-## with a blade swinging through their sparks.
-func _fire_cuts(t: float) -> void:
+## Fires full-swing cuts in front of the eye (CUTS_AT) CUTS_PER_SECOND, left and right in turn, up to `t` seconds into
+## the phase, with a blade swinging through them: their `sparks`, the notes' `halves`, or both.
+func _fire_cuts(t: float, sparks: bool, halves: bool) -> void:
 	var x := sin(TAU * CUTS_BLADE_HZ * t) * CUTS_BLADE_HALF
-	game.cut_flash.test_blade = PackedVector3Array([Vector3(x, 0.9, Constants.HIT_PLANE_Z + 0.2),
-		Vector3(x, 1.8, Constants.HIT_PLANE_Z - 0.4)])
+	var eye := get_viewport().get_camera_3d().global_transform
+	game.cut_flash.test_blade = PackedVector3Array([eye * Vector3(x, CUTS_AT.y - 0.3, CUTS_AT.z + 0.2),
+		eye * Vector3(x, CUTS_AT.y + 0.6, CUTS_AT.z - 0.4)])
 	var due := int(t * CUTS_PER_SECOND)
 	while _cuts_fired < due:
 		_cuts_fired += 1
 		var side := -1.0 if _cuts_fired % 2 == 0 else 1.0
-		var at := Vector3(side * Settings.LANE_DISTANCE_X * 0.5, Constants.layer_y(1.0), Constants.HIT_PLANE_Z)
+		var at := eye * Vector3(side * CUTS_AT.x, CUTS_AT.y, CUTS_AT.z)
+		if halves:
+			var note := GlobalReferences.cube_pool.acquire() as BeepCube
+			note.spawn(ColorNoteInfo.new(0.0, 0.0, 1.0, 0 if side < 0.0 else 1, 0.0, 0.0), 0.0)
+			note.global_transform = Transform3D(eye.basis.scaled(note.scale), at)
+			note.hide_cube()
+			note._start_cut_pieces(Plane(Vector3.RIGHT, 0.0))
+		if not sparks:
+			continue
 		# a note's box (CUTS_NOTE_HALF) cut straight down, so the sparks leave its faces
 		game.cut_flash.flash(at, CUTS_SWING, Map.color_left if side < 0.0 else Map.color_right, Vector3.RIGHT,
 			Transform3D(Basis(), at), AABB(-Vector3.ONE * CUTS_NOTE_HALF, Vector3.ONE * CUTS_NOTE_HALF * 2.0))
@@ -303,14 +316,16 @@ func _phases(mode: String) -> Array:
 				phases.append([name, Callable(), _show_stage.bind(id, name), STAGE_SECONDS, false])
 		return phases
 	if mode == CUTS:
-		var classic := func() -> void:
-			Settings.environment = "classic"
+		var night_city := func() -> void:
+			_night_city()
 			_cuts_fired = 0
 		var phases := []
-		for step: Array in [["no_cuts", false], ["cuts", true], ["no_cuts_again", false], ["cuts_again", true]]:
-			var firing: bool = step[1]
-			phases.append(["classic_%s_song" % step[0], func(t: float) -> void: if firing: _fire_cuts(t), classic,
-				FOG_SONG_SECONDS, true])
+		for turn: String in ["", "_again"]:
+			for step: Array in [["no_cuts", false, false], ["sparks", true, false], ["halves", false, true], ["cuts", true, true]]:
+				var sparks: bool = step[1]
+				var halves: bool = step[2]
+				phases.append(["night_city_%s%s_song" % [step[0], turn],
+					func(t: float) -> void: if sparks or halves: _fire_cuts(t, sparks, halves), night_city, FOG_SONG_SECONDS, true])
 		return phases
 	if mode == HZ90:
 		var phases := []
@@ -484,7 +499,10 @@ func _phase(phase_name: String, tick: Callable, setup: Callable, seconds: float,
 	if song:
 		Settings.health_mode = false
 		game.menu.play_selected()
-	print("BENCH start ", phase_name, " eye ", XRServer.primary_interface.get_render_target_size() if XRServer.primary_interface else Vector2.ZERO)
+	# where the headset is and looks: phases compare only while it stays put
+	var eye := get_viewport().get_camera_3d().global_transform
+	print("BENCH start ", phase_name, " eye ", XRServer.primary_interface.get_render_target_size() if XRServer.primary_interface else Vector2.ZERO,
+		" at ", eye.origin.snappedf(0.01), " looking ", (-eye.basis.z).snappedf(0.01))
 	_elapsed = 0.0
 	_sim_usec = 0
 	_sim_frames = 0

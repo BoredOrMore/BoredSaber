@@ -76,6 +76,10 @@ const ROTATE_ALL := 0. # for testing
 # one for parsing the top half of the array of dicts, and one for parsing the
 # bottom half.  these run concurrently, not quite halfing the time, but
 # getting pretty close to halfing it.
+#
+# a stack is cleared before it is resized for the two threads: duplicate()
+# (snapshot, restore) shares one buffer until the first write, and two threads
+# making that first write lose entries or crash.
 static var note_thread_0 := Thread.new()
 static var note_thread_1 := Thread.new()
 static var bomb_thread_0 := Thread.new()
@@ -212,6 +216,7 @@ static func load_obstacle_stack_v2(obstacle_data: Array, rotations: Array) -> vo
 				obstacle_stack[last_index - i] = ObstacleInfo.new_v2(o)
 			i += 1
 	var midpoint := obstacle_data.size() >> 1
+	obstacle_stack.clear()
 	obstacle_stack.resize(obstacle_data.size())
 	#obstacle_thread_1.start(load_range.bind(0, midpoint))
 	Utils.custom_thread_call(obstacle_thread_1, load_range, [0, midpoint])
@@ -232,6 +237,7 @@ static func load_arc_stack_v2(arc_data: Array, rotations: Array) -> void:
 				arc_stack[last_index - i] = ArcInfo.new_v2(a)
 			i += 1
 	var midpoint := arc_data.size() >> 1
+	arc_stack.clear()
 	arc_stack.resize(arc_data.size())
 	Utils.custom_thread_call(arc_thread_1, load_range, [0, midpoint])
 	load_range.bind(midpoint, arc_data.size()).call()
@@ -248,6 +254,7 @@ static func load_event_stack_v2(event_data: Array) -> void:
 				event_stack[last_index - i] = EventInfo.new_v2(event_data[i] as Dictionary)
 			i += 1
 	var midpoint := event_data.size() >> 1
+	event_stack.clear()
 	event_stack.resize(event_data.size())
 	Utils.custom_thread_call(event_thread_1, load_range, [0, midpoint])
 	load_range.bind(midpoint, event_data.size()).call()
@@ -292,6 +299,7 @@ static func load_note_stack_v3_v4(note_data: Array, meta: Array, rotations: Arra
 				note_stack[last_index - i] = ColorNoteInfo.new_v3(n as Dictionary)
 			i += 1
 	var midpoint := note_data.size() >> 1
+	note_stack.clear()
 	note_stack.resize(note_data.size())
 	Utils.custom_thread_call(note_thread_1, load_range, [0, midpoint])
 	load_range.bind(midpoint, note_data.size()).call()
@@ -316,6 +324,7 @@ static func load_bomb_stack_v3_v4(bomb_data: Array, meta: Array, rotations: Arra
 				bomb_stack[last_index - i] = BombInfo.new_v3(b)
 			i += 1
 	var midpoint := bomb_data.size() >> 1
+	bomb_stack.clear()
 	bomb_stack.resize(bomb_data.size())
 	Utils.custom_thread_call(bomb_thread_1, load_range, [0, midpoint])
 	load_range.bind(midpoint, bomb_data.size()).call()
@@ -340,6 +349,7 @@ static func load_obstacle_stack_v3_v4(obstacle_data: Array, meta: Array, rotatio
 				obstacle_stack[last_index - i] = ObstacleInfo.new_v3(o)
 			i += 1
 	var midpoint := obstacle_data.size() >> 1
+	obstacle_stack.clear()
 	obstacle_stack.resize(obstacle_data.size())
 	Utils.custom_thread_call(obstacle_thread_1, load_range, [0, midpoint])
 	load_range.bind(midpoint, obstacle_data.size()).call()
@@ -359,6 +369,7 @@ static func load_arc_stack_v3(arc_data: Array, rotations: Array) -> void:
 				arc_stack[last_index - i] = ArcInfo.new_v3(arc_data[i] as Dictionary)
 			i += 1
 	var midpoint := arc_data.size() >> 1
+	arc_stack.clear()
 	arc_stack.resize(arc_data.size())
 	Utils.custom_thread_call(arc_thread_1, load_range, [0, midpoint])
 	load_range.bind(midpoint, arc_data.size()).call()
@@ -404,6 +415,7 @@ static func load_arc_stack_v4(arc_data: Array, meta: Array, meta_notes: Array) -
 				arc_stack[last_index - i] = ArcInfo.new_v3(a3)
 			i += 1
 	var midpoint := arc_data.size() >> 1
+	arc_stack.clear()
 	arc_stack.resize(arc_data.size())
 	Utils.custom_thread_call(arc_thread_1, load_range, [0, midpoint])
 	load_range.bind(midpoint, arc_data.size()).call()
@@ -438,6 +450,7 @@ static func load_chain_stack_v4(chain_data: Array, meta: Array, meta_notes: Arra
 				chain_stack[last_index - i] = ChainInfo.new_v3(c3)
 			i += 1
 	var midpoint := chain_data.size() >> 1
+	chain_stack.clear()
 	chain_stack.resize(chain_data.size())
 	Utils.custom_thread_call(chain_thread_1, load_range, [0, midpoint])
 	load_range.bind(midpoint, chain_data.size()).call()
@@ -457,6 +470,7 @@ static func load_chain_stack_v3(chain_data: Array, rotations: Array) -> void:
 				chain_stack[last_index - i] = ChainInfo.new_v3(chain_data[i] as Dictionary)
 			i += 1
 	var midpoint := chain_data.size() >> 1
+	chain_stack.clear()
 	chain_stack.resize(chain_data.size())
 	Utils.custom_thread_call(chain_thread_1, load_range, [0, midpoint])
 	load_range.bind(midpoint, chain_data.size()).call()
@@ -472,6 +486,7 @@ static func load_event_stack_v3(event_data: Array) -> void:
 				event_stack[last_index - i] = EventInfo.new_v3(event_data[i] as Dictionary)
 			i += 1
 	var midpoint := event_data.size() >> 1
+	event_stack.clear()
 	event_stack.resize(event_data.size())
 	Utils.custom_thread_call(event_thread_1, load_range, [0, midpoint])
 	load_range.bind(midpoint, event_data.size()).call()

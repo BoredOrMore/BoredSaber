@@ -33,17 +33,25 @@ suite (`.claude/skills/rhythm-world-design/`).
   across (`BORE_RADIUS` 60, centre y 59), the track along its bottom. Ribs (`tunnel_rib.glb`, 2.4 x 3 m section) every
   25 m from z 25 to -600 (`RIB_STEP`, `RIB_NEAR`, `RIB_FAR`), 24 segments round; a lining (`tunnel_lining.glb`, 0.3 m)
   closes the bore between them; the parts under the floor are left out and a floor plate at y -0.3 reaches the lowest
-  lining panels. Main elements symmetric, props not.
+  lining panels; a dark plug closes the far end (`END_PLUG`). Main elements symmetric, props not.
 - Hanging scaffolds (`hanging_scaffold.glb`): six, at z -10 to -60 every 10 m (`FRAME_Z`), decks 40 x 3 m with their tops
   at y 20 (`SCAFFOLD_Y`) when in place, each on four cables (x ±16) up through the ceiling, a tool box on each deck
   in a different spot. They fly in from 75 m higher (`FLY`) as the show builds (far ones first, between 0.1 and 0.8 of
   the build-up) and stay; flown out at a song's start, in place for the menus.
 - Wall catwalks (`wall_catwalk.glb`, 8 m spans): at y 8, 3 m wide, z -8 to -64 along both walls, their wall edge on the
   lining; the crew's props (`classic_props.glb`) near the track and a ladder up to the right one.
-- Light carriers: moving heads (`laser_fixture.glb`, the diagonal lasers) stand in pairs on the scaffold decks, tilt
-  axis 0.84 m above the deck (`FIXTURE_ABOVE`); the waving lasers' follow spots stand on the catwalks (tilt axis
-  1.5 m above the deck, `FOLLOW_SPOT_PIVOT`); the square bars hang under the decks beside the track; rib strips
+- Light carriers: moving heads (`laser_fixture.glb`, the diagonal lasers) stand in pairs at the front of the scaffold
+  decks, 6 and 8 m from the track (`HEAD_X`), right behind the front rail, and ride up and
+  down with their scaffold, dark until it is in place; every moving head on any stage has its tilt axis 0.54 m
+  (`LaserFixtures.YOKE_FOOT`) above what it stands on; the waving lasers' follow spots stand on the catwalks (tilt axis
+  1.5 m above the deck, `FOLLOW_SPOT_PIVOT`); the square bars' light is the light rooms (below); rib strips
   (`ArchStrip.gdshader`) on the ribs' inner faces in the upper part of the ring run from far to near on the drop.
+- Light rooms (`LightRoom.gdshader`, 2026-12-23; the key light): a block of lit fog 42 x 9 m (`LIGHT_ROOM_SIZE`) from the
+  deck's underside to the floor under every other scaffold (`LIGHT_ROOMS`: z -20, -40, -60), from a row of 8 lamps
+  (4.4 x 1.7 m, crisp edges, `LAMPS`) flush under the deck, with its pool on the floor; the scaffolds between stay dark. A dark arch over the track (nothing
+  lit within 3 m of its middle, full from 7 m; it turns with the track on 90/360 maps) keeps the note corridor clear.
+  A room lights over the last fifth of its scaffold's way down. The tunnel is darker than other scenery
+  (`TUNNEL_ALBEDO`, `TUNNEL_SPILL`) and lit round the rooms only (`EnvSolid.gdshaderinc` layer 12).
 - The old Classic's square rings are retired (2026-10-27): `EventDriver.rings_enabled` is false, their node stays hidden.
 
 ## Environment layout (Metal Factory, blockout 2026-10-25)
@@ -65,9 +73,10 @@ Plain boxes in `MetalFactoryRig.gd`, every size a named constant there; detail m
 - Vault (owner's sketch, 2026-10-25: the top half of an octagon tube): the walls rise to the springline at y 17,
   then each side turns in at 45 degrees for 9 m to a flat crown at y 26, x ±9; a solid 1 m shell from z 6 to -68, so
   no sky shows overhead (underground). Ribs (0.6 m) follow the outline every 8 m from z 0 to -64 and beams run the hall's
-  length at the four corner lines (MetalFactoryRig._vault); nothing spans the hall below the vault.
-- The hall's faces take 0.3 of the lights' spill (`MetalFactoryRig.LIGHT_SPILL`, EnvSolid `light_spill`), so the
-  big walls and ceiling stay near black (eye capture, lights on: wall luma 39 → 29 of 255; lights off 24).
+  length at the four corner lines (MetalFactoryRig._vault); nothing spans the hall below the vault. Floor, walls, ledges
+  and vault run on behind the player to z 22 (`BEHIND_Z`), closed by a back wall.
+- The hall's faces are near black themselves (`MetalFactoryRig.HALL_GREY`) and take 0.55 of the lights' spill
+  (`LIGHT_SPILL`, EnvSolid `light_spill`), so their colour is the lights' and the air's (owner, 2026-12-25: too grey).
 - Drive gears at the far end, facing the player (`drive_gear_large/small.glb`): root radius 10 (22.4 m across the
   teeth) at x ±17, y 2, z -58 (half in the walls' end piers); root radius 7.5 (17.4 m across) at x ±9, y -6, z -62 in
   the pit (top about y 2.7). Axles into the piers and foundation. The view straight
@@ -88,7 +97,9 @@ Plain boxes in `HengeRig.gd`, every size a named constant there; for 90 and 360 
 - Floor: a disc 200 m out at y -0.4 (under the platform's base), dark, with the gaps' bands of light in vertex colour
   (brightest at the slab ring, nothing at the player or the floor's edge); a ring strip on it 140 m out (0.6 m wide)
   in the floor lights' colour.
-- Beams: the diagonal lasers straight up from slab tops round the circle, the waving lasers on the slabs between.
+- Beams: the diagonal lasers straight up from slab tops round the circle, the waving lasers on the slabs between. They
+  start 38 degrees up, so the diagonal lasers also light a lamp along each slab's foot (0.8 m tall, 0.7 of its width)
+  that washes its face, fading over about 22 m.
 - Sky: dark, a neutral glow along the horizon behind the slabs; the sky sphere at 950 m.
 - Note corridor: nothing stands within 140 m in any direction. Notes fly in from up to about 300 m
   (`Cuttable.FLY_DISTANCE`), so their fly-in crosses the slab ring; not yet checked on the headset.
@@ -102,13 +113,14 @@ Plain boxes in `HengeRig.gd`, every size a named constant there; for 90 and 360 
   low along the valley's line (-30, -10, +10 m, so they hide in the clouds toward the slab and behind the player) and
   high at its sides (+100, +220, +380 m), so each farther layer stands higher to the eye; nothing of them within
   320 m. The slab stands on the valley floor (top about 950 m away); its shadow falls down the valley toward the player.
-- Clouds (owner, 2026-11-01: GPT's cloud sea, picked on the headset over the 3D banks): one continuous sheet round the
-  player out to 980 m with broad swells; inside 320 m it tops out at y -10, beyond it rises to about +28 m by 470 m and
-  +67 m by 760-980 m, hiding the slab's foot. Terrain, pillar, hills and slab below its surface take its tone (from its
-  baked height map), so nothing pokes through a cloud.
+- Clouds (owner, 2026-11-01: GPT's cloud sea, picked on the headset over the 3D banks; cloud heads and side light added
+  after "looks flat", 2026-12-23): one continuous sheet round the player out to 980 m, broad swells with round cloud heads
+  on them; inside 320 m it tops out at about y -11, beyond it rises to about +65 m by 760-980 m, hiding the slab's foot.
+  Terrain, pillar, hills and slab below its surface take its tone (from its baked height map), so nothing pokes through a
+  cloud.
 - Lights: drawn on the slab's face (edges 3 m, seams 1.5 m every 90 m, slit 2 m); beam fixtures along a
   ledge 150 m up (y +70, above the clouds), 2 m in front of the face.
-- Sky: black, a neutral glow low on the horizon behind the slab and a fainter one all round behind the ridges.
+- Sky: black, a glow in the haze's colour low on the horizon behind the slab and a fainter one all round behind the ridges.
 - Note corridor: within 320 m in any direction nothing rises above y -5 but the platform itself; the notes' 300 m
   fly-in is clear.
 

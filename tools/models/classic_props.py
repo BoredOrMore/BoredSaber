@@ -28,8 +28,9 @@ CASE = (1.2, 0.8, 0.8)
 CAP = 0.12
 SEAM = (0.7, 0.02)
 HANDLE = (0.3, 0.05, 0.06)
-# the cable reel: Godot x, z, turn; flange radius and thickness, the wound cable's radius, the drum's width, sides
-REEL_AT = (-8.0, -12.0, 20.0)
+# the cable reel: Godot x, z, turn (side on to the player, so both flanges and the cable between show; stage review,
+# 2026-12-24: face on it was a black disc); flange radius and thickness, the wound cable's radius, the drum's width, sides
+REEL_AT = (-8.0, -12.0, 112.0)
 REEL = (0.6, 0.06, 0.42, 0.6)
 REEL_SIDES = 12
 # the scissor lift: Godot x, z; the chassis (length along z, width, height) and its wheels (radius, width); the

@@ -15,6 +15,7 @@
 - Materials: EnvSolid base (the rig's); occlusion baked into vertex colour red (the corrugation's grooves, the slots,
   between the beams). Flat shading.
 - Collision: none.
-- Budget: 1200 triangles (the container's body is cut into a grid so its baked occlusion reads; without it the big faces took their dark corners all over); +1 draw call (blockout boxes removed).
+- Barriers (2026-12-24, stage review): cast in two halves with an open joint, the top's long edges cut at a slant.
+- Budget: 1332 triangles (the container's body is cut into a grid so its baked occlusion reads; without it the big faces took their dark corners all over); +1 draw call (blockout boxes removed).
 - Export: `game/models/site_props.glb`; source `tools/models/site_props.py`.
 - Review: owner in Blender and Godot, then on the headset.

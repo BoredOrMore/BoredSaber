@@ -35,6 +35,8 @@ var _all_letter_buttons: Array[Button] = []
 ## Label of the key that switches to symbols, and back to letters (phone keyboards' convention).
 const SYMBOLS_KEY_TEXT := "#+="
 const LETTERS_KEY_TEXT := "ABC"
+## Its letters are smaller than the other keys': at their 24 the key grew over its neighbours, which couldn't be pressed.
+const SYMBOLS_KEY_FONT_SIZE := 20
 
 func _toggle_symbols(show_symbols: bool) -> void:
 	_container_letters.visible = not show_symbols
@@ -121,8 +123,43 @@ func _create_button(parent: Node, text: String, x: float, y: float, w: float = 1
 	@warning_ignore("return_value_discarded")
 	b.button_up.connect(_on_button_up.bind(b))
 	
+	b.draw.connect(queue_redraw)
+	b.visibility_changed.connect(queue_redraw)
+	_keys.append(b)
+	
 	parent.add_child(b)
 	return b
+
+## Every key. The buttons themselves are see-through (ReferenceButton's modulate) and only take the pointer: _draw
+## draws them all.
+var _keys: Array[Button] = []
+
+## The theme's style, text colour and icon colour for each Button.DrawMode.
+const KEY_STYLES := {
+	BaseButton.DRAW_NORMAL: [&"normal", &"font_color", &"icon_normal_color"],
+	BaseButton.DRAW_HOVER: [&"hover", &"font_hover_color", &"icon_hover_color"],
+	BaseButton.DRAW_PRESSED: [&"pressed", &"font_pressed_color", &"icon_pressed_color"],
+	BaseButton.DRAW_HOVER_PRESSED: [&"hover_pressed", &"font_hover_pressed_color", &"icon_hover_pressed_color"],
+	BaseButton.DRAW_DISABLED: [&"disabled", &"font_disabled_color", &"icon_disabled_color"],
+}
+
+## Draws the keys layer by layer, all boxes, then all letters, then the icons: neighbours with the same texture go to
+## the GPU in one draw call, where a button drawing its own box and letter took two each (95 for the keyboard).
+func _draw() -> void:
+	var shown := _keys.filter(func(b: Button) -> bool: return b.is_visible_in_tree())
+	for b: Button in shown:
+		draw_style_box(b.get_theme_stylebox(KEY_STYLES[b.get_draw_mode()][0]), Rect2(b.position, b.size))
+	for b: Button in shown:
+		if b.text != "":
+			var font := b.get_theme_font(&"font")
+			var font_size := b.get_theme_font_size(&"font_size")
+			var baseline := floorf((b.size.y - font.get_height(font_size)) * 0.5) + font.get_ascent(font_size)
+			draw_string(font, b.position + Vector2(0.0, baseline), b.text, HORIZONTAL_ALIGNMENT_CENTER,
+					b.size.x, font_size, b.get_theme_color(KEY_STYLES[b.get_draw_mode()][1]))
+	for b: Button in shown:
+		if b.icon != null:
+			draw_texture(b.icon, (b.position + (b.size - b.icon.get_size()) * 0.5).round(),
+					b.get_theme_color(KEY_STYLES[b.get_draw_mode()][2]))
 
 const SHIFT_ICON := preload("res://game/ui/icons/arrow-big-up.svg")
 const BACKSPACE_ICON := preload("res://game/ui/icons/delete.svg")
@@ -148,6 +185,7 @@ var _cancel_button: Button
 func _create_keyboard_buttons() -> void:
 	_toggle_symbols_button = _create_button(self, SYMBOLS_KEY_TEXT, 0, 1, 1, 2)
 	_toggle_symbols_button.toggle_mode = true
+	_toggle_symbols_button.add_theme_font_size_override(&"font_size", SYMBOLS_KEY_FONT_SIZE)
 	
 	_shift_button = _icon_key(_create_button(self, "Shift", 0, 3, 1, 2), SHIFT_ICON)
 	_shift_button.toggle_mode = true

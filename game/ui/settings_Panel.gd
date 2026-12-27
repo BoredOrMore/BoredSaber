@@ -45,6 +45,8 @@ signal benchmark_requested()
 @onready var refresh_90_control := $Tabs/Visuals/VBox/refresh_90 as CheckButton
 @onready var background_mode_control := $Tabs/Visuals/VBox/background_mode_grid/background_mode as OptionButton
 @onready var background_texture_control := $Tabs/Visuals/VBox/background_texture_grid/background_texture as OptionButton
+## The style of a row's label, for rows built in code.
+@onready var _row_label := $Tabs/Visuals/VBox/ColorPresetRow/color_preset_label as Label
 @onready var darker_notes_control := $Tabs/Visuals/VBox/darker_notes as CheckButton
 
 const SWATCH_SIZE := 24
@@ -319,6 +321,12 @@ const ATMOSPHERE_HINTS := {
 	"Normal": "Clear air, lively lights",
 	"Eerie": "Cold low mist, slow dim lights",
 }
+const NOTE_STYLE_HINTS := {
+	"Reflective": "Notes shine like polished metal",
+	"Softly lit": "Notes look like plain plastic",
+}
+var _note_style_chips := {}
+var _note_style_hint := Label.new()
 var _atmosphere_chips := {}
 var _atmosphere_hint := Label.new()
 ## Chip labels that differ from the setting's value (the player asked Classic to say what it costs).
@@ -347,7 +355,8 @@ const VISUAL_SECTIONS := [
 
 ## At the top of Visuals, its Quality section: "Graphics: Low | Normal" chips setting the effects below (a third
 ## chip, Custom, can't be picked and lights up when the effects match neither), then "Resolution: Normal | Sharp |
-## Full", on any preset, anti-aliasing, glow, atmosphere and the refresh rate; then the Look and Effects sections.
+## Full", on any preset, anti-aliasing, glow, atmosphere and the refresh rate; then the Look section, with
+## the note style, and the Effects section.
 func _add_graphics_row() -> void:
 	var visuals := $Tabs/Visuals/VBox as VBoxContainer
 	var quality_section := MenuSection.make("Quality")
@@ -369,9 +378,8 @@ func _add_graphics_row() -> void:
 	for quality: String in GLOW_LABELS:
 		(_glow_chips[quality] as Button).text = GLOW_LABELS[quality]
 	Settings.changed.connect(func(key: StringName) -> void:
-		if key in [&"resolution", &"msaa", &"glow_quality", &"atmosphere"] or key in Settings.GRAPHICS_PRESETS["Low"]:
+		if key in [&"resolution", &"msaa", &"glow_quality", &"atmosphere", &"note_style"] or key in Settings.GRAPHICS_PRESETS["Low"]:
 			_sync_graphics())
-	_sync_graphics()
 	refresh_90_control.reparent(quality_section, false)
 	MenuSection.section_list(visuals)
 	for group: Array in VISUAL_SECTIONS:
@@ -379,6 +387,11 @@ func _add_graphics_row() -> void:
 		visuals.add_child(section)
 		for row_name: String in group[1]:
 			visuals.get_node(NodePath(row_name)).reparent(section, false)
+	var look_section := darker_notes_control.get_parent() as MenuSection
+	_note_style_chips = _add_chip_row(look_section, "Note style", Settings.NOTE_STYLES,
+			func(style: String) -> void: Settings.note_style = style, _note_style_hint)
+	look_section.move_child(darker_notes_control, -1)
+	_sync_graphics()
 
 ## Turns glow off for the Off chip, else on in the chip's look.
 func _pick_glow(chip_name: String) -> void:
@@ -391,12 +404,11 @@ func _pick_glow(chip_name: String) -> void:
 ## A row of chips with its row label at the end of section, each calling pick with its name, and hint under it;
 ## returns the chips by name.
 func _add_chip_row(section: MenuSection, title: String, names: Array, pick: Callable, hint: Label) -> Dictionary:
-	var row_label := $Tabs/Visuals/VBox/ColorPresetRow/color_preset_label as Label
 	var row := HBoxContainer.new()
 	var label := Label.new()
 	label.text = title
-	label.custom_minimum_size = row_label.custom_minimum_size
-	label.add_theme_stylebox_override(&"normal", row_label.get_theme_stylebox(&"normal"))
+	label.custom_minimum_size = _row_label.custom_minimum_size
+	label.add_theme_stylebox_override(&"normal", _row_label.get_theme_stylebox(&"normal"))
 	row.add_child(label)
 	var group := ButtonGroup.new()
 	var chips := {}
@@ -411,14 +423,14 @@ func _add_chip_row(section: MenuSection, title: String, names: Array, pick: Call
 		row.add_child(chip)
 		chips[chip_name] = chip
 	section.add_child(row)
-	hint.add_theme_stylebox_override(&"normal", row_label.get_theme_stylebox(&"normal"))
+	hint.add_theme_stylebox_override(&"normal", _row_label.get_theme_stylebox(&"normal"))
 	hint.add_theme_color_override(&"font_color", Constants.UI_TEXT_MUTED)
 	hint.add_theme_font_size_override(&"font_size", 22)
 	section.add_child(hint)
 	UI_AudioEngine.attach_children(row)
 	return chips
 
-## Lights the chips of the preset the effects match and of the resolution, and shows the effects'
+## Lights the chips of the preset the effects match and of each picked look, and shows the effects'
 ## switches as set (a preset sets them).
 func _sync_graphics() -> void:
 	var preset := Settings.graphics_preset()
@@ -439,6 +451,9 @@ func _sync_graphics() -> void:
 	for name: String in _atmosphere_chips:
 		(_atmosphere_chips[name] as Button).set_pressed_no_signal(name == Settings.atmosphere)
 	_atmosphere_hint.text = ATMOSPHERE_HINTS.get(Settings.atmosphere, "")
+	for name: String in _note_style_chips:
+		(_note_style_chips[name] as Button).set_pressed_no_signal(name == Settings.note_style)
+	_note_style_hint.text = NOTE_STYLE_HINTS[Settings.note_style]
 	smoke_control.set_pressed_no_signal(Settings.smoke)
 	saber_tail_control.set_pressed_no_signal(Settings.saber_tail)
 	cut_blocks.set_pressed_no_signal(Settings.cube_cuts_falloff)

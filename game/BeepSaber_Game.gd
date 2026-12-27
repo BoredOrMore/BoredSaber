@@ -170,7 +170,7 @@ var _fail_filter := AudioEffectLowPassFilter.new()
 ## A stage picked in the song menu changes behind a short black fade (owner, 2026-10-28, option "ข"): down over
 ## STAGE_FADE_SECONDS, the switch, STAGE_HOLD_SECONDS black while the new stage's first frames draw (on the Pico a
 ## switch stalls about 70 ms at 0.08 s and 110 ms at about 0.2 s, then two to four 28-40 ms frames to about 0.4 s,
-## first pass or not; stages bench on 4f3f006, 2026-10-28), then back up.
+## first pass or not; stages bench on 4f3f006, 2026-10-28) and until they run smoothly (_until_smooth), then back up.
 const STAGE_FADE_SECONDS := 0.15
 const STAGE_HOLD_SECONDS := 0.35
 var _stage_switching := false
@@ -212,12 +212,19 @@ var _start_timing: StartTiming
 ## (reading the map 10, parsing it 31-37, loading the song 22-27) and the next frame 30-40 ms (cuts bench, d23b0c6).
 ## So the picked difficulty's map file and song are read on a worker thread as soon as they're picked (_preload), and
 ## the rest runs behind a short black fade: START_FADE_SECONDS down, the start, START_HOLD_SECONDS while its first
-## frames draw, back up.
+## frames draw and until they run smoothly (_until_smooth), back up.
 ## The fade waits START_SPARK_SECONDS first, so the play block's cut (its sparks and halves) shows before the black
 ## (owner, 2026-10-28).
 const START_SPARK_SECONDS := 0.3
 const START_FADE_SECONDS := 0.15
 const START_HOLD_SECONDS := 0.2
+## A fixed hold was too short whenever a stage's shaders were new to the headset (frames up to 1.6 s, headset log
+## 2026-12-24), so the black stays until SMOOTH_FRAMES frames in a row took less than SMOOTH_FRAME_SECONDS (two
+## refreshes at 72 Hz, with room for jitter), but no longer than SMOOTH_WAIT_SECONDS: the song's lead-in runs meanwhile
+## (LEAD_IN_MIN_SECONDS).
+const SMOOTH_FRAMES := 5
+const SMOOTH_FRAME_SECONDS := 0.03
+const SMOOTH_WAIT_SECONDS := 1.5
 ## Seconds a difficulty must stay picked before _preload reads it, so scrolling through the song list doesn't read
 ## every song it passes (owner, 2026-10-29: scrolling the list froze while each step waited for the last song's read).
 const PRELOAD_DELAY_SECONDS := 0.25
@@ -228,31 +235,44 @@ var _preload_task := -1
 var _preloaded := {}
 ## the reads not yet collected (by their task id): the one under way, and those of songs scrolled past
 var _preload_running := {}
+## songs read earlier, for the next read to empty on its worker: freeing a big map's data on the main thread held up the
+## frame another song was picked in (8 ms on the desktop, the longest step of a pick)
+var _stale_songs: Array[Dictionary] = []
 
 ## Reads the map file and the song of `difficulty` of `info` on a worker thread once it has stayed picked for
 ## PRELOAD_DELAY_SECONDS, unless that's the one read. Never waits for an earlier read: that one finishes on its own.
+## Songs read before are freed on the worker too (_stale_songs).
 func _preload(info: MapInfo, difficulty: DifficultyInfo) -> void:
 	var key := info.filepath + difficulty.beatmap_filename
 	if key == _preload_key:
 		return
 	_preload_key = key
+	# one still being read joins them below, when its read ends
+	if _preload_started and not _preload_running.has(_preload_task):
+		_stale_songs.append(_preloaded)
 	_preload_started = false
 	_preloaded = {}
 	await get_tree().create_timer(PRELOAD_DELAY_SECONDS).timeout
 	if key != _preload_key or _preload_started:
 		return
 	_preload_started = true
-	var task := WorkerThreadPool.add_task(_read_song.bind(info, difficulty, _preloaded))
+	var song := _preloaded
+	var task := WorkerThreadPool.add_task(_read_song.bind(info, difficulty, song, _stale_songs))
+	_stale_songs = []
 	_preload_task = task
 	_preload_running[task] = true
 	while not WorkerThreadPool.is_task_completed(task):
 		await get_tree().process_frame
 	if _preload_running.erase(task):
 		WorkerThreadPool.wait_for_task_completion(task)
+		if not is_same(song, _preloaded):
+			_stale_songs.append(song)
 
 ## Reads the map file (as "map_data"), its v4 lightshow file (as "lightshow_data", {} without one) and the song (as
-## "stream", with its file's "size") into `into`; on a worker.
-static func _read_song(info: MapInfo, difficulty: DifficultyInfo, into: Dictionary) -> void:
+## "stream", with its file's "size") into `into`, and empties the songs in `stale`; on a worker.
+static func _read_song(info: MapInfo, difficulty: DifficultyInfo, into: Dictionary, stale: Array[Dictionary]) -> void:
+	for song in stale:
+		song.clear()
 	into["map_data"] = Utils.binary_to_json(Utils.read_binary_file(info.filepath, difficulty.beatmap_filename))
 	into["lightshow_data"] = _read_lightshow(info, difficulty)
 	var filename := info.filepath + info.song_filename
@@ -278,7 +298,7 @@ func _take_preload(info: MapInfo, difficulty: DifficultyInfo) -> Dictionary:
 	if not _preload_started:
 		# behind the start's black fade, like the rest of the start
 		_preload_started = true
-		_read_song(info, difficulty, _preloaded)
+		_read_song(info, difficulty, _preloaded, [])
 	elif _preload_running.erase(_preload_task):
 		WorkerThreadPool.wait_for_task_completion(_preload_task)
 	return _preloaded
@@ -295,7 +315,19 @@ func start_map(info: MapInfo, map_difficulty: DifficultyInfo, restart := false) 
 	_start_map(info, map_difficulty)
 	if faded:
 		await get_tree().create_timer(START_HOLD_SECONDS).timeout
+		await _until_smooth()
 		_result_moment.fade_in(START_FADE_SECONDS)
+
+## Waits until the view runs smoothly (SMOOTH_FRAMES), at most SMOOTH_WAIT_SECONDS.
+func _until_smooth() -> void:
+	var began := Time.get_ticks_usec()
+	var before := began
+	var smooth := 0
+	while smooth < SMOOTH_FRAMES and before - began < SMOOTH_WAIT_SECONDS * 1e6:
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		smooth = smooth + 1 if now - before < SMOOTH_FRAME_SECONDS * 1e6 else 0
+		before = now
 
 ## Practises the map from `start` song seconds at `speed` percent (Map.practice): no fail, no record.
 func start_practice(info: MapInfo, map_difficulty: DifficultyInfo, start: float, speed: int) -> void:
@@ -341,6 +373,7 @@ func _practice_play(at: float) -> void:
 			- Cuttable.FLY_SECONDS * Map.speed_percent() / 100.0)
 	event_driver.set_all_off()
 	event_driver.start_show(Map.event_stack, bpm)
+	event_driver.time_drops(song_player.stream)
 	for event in passed_events:
 		event_driver.process_event(event)
 	_clear_track()
@@ -509,6 +542,7 @@ func _start_map(info: MapInfo, map_difficulty: DifficultyInfo) -> void:
 			data.fill(0)
 			wav.set_data(data)
 			song_player.stream = wav
+	event_driver.time_drops(song_player.stream)
 	
 	timing.lap("audio")
 	_audio_synced_after_restart = false
@@ -920,6 +954,7 @@ func _ready() -> void:
 	_apply_glow()
 	_apply_msaa()
 	_apply_note_brightness()
+	_apply_note_style()
 	_apply_environment()
 	_apply_atmosphere()
 	
@@ -930,6 +965,7 @@ func _ready() -> void:
 	slash_block.sabers = [left_saber, right_saber]
 	highscore_keyboard.visibility_changed.connect(_update_slash_block)
 	main_menu.visibility_changed.connect(_update_slash_block)
+	main_menu.visibility_changed.connect(menu.update_uploader)
 	UI_AudioEngine.attach_children(online_search_keyboard)
 	beatsaver_canvas.visibility_changed.connect(_on_beatsaver_visibility_changed)
 	# from Settings: back to the song menu, which is what it measures
@@ -949,7 +985,7 @@ func _ready() -> void:
 	var poll := Timer.new()
 	poll.wait_time = 2.0
 	poll.timeout.connect(func() -> void:
-		if gamestate != gamestate_mapselection:
+		if gamestate != gamestate_mapselection or _warming_up:
 			return
 		var mode: Variant = Benchmark.requested()
 		if mode != null:
@@ -987,6 +1023,26 @@ func _ready() -> void:
 	set_background_texture()
 	
 	recenter()
+	if vr.inVR and not Settings.mixed_reality and StageWarmup.needed():
+		await _warm_up_stages()
+
+## true while _warm_up_stages runs
+var _warming_up := false
+
+## Draws every stage once behind the black (StageWarmup), with the song menu out of reach.
+func _warm_up_stages() -> void:
+	_warming_up = true
+	main_menu.disable_collision = true
+	_update_slash_block()
+	await _result_moment.fade_out(0.0)
+	var warmup := StageWarmup.new($XROrigin3D/XRCamera3D as Node3D)
+	await warmup.run(self)
+	warmup.queue_free()
+	await _until_smooth()
+	main_menu.disable_collision = false
+	_update_slash_block()
+	_warming_up = false
+	_result_moment.fade_in()
 
 ## Pauses when Android moves the app to the background.
 func _notification(what: int) -> void:
@@ -1180,6 +1236,8 @@ func on_settings_changed(key: StringName) -> void:
 			_apply_glow()
 		&"msaa":
 			_apply_msaa()
+		&"note_style":
+			_apply_note_style()
 		&"darker_notes":
 			_apply_note_brightness()
 		&"environment":
@@ -1190,6 +1248,10 @@ func on_settings_changed(key: StringName) -> void:
 		&"player_height_offset":
 			if not _height_held:
 				xr_origin.transform.origin.y = Constants.view_shift(Settings.player_height_offset)
+
+## Tells the note shaders which look to draw (Note style).
+func _apply_note_style() -> void:
+	RenderingServer.global_shader_parameter_set(&"note_softly_lit", Settings.note_style == "Softly lit")
 
 ## Tells the note shaders how bright their colours may be (Darker notes).
 func _apply_note_brightness() -> void:
@@ -1208,6 +1270,7 @@ func _switch_stage_in_black() -> void:
 	while event_driver.environment != EventDriver.pick_environment(Map.current_info):
 		_apply_environment()
 		await get_tree().create_timer(STAGE_HOLD_SECONDS).timeout
+		await _until_smooth()
 	_stage_switching = false
 	_result_moment.fade_in(STAGE_FADE_SECONDS)
 

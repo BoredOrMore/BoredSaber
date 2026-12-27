@@ -3,38 +3,43 @@
 [ext_resource type="StyleBox" path="res://game/ui/menu_panel.tres" id="menu_panel"]
 [ext_resource type="Script" path="res://OQ_Toolkit/OQ_UI2D/controls/VirtualKeyboard.gd" id="1"]
 [ext_resource type="Theme" path="res://game/ui/menu_theme.tres" id="menu_theme"]
+[ext_resource type="Texture2D" path="res://OQ_Toolkit/OQ_UI2D/theme/key.svg" id="key_shape"]
 
-[sub_resource type="StyleBoxFlat" id="key"]
+[sub_resource type="StyleBoxTexture" id="key"]
 content_margin_left = 4.0
 content_margin_top = 4.0
 content_margin_right = 4.0
 content_margin_bottom = 4.0
-bg_color = Color(0.133, 0.149, 0.18, 1)
-border_width_left = 3
-border_width_top = 3
-border_width_right = 3
-border_width_bottom = 3
-border_color = Color(0.086, 0.094, 0.114, 1)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
+texture = ExtResource("key_shape")
+texture_margin_left = 11.0
+texture_margin_top = 11.0
+texture_margin_right = 11.0
+texture_margin_bottom = 11.0
+modulate_color = Color(0.133, 0.149, 0.18, 1)
 
-[sub_resource type="StyleBoxFlat" id="key_hover"]
+[sub_resource type="StyleBoxTexture" id="key_hover"]
 content_margin_left = 4.0
 content_margin_top = 4.0
 content_margin_right = 4.0
 content_margin_bottom = 4.0
-bg_color = Color(0.2, 0.36, 0.45, 1)
-border_width_left = 3
-border_width_top = 3
-border_width_right = 3
-border_width_bottom = 3
-border_color = Color(0.086, 0.094, 0.114, 1)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
+texture = ExtResource("key_shape")
+texture_margin_left = 11.0
+texture_margin_top = 11.0
+texture_margin_right = 11.0
+texture_margin_bottom = 11.0
+modulate_color = Color(0.2, 0.36, 0.45, 1)
+
+[sub_resource type="StyleBoxTexture" id="key_disabled"]
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+texture = ExtResource("key_shape")
+texture_margin_left = 11.0
+texture_margin_top = 11.0
+texture_margin_right = 11.0
+texture_margin_bottom = 11.0
+modulate_color = Color(0.11, 0.12, 0.145, 1)
 
 [node name="VirtualKeyboard" type="Panel"]
 offset_right = 576.0
@@ -44,6 +49,7 @@ theme = ExtResource("menu_theme")
 theme_override_styles/panel = ExtResource("menu_panel")
 
 [node name="ReferenceButton" type="Button" parent="."]
+modulate = Color(1, 1, 1, 0)
 layout_mode = 0
 offset_right = 48.0
 offset_bottom = 48.0
@@ -52,6 +58,8 @@ theme_override_font_sizes/font_size = 24
 theme_override_styles/normal = SubResource("key")
 theme_override_styles/hover = SubResource("key_hover")
 theme_override_styles/pressed = SubResource("key_hover")
+theme_override_styles/hover_pressed = SubResource("key_hover")
+theme_override_styles/disabled = SubResource("key_disabled")
 text = "A"
 
 [node name="Container_Symbols" type="Container" parent="."]

@@ -3,7 +3,8 @@ extends Node
 # for any eye, clear of the lanes on the Wide modifiers, grown so the lines keep their size in view; and that a fail's
 # fade (Hud.fade_out, HealthRails.fade_out) fades the panels and the energy strips, hides them and leaves them whole
 # for the next song; and that on 90/360 maps the HUD is one far cluster over the lane above every note (Hud.far_cluster)
-# that turns about the player (Hud.turn) and follows the head lazily (Hud.follow).
+# that turns about the player (Hud.turn) and follows the head lazily (Hud.follow); and that placing it again for the
+# next song builds none of its texts again.
 # Run: godot --headless --path . res://tests/test_hud.tscn
 
 var failures := 0
@@ -54,6 +55,7 @@ func _ready() -> void:
 			"the live grade starts at F and climbs a step every 5 notes, never above the accuracy's grade")
 	await check_fade_out()
 	check_outlines()
+	check_place_again()
 	check_percent()
 	check_turn()
 	check_follow()
@@ -107,6 +109,58 @@ func check_fade_out() -> void:
 	check(not rails.visible and float(bar.get_shader_parameter(&"fade")) == 1.0 and rails._icon.modulate.a == 1.0,
 			"after the fade the energy strips are hidden and whole again for the next song")
 	rails.queue_free()
+	await check_energy()
+
+## The energy left stays at the strips' far ends, near where the player looks, and grows with the bolt when it runs low;
+## a lost life goes from the player's end.
+func check_energy() -> void:
+	var rails := HealthRails.new()
+	add_child(rails)
+	rails.start_map(false, 0.5)
+	await get_tree().create_timer(0.1).timeout
+	var far_end := rails._near_z - HealthRails.RAIL_LENGTH
+	var bar := rails._bars[0]
+	check(absf(bar.position.z - 0.25 * HealthRails.RAIL_LENGTH - far_end) < 0.01, "half the energy fills the far half")
+	check(is_equal_approx(rails._icon.scale.x, rails._icon_grow), "at half energy the bolt keeps its size")
+	rails.update_health(0.2)
+	await get_tree().create_timer(1.2).timeout
+	check(absf(bar.scale.z - 0.2) < 0.01 and absf(bar.position.z - 0.1 * HealthRails.RAIL_LENGTH - far_end) < 0.01,
+			"low energy is what's left at the far end (%.2f of the strip)" % bar.scale.z)
+	check(is_equal_approx(rails._icon.scale.x, rails._icon_grow * HealthRails.LOW_GROW)
+			and is_equal_approx(bar.scale.x, rails._grow * HealthRails.LOW_GROW), "low energy grows the strip and the bolt")
+	rails.start_map(true, 0.5)
+	check(rails._pips[0].material_override == rails._lost_material
+			and rails._pips[Constants.FAIL_LIVES - 1].material_override == rails._lit_material, "lives go from the player's end")
+	rails.queue_free()
+
+## Builds a HUD from stand-ins and places it twice, as two songs on the same kind of map do: the second time no text is
+## built again (it took about 90 ms of every song start on the Pico).
+func check_place_again() -> void:
+	var point_label := MeshInstance3D.new()
+	point_label.mesh = TextMesh.new()
+	point_label.material_override = StandardMaterial3D.new()
+	var combo := ComboHud.new()
+	combo.mesh = TextMesh.new()
+	combo.material_override = point_label.material_override
+	var percent := preload("res://game/hud/PercentIndicator.tscn").instantiate() as PercentIndicator
+	for node: Node in [point_label, combo, percent]:
+		add_child(node)
+	var hud := Hud.new(point_label, combo, percent)
+	add_child(hud)
+	hud.place()
+	var built := [0]
+	for label: MeshInstance3D in [point_label, combo, hud._caption, hud._accuracy_label, hud._grade_label, hud._time_label,
+			combo.multiplier_label]:
+		label.mesh.changed.connect(func() -> void: built[0] += 1)
+	hud.place()
+	check(built[0] == 0, "placing the HUD again builds no text again (%d built)" % built[0])
+	check(is_equal_approx((point_label.mesh as TextMesh).pixel_size, Hud.HUD_SCORE.z * Hud.NUMBER_FONT_SCALE / 100.0),
+			"the score keeps its size")
+	hud._set_far(true)
+	check(built[0] > 0, "the far HUD's texts are built at their own size")
+	hud.queue_free()
+	for node: Node in [point_label, combo, percent]:
+		node.queue_free()
 
 ## Builds a HUD from stand-ins: in mixed reality every text has a black outline of copies sharing its text, around it
 ## and behind it; outside it the outlines are hidden.
@@ -129,15 +183,31 @@ func check_outlines() -> void:
 		Settings.mixed_reality = on
 		hud.place()
 		for label in labels:
-			var copies := label.get_children().filter(func(n: Node) -> bool: return n.name.begins_with("Outline"))
-			var around := Vector2.ZERO
-			var ok := copies.size() == Hud.OUTLINE_COPIES
-			for copy: MeshInstance3D in copies:
-				ok = ok and copy.visible == on and copy.mesh == label.mesh and copy.position.z < 0.0 \
-						and (copy.material_override as BaseMaterial3D).albedo_color == Color.BLACK
-				around += Vector2(copy.position.x, copy.position.y)
-			check(ok and around.length() < 0.0001, "%s: %d black copies of its text behind it, around it, %s" % [
-					label.name, copies.size(), "shown in mixed reality" if on else "hidden outside it"])
+			var outline := label.get_node(^"Outline") as MultiMeshInstance3D
+			var copies := outline.multimesh
+			var around := Vector3.ZERO
+			for i in copies.instance_count:
+				around += copies.get_instance_transform(i).origin
+			check(outline.visible == on and copies.mesh == label.mesh and copies.instance_count == Hud.OUTLINE_COPIES
+					and outline.position.z < 0.0 and around.length() < 0.0001
+					and (outline.material_override as BaseMaterial3D).albedo_color == Color.BLACK,
+					"%s: %d black copies of its text behind it, around it, %s" % [
+					label.name, copies.instance_count, "shown in mixed reality" if on else "hidden outside it"])
+	# a longer text than the outline started with stays inside its bounds, so it isn't culled at the edge of the view
+	(point_label.mesh as TextMesh).text = "9,999,999"
+	(hud._time_label.mesh as TextMesh).text = "59:59 / 59:59"
+	for label: MeshInstance3D in [point_label, hud._time_label]:
+		var bounds := (label.get_node(^"Outline") as MultiMeshInstance3D).custom_aabb
+		var text := label.mesh.get_aabb()
+		check(bounds.position.x < text.position.x and bounds.end.x > text.end.x and bounds.position.y < text.position.y
+				and bounds.end.y > text.end.y, "%s: its outline's bounds hold its longest text" % label.name)
+	# the fade takes the outline with the text (it is not a MeshInstance3D)
+	Settings.mixed_reality = true
+	hud.place()
+	point_label.visible = true
+	var materials := {}
+	hud._collect_shown(point_label, materials, {}, {})
+	check(materials.has(hud._outline_material), "the fade takes the outline with its text")
 	Settings.mixed_reality = mixed
 	hud.queue_free()
 	for node: Node in [point_label, combo, percent]:

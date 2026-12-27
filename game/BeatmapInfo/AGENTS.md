@@ -40,6 +40,8 @@ static loader in `game/Map.gd` that fills them. Format reference: https://bsmg.w
 - Always start with `Utils.custom_thread_call` and join with `Utils.custom_thread_wait_to_finish`
   (`game/scripts/Utils.gd:110-135`). They track started threads in `thread_finished` under
   `thread_finished_mutex`, and run inline on Web (no threads). Never call `Thread.start` directly here.
+- `clear()` a stack before the `resize`: after `Map.snapshot`/`restore` (practice) it shares its buffer with the copy,
+  and two threads making the first write to it lost entries or crashed the game.
 - Halves write to pre-`resize`d arrays by index; don't `append` from two threads (v2 notes are the exception:
   each half returns its own arrays, `Map.gd:160-168`).
 - Records read `Settings` in `_init` (flip, gradual rotation, handedness): set those before loading.

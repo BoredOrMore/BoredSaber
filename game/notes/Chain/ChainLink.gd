@@ -1,6 +1,9 @@
 extends Cuttable
 class_name ChainLink
 
+## How good a cut link counts for its sound (Cuttable.cut): a plain cut, since links come in fast rows. Untuned.
+const LINK_QUALITY := 0.7
+
 var which_saber: int
 var _mesh: Mesh
 var _mat: ShaderMaterial
@@ -130,9 +133,11 @@ func hide_cube() -> void:
 	# disable processing on this node and all children to help with performance
 	process_mode = Node.PROCESS_MODE_DISABLED # disable to help with performance
 
-func cut(saber: LightSaber, _cut_speed: Vector3, cut_plane: Plane, _controller: BeepSaberController) -> void:
+func cut(saber: LightSaber, _cut_speed: Vector3, cut_plane: Plane, _controller: BeepSaberController) -> float:
 	#_cut_speed = _cut_speed.rotated(Vector3(0,1,0),-rotation.x)
+	var quality := 0.0
 	if BeepCube.right_saber(saber.type, which_saber):
+		quality = LINK_QUALITY
 		Scoreboard.chain_link_cut(transform.origin, lane_rotation)
 	else:
 		Scoreboard.bad_cut(transform.origin, lane_rotation, "wrong saber", Scoreboard.chain_link_best_score())
@@ -148,9 +153,10 @@ func cut(saber: LightSaber, _cut_speed: Vector3, cut_plane: Plane, _controller: 
 		# release() will be called by Cuttable class when it sees both pieces die
 	else:
 		release()# release now instead of waiting for cut pieces to die off
+	return quality
 
 func on_miss() -> void:
-	Scoreboard.bad_cut(transform.origin, lane_rotation, "miss", Scoreboard.chain_link_best_score())
+	Scoreboard.bad_cut(miss_place(), lane_rotation, "miss", Scoreboard.chain_link_best_score())
 	hide_cube()
 	release()
 

@@ -12,9 +12,11 @@ extends Node3D
 ## in the editor too (built, not saved: no owner). Sizes in metres, blockout, untuned.
 
 const ENV_SOLID := preload("res://game/env/EnvSolid.gdshader")
+const ENV_SOLID_SEAMS := preload("res://game/env/EnvSolidSeams.gdshader")
 ## a see-through copy of the rim's segments that softens its outline against the sky (EnvSolid layer 10)
 const ENV_SOLID_SHELL := preload("res://game/env/EnvSolidShell.gdshader")
 const ARCH_STRIP := preload("res://game/env/ArchStrip.gdshader")
+const DROP_BEAM_SHADER := preload("res://game/env/PulseVoidBeam.gdshader")
 ## a dish panel (doc/assets/dish_panel/spec.md): a unit piece, its face's top at +0.5, scaled to each ring's panel
 const DISH_PANEL := preload("res://game/models/dish_panel.glb")
 ## the feed cabin with its horn and the maintenance beam to 61 m ahead (doc/assets/feed_cabin/spec.md): origin at the
@@ -67,10 +69,9 @@ const MAST_FOOTING := Vector3(5.0, 8.0, 5.0)
 const LEG_FOOTING := Vector3(5.0, 3.0, 5.0)
 ## the floodlights on the legs' platforms (feed_leg.py FLOOD_AT, FLOOD_DECK): at these shares of a leg's length, in the
 ## order they are filled (two a leg, then the front legs' middle ones), the platforms' top this far over the leg's axis,
-## the tilt axis FLOOD_ABOVE over it
+## the fixtures standing on it
 const FLOOD_AT: Array[float] = [0.25, 0.75, 0.5]
 const FLOOD_DECK := 1.5
-const FLOOD_ABOVE := 0.84
 ## the seam strips: on the dish's face at each panel ring's outer edge, this wide (along the dish) and thick; the drop's
 ## beam straight up from the calibration laser station's turret on the track's centre line past the bridge's end, so it
 ## rises in the middle of the view (owner, 2026-10-27: beside the track it was off centre) (dish_props.py STATION_AT, HUT,
@@ -78,9 +79,15 @@ const FLOOD_ABOVE := 0.84
 const SEAM := Vector2(1.2, 0.3)
 const STATION := Vector3(0.0, 5.2, -256.0)
 const DROP_BEAM := Vector2(4.0, 800.0)
+## near the rim every second ring has no strip, so the lines draw closer together down the dish and its hollow reads (stage
+## review, 2026-12-24): how many rings in from the rim (EnvSolid layer 13 leaves the same ones dark: SEAM_THIN)
+const SEAM_THIN := 4
 
 var seam_material: ShaderMaterial
+## the dish panels' material, lit by the seam strips: the same light_color, level and drop
+var panel_material: ShaderMaterial
 var drop_beam: MeshInstance3D
+var beam_material: ShaderMaterial
 
 func _ready() -> void:
 	var boxes: Array[Transform3D] = []
@@ -108,7 +115,11 @@ func _ready() -> void:
 	instance.material_override = material
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(instance)
-	_add_model(DISH_PANEL, _panels(), material)
+	panel_material = material.duplicate() as ShaderMaterial
+	panel_material.shader = ENV_SOLID_SEAMS
+	panel_material.set_shader_parameter(&"seam_width", SEAM.x)
+	panel_material.set_shader_parameter(&"seam_dish", Vector3(DISH_RADIUS, (DISH_RADIUS - DISH_INNER) / DISH_RINGS, 1.0 / DISH_RINGS))
+	_add_model(DISH_PANEL, _panels(), panel_material)
 	var cabin := MeshInstance3D.new()
 	cabin.mesh = LaserFixtures._model_mesh(FEED_CABIN)
 	cabin.position = Vector3(0.0, CABIN_TOP, 0.0)
@@ -211,20 +222,27 @@ static func _leg_top(k: int) -> Vector3:
 static func _leg_foot(k: int) -> Vector3:
 	return dish_point(LEG_REACH, deg_to_rad(45.0 + 90.0 * k))
 
+## True when the ring `from_rim` rings in from the rim (0 the outermost) has a seam strip.
+static func has_seam(from_rim: int) -> bool:
+	return from_rim >= SEAM_THIN or from_rim % 2 == 0
+
 ## The seam strips' MultiMesh: a strip on each panel's outer edge, custom data x its order from the rim (0 the rim: lit
-## first as the show builds) and y 1 (all lit on the drop); and the drop's beam, in the same light, shown only then
+## first as the show builds) and y the same (their turn on the drop, never quite 0); and the drop's beam, in the same light, shown only then
 ## (EventDriver: unlit it would be a dark line across the pulsar).
 func _add_seams() -> void:
 	var spots: Array[Transform3D] = []
 	var data: Array[Color] = []
 	var span := TAU / DISH_SEGMENTS
 	for ring in DISH_RINGS:
+		if not has_seam(DISH_RINGS - 1 - ring):
+			continue
 		var r := lerpf(DISH_INNER, DISH_RADIUS, float(ring + 1) / DISH_RINGS)
 		for s in DISH_SEGMENTS:
 			var t := _panel(r - SEAM.x, r, span * (s + 0.5), span * 0.96, SEAM.y)
 			t.origin += t.basis.y.normalized() * SEAM.y
 			spots.append(t)
-			data.append(Color(1.0 - float(ring + 1) / DISH_RINGS, 1.0, 0.0, 0.0))
+			var order := 1.0 - float(ring + 1) / DISH_RINGS
+			data.append(Color(order, maxf(order, 0.01), 0.0, 0.0))
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_custom_data = true
@@ -243,7 +261,9 @@ func _add_seams() -> void:
 	drop_beam = MeshInstance3D.new()
 	drop_beam.mesh = BoxMesh.new()
 	drop_beam.transform = _box(STATION + Vector3(0.0, DROP_BEAM.y * 0.5, 0.0), Vector3(DROP_BEAM.x, DROP_BEAM.y, DROP_BEAM.x))
-	drop_beam.material_override = seam_material
+	beam_material = ShaderMaterial.new()
+	beam_material.shader = DROP_BEAM_SHADER
+	drop_beam.material_override = beam_material
 	drop_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	drop_beam.visible = false
 	add_child(drop_beam)
@@ -260,7 +280,7 @@ static func leg_floodlight(i: int, count: int) -> Vector3:
 		# leg 0 is ahead right, 3 ahead left
 		k = 0 if (i - even) % 2 == 0 else 3
 	var t: float = FLOOD_AT[slot]
-	return _leg_top(k).lerp(_leg_foot(k), t) + Vector3(0.0, FLOOD_DECK + FLOOD_ABOVE, 0.0)
+	return _leg_top(k).lerp(_leg_foot(k), t) + Vector3(0.0, FLOOD_DECK + LaserFixtures.YOKE_FOOT, 0.0)
 
 ## Where beacon i of `count` stands: on top of a rim mast, the first half on the left.
 static func rim_beacon(i: int, count: int) -> Vector3:
@@ -268,7 +288,7 @@ static func rim_beacon(i: int, count: int) -> Vector3:
 	var half := maxi(count / 2, 1)
 	var side := -1.0 if i < half else 1.0
 	var a := deg_to_rad(lerpf(MAST_FROM_DEG, MAST_TO_DEG, float((i % half) % 3) / 2.0)) * side
-	return _mast_foot(a) + Vector3(0.0, MAST + 0.6, 0.0)
+	return _mast_foot(a) + Vector3(0.0, MAST + LaserFixtures.YOKE_FOOT, 0.0)
 
 ## A unit box scaled to size and placed at centre.
 static func _box(centre: Vector3, size: Vector3) -> Transform3D:

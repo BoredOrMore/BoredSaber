@@ -21,8 +21,12 @@ constraints apply here unchanged.
 - Preload: the menu's `difficulty_changed` -> `_preload` reads the picked difficulty's map file and song on a
   `WorkerThreadPool` task (`_read_song`) once it stayed picked `PRELOAD_DELAY_SECONDS`; `_start_map` takes them
   (`_take_preload`, waiting if still reading). Nothing on the main thread waits for the read of a song scrolled past:
-  each step through the list froze for the last song's read (owner, 2026-10-29).
-- Start: menu signal `start_map` -> `start_map(info, difficulty)` (from the menu or a restart behind a black fade, `START_*`) ->
+  each step through the list froze for the last song's read (owner, 2026-10-29). What an earlier read left is emptied by
+  the next read's worker (`_stale_songs`): freeing a big map on the main thread held up the pick.
+- Stage shaders: at the first launch after a build changed them, `_warm_up_stages` draws them all behind the black
+  (`env/StageWarmup.gd`), so none is compiled in a song.
+- Start: menu signal `start_map` -> `start_map(info, difficulty)` (from the menu or a restart behind a black fade, `START_*`,
+  which stays until the frames run smoothly, `_until_smooth`) ->
   `_start_map` -> `Map.load_beatmap()` (threaded
   parsers fill `note_stack`, `bomb_stack`, `obstacle_stack`, `arc_stack`, `chain_stack`,
   `event_stack`, reversed so `pop_back()` is the next item) -> colours, song stream, `lead_in`,
@@ -38,13 +42,16 @@ constraints apply here unchanged.
 - Cutting: `SwingableRayCast.area_collided` -> `LightSaber._handle_area_collided()` (wired in
   `LightSaber.tscn`; a ray that started inside a box counts only on the saber's own notes and chain links) -> `Cuttable.cut(saber, speed, plane, controller)`. `BeepCube.cut` scores via
   `Scoreboard.note_cut` or `bad_cut("wrong saber")` and emits `cutted(correct_saber)` (arcs listen);
-  `ChainLink.cut` -> `Scoreboard.chain_link_cut`; `Bomb.cut` -> `bad_cut("bomb")`.
+  `ChainLink.cut` -> `Scoreboard.chain_link_cut`; `Bomb.cut` -> `bad_cut("bomb")`. `cut` returns the cut's
+  quality (`Scoreboard.cut_quality`: approach and centre, known at once), which picks its sound (`DefaultSaber.hit`)
+  and, for notes, its vibration (`BeepCube.*_RUMBLE*`); a mistake (0) plays only its own sound.
 - Miss: `Cuttable._physics_process` calls `on_miss()` past `Constants.MISS_Z`; cubes/links report
-  `bad_cut("miss")`, bombs just release.
+  `bad_cut("miss")` at `miss_place()` (back up their own lane, so 90/360 lanes and links show it ahead), bombs just release.
 - Walls: `PlayerHead` `area_entered/exited` (group `wall`) -> `_in_wall`, `Scoreboard.enter_wall()`
   / `exit_wall()`; `_check_and_update_saber()` keeps calling `enter_wall()` while walled.
 - Stage switch: a pick in the song menu (`Settings.environment`) goes through `_switch_stage_in_black` (fade down
-  `STAGE_FADE_SECONDS`, `_apply_environment`, hold `STAGE_HOLD_SECONDS`, fade up; the fade is `ResultMoment`'s quad);
+  `STAGE_FADE_SECONDS`, `_apply_environment`, hold `STAGE_HOLD_SECONDS` and `_until_smooth`, fade up; the fade is
+  `ResultMoment`'s quad);
   elsewhere `_apply_environment` at once, and `start_map` sets the song's stage.
 - Practice (owner, 2026-10-30, redesigned the same day): `start_practice(info, difficulty, start, speed)` sets
   `Map.practice`, `practice_start` (song seconds) and `practice_speed` (percent, 50-200; `Map.speed_percent()`
@@ -107,6 +114,8 @@ constraints apply here unchanged.
   note's reflection hides an upper one's (no second render, no screen read); fades by depth and distance; off with
   the deck (round 90/360 platform); in mixed reality shown in the room too, at `MIXED_REALITY_STRENGTH` 0.3 (Bored, 2026-11-03), and through the portal. Made in `BeepSaber_Game._ready`; `stage_capture --notes 1` shows it too.
 - `LowResGlow.gd` (class `LowResGlow`) — glow without Godot's glow pass (that pass costs ~5 ms on the Pico 4).
+  Its image sees only the light bars plus black occluders (`tag_sources`: the sky, Night City's towers); structure
+  farther than `glow_depth` that beams can go behind or into needs one, or their glow shows on it.
 - `Benchmark.gd` (class `Benchmark`) — hands-off GPU benchmark (Settings > Advanced, or `tools/bench.sh`).
 - `DebugView.gd` (class `DebugView`) — Settings > Advanced switches that leave parts of the scene out to measure
   their GPU cost; bits of the `debug_view` shader global, never saved. In mixed reality the cycle (flag file
