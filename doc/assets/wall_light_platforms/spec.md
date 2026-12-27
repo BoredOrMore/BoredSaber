@@ -20,7 +20,7 @@
 | Diagonal lasers, open side | fixtures on the low roofs' inner edges |
 | Waving lasers, wall side | searchlights on the maintenance platforms (this asset) |
 | Waving lasers, open side | searchlights standing on the low roofs |
-| Square bars | trims on the low roofs' edges; the billboards, on their arms off the tower wall |
+| Square bars | trims on the low roofs' edges; the shop signs, on their arms off the tower wall, and the hotel sign on its roof frame |
 | Ring and centre lights | the city in the sky: the skyline's rims, its far glow and windows |
 | Floor lights | the track's edge lights |
 | (song-driven) | the towers' windows |

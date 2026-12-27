@@ -10,7 +10,24 @@ const CRLF := "\r\n"
 const CRLFCRLF := "\r\n\r\n"
 const GET := "GET "
 
-var active := false
+## A connection that neither sends nor takes anything for this long is dropped (browsers open spare ones they never use).
+const QUIET_SECONDS := 10.0
+## Headers longer than this are refused: a browser's are about 1 KB.
+const MAX_HEADER_BYTES := 16384
+
+## One browser connection: what came in so far, then the answer going out.
+class Connection:
+	var peer: StreamPeerTCP
+	var request := PackedByteArray()
+	var headers := ""
+	## where the body starts in `request`, and its length; 0 until the headers are in
+	var body_start := 0
+	var body_length := 0
+	var reply := PackedByteArray()
+	var sent := 0
+	var quiet := 0.0
+
+var _connections: Array[Connection] = []
 
 signal changed(name: StringName)
 
@@ -20,13 +37,28 @@ signal changed(name: StringName)
 func _enter_tree() -> void:
 	if not DirAccess.dir_exists_absolute(UPLOAD_DIR):
 		DirAccess.make_dir_recursive_absolute(UPLOAD_DIR)
-	
-	var err := server.listen(PORT)
-	if err == OK:
-		print("Server started on ", get_server_url())
-		active = true
+
+func _ready() -> void:
+	set_process(server.is_listening())
+
+## Opens the server, or closes it and drops its connections: it runs only while the menu shows its address
+## (MainMenu.update_uploader), never during a song.
+func set_open(open: bool) -> void:
+	if open == server.is_listening():
+		return
+	if open:
+		var err := server.listen(PORT)
+		if err != OK:
+			print("Failed to start server: ", err)
 	else:
-		print("Failed to start server: ", err)
+		server.stop()
+		for connection in _connections:
+			connection.peer.disconnect_from_host()
+		_connections.clear()
+	set_process(server.is_listening())
+
+func is_open() -> bool:
+	return server.is_listening()
 
 func get_server_url() -> String:
 	var ips := IP.get_local_addresses()
@@ -38,53 +70,60 @@ func get_server_url() -> String:
 		return "http://%s:%s"%[v4ips[v4ips.size()-1], PORT]
 	return "http://localhost:%s"%[ PORT]
 
-func _process(_delta: float) -> void:
-	if server.is_connection_available():
-		var connection := server.take_connection()
-		handle_connection(connection)
+func _process(delta: float) -> void:
+	while server.is_connection_available():
+		var connection := Connection.new()
+		connection.peer = server.take_connection()
+		_connections.append(connection)
+	for i in range(_connections.size() - 1, -1, -1):
+		if not _serve(_connections[i], delta):
+			_connections[i].peer.disconnect_from_host()
+			_connections.remove_at(i)
 
-func handle_connection(connection: StreamPeerTCP) -> void:
-	var request := PackedByteArray()
-	
-	# Read the headers first (until we find \r\n\r\n)
-	var headers_complete := false
-	var buffer := PackedByteArray()
-	
-	while not headers_complete:
-		if connection.get_available_bytes() > 0:
-			buffer.append_array(connection.get_partial_data(1)[1])
-			# Check for end of headers
-			if buffer.size() >= 4:
-				var last_four := buffer.slice(buffer.size() - 4)
-				if last_four == CRLFCRLF.to_utf8_buffer():
-					headers_complete = true
-	
-	request.append_array(buffer)
-	var headers := request.get_string_from_utf8()
-	
-	if headers.begins_with(GET):
-		connection.put_data(make_get_response(headers))
-	elif headers.begins_with("POST "):
-		const LENGTH_HEADER := "Content-Length: "
-		var content_length_match := headers.find(LENGTH_HEADER)
-		if content_length_match == -1:
-			connection.put_data(make_error_response("400 Bad Request"))
-		else:
-			# Get Content-Length
-			var content_length := int(headers.substr(content_length_match + LENGTH_HEADER.length()).split(CRLF)[0])
-			
-			# Read the rest of the data
-			var post_body := PackedByteArray()
-			while post_body.size() < content_length and connection.get_status() == StreamPeerTCP.STATUS_CONNECTED:
-				if connection.get_available_bytes() > 0:
-					post_body.append_array(connection.get_partial_data(connection.get_available_bytes())[1])
-			connection.put_data(handle_post(headers, post_body, content_length))
-			if main_menu_ref:
-				main_menu_ref._on_LoadPlaylists_Button_pressed()
+## Takes what has arrived on the connection, or sends the next part of its answer, without ever waiting for the other
+## side (a silent one used to freeze the game). False once it is done, closed or quiet for QUIET_SECONDS.
+func _serve(connection: Connection, delta: float) -> bool:
+	var peer := connection.peer
+	peer.poll()
+	if peer.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+		return false
+	var moved := 0
+	if connection.reply.is_empty():
+		moved = peer.get_available_bytes()
+		if moved > 0:
+			connection.request.append_array(peer.get_partial_data(moved)[1])
+			connection.reply = _answer(connection)
 	else:
-		connection.put_data(make_error_response("405 Method Not Allowed"))
-	
-	connection.disconnect_from_host()
+		moved = peer.put_partial_data(connection.reply.slice(connection.sent))[1]
+		connection.sent += moved
+		if connection.sent == connection.reply.size():
+			return false
+	connection.quiet = 0.0 if moved > 0 else connection.quiet + delta
+	return connection.quiet < QUIET_SECONDS
+
+## The answer to the connection's request, saving the file it brought; empty while part of the request is missing.
+func _answer(connection: Connection) -> PackedByteArray:
+	if connection.body_start == 0:
+		var headers_end := find_byte_pattern(connection.request, CRLFCRLF.to_utf8_buffer())
+		if headers_end == -1:
+			return make_error_response("400 Bad Request") if connection.request.size() > MAX_HEADER_BYTES else PackedByteArray()
+		connection.body_start = headers_end + CRLFCRLF.length()
+		connection.headers = connection.request.slice(0, connection.body_start).get_string_from_utf8()
+		if connection.headers.begins_with(GET):
+			return make_get_response(connection.headers)
+		if not connection.headers.begins_with("POST "):
+			return make_error_response("405 Method Not Allowed")
+		const LENGTH_HEADER := "Content-Length: "
+		var length_at := connection.headers.find(LENGTH_HEADER)
+		if length_at == -1:
+			return make_error_response("400 Bad Request")
+		connection.body_length = int(connection.headers.substr(length_at + LENGTH_HEADER.length()).split(CRLF)[0])
+	if connection.request.size() - connection.body_start < connection.body_length:
+		return PackedByteArray()
+	var reply := handle_post(connection.headers, connection.request.slice(connection.body_start), connection.body_length)
+	if main_menu_ref:
+		main_menu_ref._on_LoadPlaylists_Button_pressed()
+	return reply
 
 static func make_get_response(headers: String) -> PackedByteArray:
 	var path := StringName(headers.substr(GET.length(), headers.find(" ", GET.length()) - GET.length()))

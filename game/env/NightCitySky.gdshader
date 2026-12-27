@@ -15,6 +15,8 @@ global uniform int debug_view;
 uniform sampler2D sharp_masks : filter_linear, repeat_disable;
 // r band of the back lasers, g glow over the city
 uniform sampler2D soft_masks : filter_linear, repeat_disable;
+// how much of the sky's own light shows: held back and dark before a drop (EventDriver.HOLD_LEVEL)
+uniform float hold = 1.0;
 uniform lowp vec4 bg_0_tint;
 uniform lowp vec4 bg_1_tint;
 uniform lowp vec4 bg_2_tint;
@@ -39,17 +41,33 @@ const float WINDOW_LIGHT = 0.9;
 const float WINDOW_HAZE = 1.0;
 const float WINDOWS_ON = 0.7;
 const float WINDOW_PERIOD = 6.0;
+// a soft band of brighter floors running up the towers on a song's second drop on (EventDriver._encore): its middle
+// (degrees over the horizon) and strength (0 to 1); half its height (degrees), how much brighter its windows burn and how
+// much of their light the others keep. Untuned.
+uniform vec2 window_run = vec2(0.0);
+const float RUN_HALF = 7.0;
+const float RUN_GAIN = 2.2;
+const float RUN_REST = 0.45;
+// the run-up to a drop: the towers' windows light floor by floor up to this many degrees above the horizon (x), those above
+// keep CLIMB_REST of their light; how much of it shows (y; EventDriver._update_city)
+uniform vec2 window_climb = vec2(0.0);
+const float CLIMB_REST = 0.12;
+const float CLIMB_SOFT = 3.0;
 
 // the haze lit from the key light, per vertex: the sky and the cloud sea are fine enough meshes that it looks the same
 // as per pixel, for less work (fog benchmark, 2026-10-25)
 varying vec3 haze_v;
+// where it is from the lane's way (lane_air_place)
+varying vec3 lane_at;
 void vertex() {
-	haze_v = fog_lit(env_haze.rgb, (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD);
+	vec3 from_eye = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD;
+	haze_v = fog_lit(env_haze.rgb, from_eye);
+	lane_at = lane_air_place(from_eye);
 }
 
 void fragment() {
 	// the haze lit from the stage's key light, seen this way (fog_light.gdshaderinc)
-	vec3 haze = haze_v;
+	vec3 haze = lane_air_lit(haze_v, lane_at);
 	if ((debug_view & 16) != 0) {
 		ALBEDO = vec3(0.0);
 	} else {
@@ -60,11 +78,22 @@ void fragment() {
 		mediump float cycle = floor(TIME / WINDOW_PERIOD + sharp.b * 8.0);
 		mediump float on = step(fract(sharp.b * 91.7 + cycle * 0.618), WINDOWS_ON);
 		mediump vec3 window_light = mix(bg_2_tint.rgb * bg_2_intensity, bg_3_tint.rgb * bg_3_intensity, step(0.5, fract(sharp.b * 3.7)));
+		mediump float run = 1.0;
+		// a uniform branch: free while nothing runs
+		if (window_run.y > 0.0) {
+			mediump float from_run = ((0.5 - UV.y) * 180.0 - window_run.x) / RUN_HALF;
+			run = mix(1.0, mix(RUN_REST, RUN_GAIN, exp(-from_run * from_run)), window_run.y);
+		}
+		if (window_climb.y > 0.0) {
+			mediump float over = ((0.5 - UV.y) * 180.0 - window_climb.x) / CLIMB_SOFT;
+			run *= mix(1.0, mix(1.0, CLIMB_REST, clamp(over + 0.5, 0.0, 1.0)), window_climb.y);
+		}
+		// the windows behind the notes dim with the air there
 		ALBEDO = haze * (sharp.r * HAZE_SCALE)
-				+ (window_light * WINDOW_LIGHT + haze * WINDOW_HAZE) * (sharp.g * on)
-				+ bg_1_tint.rgb * (bg_1_intensity * sharp.a * RIM_SCALE)
-				+ bg_0_tint.rgb * (bg_0_intensity * soft.r * BAND_SCALE)
-				+ bg_4_tint.rgb * (bg_4_intensity * soft.g * GLOW_SCALE);
+				+ (lane_air_lit(window_light, lane_at) * WINDOW_LIGHT + haze * WINDOW_HAZE) * (sharp.g * on * run * hold)
+				+ bg_1_tint.rgb * (hold * bg_1_intensity * sharp.a * RIM_SCALE)
+				+ bg_0_tint.rgb * (hold * bg_0_intensity * soft.r * BAND_SCALE)
+				+ bg_4_tint.rgb * (hold * bg_4_intensity * soft.g * GLOW_SCALE);
 		ALBEDO = fog_dither(fog_result(ALBEDO, VERTEX), FRAGCOORD.xy);
 	}
 }

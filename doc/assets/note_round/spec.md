@@ -17,8 +17,8 @@
 - Geometry / texture / material budgets: 300 triangles (4 segments per bevel); no new texture.
 - Export format / destination: `game/notes/BeepCube/note_round.glb`; source `tools/models/note_round.py`.
 - Existing Godot resources affected: `game/notes/BeepCube/BeepCube.gd` (uses it unless Classic notes is on; the cut halves
-  too), `game/notes/BeepCube/BeepCube.gdshader` (ROUND_BEVEL_START/FULL).
+  too), `game/notes/BeepCube/BeepCube.gdshader` (ROUND_BEVEL_START/FULL, ROUND_HALF, ROUND_RIM).
 - Required previews and automated checks: the owner looks in Blender and Godot (BeepCubeTest.tscn, and
   `stage_capture --note`); CI import and tests.
-- Human acceptance criteria: reads as glossy plastic, not a tin can; arrow and dot sit on the front face; cuts look
+- Human acceptance criteria: reads as polished and colour-coated, not a tin can; arrow and dot sit on the front face; cuts look
   right.

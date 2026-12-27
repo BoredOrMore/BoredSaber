@@ -11,7 +11,7 @@
   z -58 (half in the walls' end piers); small at x ±9, y -6, z -62 in the pit (top about 2.7 m up); axles into the
   piers and foundation.
 - Silhouette landmarks / required features: teeth and spokes that read as turning gears at 58-62 m.
-- Materials / palette / emission: the hall's EnvSolid material (light_spill 0.3); occlusion baked into vertex colour red.
+- Materials / palette / emission: the hall's EnvSolid material (`HALL_GREY`, `LIGHT_SPILL`); occlusion baked into vertex colour red.
 - Motion: with the show's intensity, from still at 0.1 to full at 0.9; large 0.35 rad/s (about 20°/s) at full, each
   small one the other way, faster by 24:18; the right pair mirrors the left (`MetalFactoryRig.turn_gears`). Far and to
   the sides only; floor and track never move (vection, owner's decision 4).

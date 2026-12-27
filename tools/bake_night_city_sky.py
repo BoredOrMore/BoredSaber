@@ -64,6 +64,12 @@ CENTRE_WIDTH = 0.35
 EDGE_BLUR = 0.007
 
 
+# to the sides the towers' windows go on below eye level, fading into the street's haze, instead of stopping along one
+# straight line (stage review, 2026-12-24): from this far round (radians, 30 degrees) down to this sine of elevation
+LOW_FROM = np.pi / 6.0
+LOW_WINDOWS = -0.08
+
+
 def smoothstep(e0, e1, x):
     t = np.clip((x - e0) / (e1 - e0), 0.0, 1.0)
     return t * t * (3.0 - 2.0 * t)
@@ -112,9 +118,11 @@ def windows(rng, towers, index, az, y, top, px):
     # a hash of tower, column and row gives each window its own random number
     h = np.sin(index * 127.1 + col * 311.7 + row * 74.7) * 43758.5453
     rand = h - np.floor(h)
-    exists = (rand < WINDOW_SHARE) & (index >= 0) & (y > 0.004) & (y < top - WINDOW_ROW)
+    lowest = np.where(np.abs(az) > LOW_FROM, LOW_WINDOWS, 0.004)
+    exists = (rand < WINDOW_SHARE) & (index >= 0) & (y > lowest) & (y < top - WINDOW_ROW)
     # the random number fills the whole cell, so filtering at a window's edge doesn't blend it with a neighbour's
-    return np.where(exists, shape_x * shape_y, 0.0), np.clip(rand / WINDOW_SHARE, 0.0, 1.0)
+    sunk = smoothstep(LOW_WINDOWS, 0.0, (row + 0.5) * WINDOW_ROW)
+    return np.where(exists, shape_x * shape_y * sunk, 0.0), np.clip(rand / WINDOW_SHARE, 0.0, 1.0)
 
 
 def window_shape(f, fill, soft):

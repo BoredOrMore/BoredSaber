@@ -91,7 +91,7 @@ void vertex() {
 	pos = VERTEX * size;
 	// how wide a pixel is at this corner, metres
 	float depth = -(VIEW_MATRIX * MODEL_MATRIX * vec4(VERTEX, 1.0)).z;
-	float pixel = max(depth, 0.0) * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+	float pixel = max(depth, 0.0) * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	float min_half = pixel * MIN_FRAME_PIXELS * 0.5;
 	frame_dim = max(FRAME_HALF / max(FRAME_HALF, min_half), MIN_FRAME_DIM);
 	wave_length = max(WAVE_LENGTH, pixel * WAVE_PIXELS_LONG);

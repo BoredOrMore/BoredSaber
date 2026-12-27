@@ -166,3 +166,20 @@ tune on the headset.
   cut sparks' look and physics, 6 sparks at a time, 0.6-2 m/s, living 0.3-0.55 s, at most every 0.04 s per source.
   Not saber sparks, so left as they were: the song-clear burst, Metal Factory's sparks, the particle saber style.
   `one_spark_look.jpg`: the cut before (60% size), now (80%), and the floor and clash sprays.
+
+## 8. What a cut costs (2026-12-25)
+
+- **On the headset** (Night City, JUMP Expert, the same parts of the song): parts with 27-28 cuts in 10 s took 13.6-14.7 ms
+  of GPU, against 11.6 ms in a run where no note was cut; parts with 0-1 cuts took the same in both. The log can't say which
+  part of a cut it is.
+- **Estimated on the desktop** (shader instructions times pixels, four cut notes in flight at once): the notes' halves
+  2.1 ms counting the whole shader, 0.7 ms counting only what a Softly lit half runs; the sparks 0.1 ms (0.2-0.3 ms
+  measured on the Pico in section 7). The halves fly at arm's length, so they fill much of the view.
+- **So** a Softly lit note's halves have a shader of their own (`CutHalf.gdshader`), its plastic shade worked out at the
+  mesh's corners: 0.7 ms counting the whole shader, about 0.4 ms counting what runs. Reflective halves stay as they were: at the
+  corners alone the thin lines were lost.
+- **First run on the headset** (cc068f2, Softly lit, Classic, `tools/bench.sh --only cuts`): no cuts, sparks, halves and both
+  all took 11.4-11.6 ms (median), 6.0-6.15 Mcyc. It doesn't settle the cost: the headset had been taken off, and the cuts
+  happened at the hit plane, maybe out of its view. The benchmark now cuts in front of the headset wherever it lies, in
+  Night City, and logs where each phase looked. The play runs above didn't log that either, so part of their 2 ms may be
+  the view.

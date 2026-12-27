@@ -1,6 +1,6 @@
 extends Node
 # Headless checks for cut judgement (BeepCube.right_saber, angle_accuracy, centre_accuracy, beat_accuracy_at) and the
-# chain's curve (ChainLink.curve_points, link_place).
+# chain's curve (ChainLink.curve_points, link_place), and which shader a cut note's halves take (CutPiece).
 # Run: godot --headless --path . res://tests/test_cut.tscn
 
 var failures := 0
@@ -35,6 +35,28 @@ func _ready() -> void:
 	check(near.call(BeepCube.angle_accuracy(up, Vector3(0, -2, 0), false), 1.0), "a cut straight along the arrow counts in full")
 	check(near.call(BeepCube.angle_accuracy(up, Vector3(0, 2, 0), false), 0.0), "a cut against the arrow is a bad angle")
 	check(near.call(BeepCube.angle_accuracy(up, Vector3(2, 0, 0), false), 0.0), "a sideways cut (90 degrees off) is a bad angle")
+	# how a cut sounds: the share of approach and centre it got
+	var quality := Scoreboard.cut_quality(Constants.TARGET_PRESWING_ANGLE, 1.0)
+	check(near.call(quality, 1.0), "a full approach through the centre is a cut of quality 1 (got %.3f)" % quality)
+	check(Scoreboard.cut_quality(Constants.TARGET_PRESWING_ANGLE, 0.85) >= Constants.PERFECT_CUT_QUALITY,
+			"a full approach just off the centre still sounds perfect")
+	check(Scoreboard.cut_quality(Constants.TARGET_PRESWING_ANGLE, 0.7) < Constants.PERFECT_CUT_QUALITY,
+			"a full approach well off the centre doesn't sound perfect")
+	check(Scoreboard.cut_quality(Constants.TARGET_PRESWING_ANGLE * 0.9, 1.0) < Constants.PERFECT_CUT_QUALITY,
+			"a short approach doesn't sound perfect")
+	check(near.call(Scoreboard.cut_quality(Constants.TARGET_PRESWING_ANGLE * 2.0, 1.0), 1.0),
+			"a longer approach than full gives no more")
+	# where a MISS shows: 3.5 m back up the note's own lane, whichever way it is turned
+	for angle: float in [0.0, PI / 2.0, -PI / 4.0]:
+		var note := Cuttable.new()
+		add_child(note)
+		note.transform.origin = Vector3(0.6, 1.0, Constants.MISS_Z - Constants.HIT_PLANE_Z)
+		var before := note.lane_z()
+		note.add_lane_rotation(angle)
+		note.transform.origin = note.miss_place()
+		check(near.call(note.lane_z(), before - Cuttable.MISS_BACK),
+				"a lane turned %d degrees shows its MISS ahead of the player (at %.2f m)" % [roundi(rad_to_deg(angle)), note.lane_z()])
+		note.free()
 	var off45 := BeepCube.angle_accuracy(up, Vector3(1, -1, 0), false)
 	check(near.call(off45, (sqrt(0.5) - BeepCube.GOOD_CUT_DOT) / (1.0 - BeepCube.GOOD_CUT_DOT)),
 			"45 degrees off counts in part (got %.3f)" % off45)
@@ -82,6 +104,20 @@ func _ready() -> void:
 	var squished := ChainInfo.new(0, 4.0, 1, 2, down, 5.0, 1, 0, 4, 0.5, 0.0)
 	var half: Array = ChainLink.link_place(squished, head, tail, mid, squished.slice_count - 1)
 	check(near.call(half[0], 4.5), "a squish of 0.5 ends the links halfway to the tail's beat")
+
+	# a cut note's halves: the light shader in Softly lit, the note's own in Reflective, also when picked after loading
+	var style := Settings.note_style
+	Settings.note_style = "Softly lit"
+	var note := preload("res://game/notes/BeepCube/BeepCube.tscn").instantiate() as BeepCube
+	add_child(note)
+	for wanted: Array in [["Softly lit", CutPiece.HALF_SHADER], ["Reflective", CutPiece.NOTE_SHADER], ["Softly lit", CutPiece.HALF_SHADER]]:
+		Settings.note_style = wanted[0]
+		note.piece_left.start_cut_plane(Vector3.RIGHT, 0.0)
+		check((note.piece_left.mesh.material_override as ShaderMaterial).shader == wanted[1],
+				"a %s note's half is drawn with %s" % [wanted[0], (wanted[1] as Shader).resource_path.get_file()])
+	check((note.mi.material_override as ShaderMaterial).shader == CutPiece.NOTE_SHADER, "the whole note keeps its own shader")
+	note.free()
+	Settings.note_style = style
 
 	Map.one_saber = one_saber
 	for key: StringName in saved:

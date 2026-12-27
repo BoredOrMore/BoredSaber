@@ -198,17 +198,26 @@ func chain_link_cut(position: Vector3, _rotation: float) -> void:
 func chain_link_best_score() -> float:
 	return Constants.SWING_CHAIN_LINK_SCORE if Settings.swing_scoring else Constants.OPENSABER_CHAIN_LINK_SCORE
 
+## How good a cut is as the blade goes through, 0 to 1: the share it got of the points decided by then, its approach
+## (`preswing`, degrees) and how near the centre it went (`centre`, 0 to 1).
+static func cut_quality(preswing: float, centre: float) -> float:
+	return (clampf(preswing / Constants.TARGET_PRESWING_ANGLE, 0.0, 1.0) * Constants.SWING_PRESWING_SCORE
+			+ centre * Constants.SWING_ACCURACY_SCORE) / (Constants.SWING_PRESWING_SCORE + Constants.SWING_ACCURACY_SCORE)
+
+## Scores a cut with the right saber; returns how good it was (cut_quality), 0 at a bad angle.
 func note_cut(saber: LightSaber, position: Vector3, _rotation: float, beat_accuracy: float, cut_angle_accuracy: float, cut_distance_accuracy: float, 
-		travel_distance_factor: float, arc_head: bool, arc_tail: bool, chain_head: bool) -> void:
+		travel_distance_factor: float, arc_head: bool, arc_tail: bool, chain_head: bool) -> float:
 	
 	if cut_angle_accuracy >= 1e-10: # and cut_distance_accuracy >= 1e-10:
 		GlobalReferences.main_game_scene.event_driver.cut_wave(saber.type)
 		if Settings.swing_scoring:
+			var preswing: float
 			if chain_head:
-				saber.add_chain_head_score(position, _rotation, cut_distance_accuracy * Constants.SWING_ACCURACY_SCORE)
+				preswing = saber.add_chain_head_score(position, _rotation, cut_distance_accuracy * Constants.SWING_ACCURACY_SCORE)
 			else:
 				# unless we have arc_head, we need to wait for followthrough to finish scoring
-				saber.add_score(position, _rotation, cut_distance_accuracy * Constants.SWING_ACCURACY_SCORE, arc_head, arc_tail)
+				preswing = saber.add_score(position, _rotation, cut_distance_accuracy * Constants.SWING_ACCURACY_SCORE, arc_head, arc_tail)
+			return cut_quality(preswing, cut_distance_accuracy)
 		else:
 			# point computation based on the accuracy of the swing
 			var points_new := beat_accuracy * Constants.OPENSABER_BEAT_ACCURACY_SCORE
@@ -217,8 +226,9 @@ func note_cut(saber: LightSaber, position: Vector3, _rotation: float, beat_accur
 			points_new += points_new * travel_distance_factor
 			points_new = roundf(points_new)
 			add_points(position, _rotation, int(points_new))
-	else:
-		bad_cut(position, _rotation, "bad angle")
+			return (beat_accuracy + cut_angle_accuracy + cut_distance_accuracy) / 3.0
+	bad_cut(position, _rotation, "bad angle")
+	return 0.0
 
 ## A note lost to a miss or a bad cut still counts toward max_points; best is what it could have given
 ## (0 uses a normal note's best). Bombs are not notes.
