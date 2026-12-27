@@ -23,8 +23,10 @@
 
 global uniform bool note_plain;
 
-const float GLOSS_GLOW = 0.2;
-const float STUDIO_LIGHT = 0.85;
+// Reflective: the body's own glow and its studio's light, at 55% of the first values (0.2, 0.85) so its face is as
+// bright as Plain's on average (owner, 2026-12-27: it was 2.1x as bright)
+const float GLOSS_GLOW = 0.11;
+const float STUDIO_LIGHT = 0.47;
 // how hollow the face mirrors: how far its normal leans to the middle at its edge
 const float STUDIO_DISH = 0.45;
 // from where to where a mirrored direction runs into the light ahead (cosine)
