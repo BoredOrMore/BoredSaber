@@ -6,15 +6,16 @@ render_mode unshaded, cull_back, blend_mix;
 // blended faces, wide halo and dense frame filled the screen with red fog when a wall came near (owner, 2026-10-25).
 // One mesh (Wall.frame_mesh: a unit box and twelve bars on its edges, scaled to the wall), one material, so still one
 // draw call per wall. Layers:
-//   1. frame: thin bars on all twelve edges, opaque, a white-hot core going to the danger colour at their sides. Their
+//   1. frame: bars on all twelve edges carrying the laser (5), a white-hot core going to the danger colour at its sides. Their
 //      width is kept in metres here (the mesh is scaled to the wall), never under MIN_FRAME_PIXELS on screen, and dimmed
 //      when widened, so far walls don't break up (as the classic wall's frame)
 //   2. glass: front faces only, so one layer. Dark danger colour, faint where it faces the player and denser toward
 //      grazing angles (Schlick's Fresnel), so notes behind it read and it still looks like a dark slab
 //   3. halo: a narrow, faint glow in the danger colour along the glass's edges (Light rule 2: small bright areas)
-//   5. energy: the frame is a laser carrying waves of energy: a thin laser line waves along each edge on the glass just
-//      inside the frame (WAVE_*), and bright packets run along it and the frame's core (ENERGY_*), so a wall reads as live energy, a motion no stage light has, which still
-//      tells it apart when the map's own lights are red (owner 2026-12-27, after the EF review; replaces white corners)
+//   5. energy: the frame itself is an unstable laser: inside a bar LASER_ROOM times the frame's width, the beam sways
+//      across (SWAY), swells and thins (WIDTH_*, FLICKER) along each edge and over time by value noise (JITTER_*), with
+//      a faint glow round it, and bright packets run along it (ENERGY_*). Live, never still, a motion no stage light
+//      has, so a wall still reads apart when the map's own lights are red (owner 2026-12-27, after the EF review)
 //   4. near fade: the glass and halo fade out within NEAR_FADE metres of the eye, so a wall at the head never fills
 //      the view; the frame stays, so the player still sees where the wall is
 // All values untuned until a headset playtest.
@@ -34,15 +35,20 @@ const float GLASS_ALPHA_GRAZING = 0.6;
 // 3. halo: how far in it fades (metres) and its alpha at the frame
 const float HALO_WIDTH = 0.09;
 const float HALO_ALPHA = 0.35;
-// 5. energy: the wave line's distance in from the edge and how far it swings either way, its half width (metres, never
-// under MIN_FRAME_PIXELS) and alpha, the waves' length (metres) and speed (m/s); the packets' spacing (metres) and
-// speed (m/s), how sharp they are, and the brightness between them
-const float WAVE_OFFSET = 0.05;
-const float WAVE_AMP = 0.03;
-const float WAVE_HALF = 0.005;
-const float WAVE_ALPHA = 0.9;
-const float WAVE_LENGTH = 0.25;
-const float WAVE_SPEED = 0.6;
+// 5. energy: the room the laser moves in (times FRAME_HALF), how far it sways from the edge's line and its narrowest
+// and widest (times FRAME_HALF), how much its whole width flickers (+- share) and how fast; the noise's features per
+// metre along the edge and their speed (m/s); its glow's width (times FRAME_HALF) and alpha; the packets' spacing
+// (metres) and speed (m/s), how sharp they are, and the core's brightness between them
+const float LASER_ROOM = 3.0;
+const float SWAY = 1.2;
+const float WIDTH_MIN = 0.4;
+const float WIDTH_MAX = 1.6;
+const float FLICKER = 0.3;
+const float FLICKER_SPEED = 9.0;
+const float JITTER_FREQ = 6.0;
+const float JITTER_SPEED = 1.5;
+const float GLOW_WIDTH = 0.8;
+const float GLOW_ALPHA = 0.5;
 const float ENERGY_SPACING = 0.8;
 const float ENERGY_SPEED = 2.5;
 const float ENERGY_SHARP = 6.0;
@@ -58,8 +64,9 @@ varying vec3 pos;
 varying vec3 half_size;
 // on the bars: the vertex's offset from its edge (-1 to 1 in the bar's two cross directions, 0 along it); 0 on the glass
 varying vec3 bar;
-// the frame's brightness after widening to MIN_FRAME_PIXELS
+// the frame's brightness after widening to MIN_FRAME_PIXELS, and the bar's half width (metres)
 varying float frame_dim;
+varying float bar_half;
 
 void vertex() {
 	if ((debug_view & 1) != 0) {
@@ -73,9 +80,17 @@ void vertex() {
 	// how wide a pixel is at this corner, metres
 	float depth = -(VIEW_MATRIX * MODEL_MATRIX * vec4(VERTEX, 1.0)).z;
 	float pixel = max(depth, 0.0) * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
-	float half_width = max(FRAME_HALF, pixel * MIN_FRAME_PIXELS * 0.5);
-	frame_dim = max(FRAME_HALF / half_width, MIN_FRAME_DIM);
-	VERTEX += bar * half_width / size;
+	float min_half = pixel * MIN_FRAME_PIXELS * 0.5;
+	frame_dim = max(FRAME_HALF / max(FRAME_HALF, min_half), MIN_FRAME_DIM);
+	bar_half = max(FRAME_HALF * LASER_ROOM, min_half);
+	VERTEX += bar * bar_half / size;
+}
+
+// Smooth value noise, 0-1, along x.
+float value_noise(float x) {
+	float i = floor(x);
+	float f = fract(x);
+	return mix(fract(sin(i * 127.1) * 43758.5), fract(sin((i + 1.0) * 127.1) * 43758.5), f * f * (3.0 - 2.0 * f));
 }
 
 // the middle one of the three values
@@ -85,15 +100,29 @@ float middle(vec3 v) {
 
 void fragment() {
 	if (dot(bar, bar) > 0.0) {
-		// 1. a bar: across it, 0 on the edge's line to 1 at its sides
-		// 5. along the bar (metres): the bar's own axis is the one its offset never leaves
-		float along = dot(pos, step(abs(bar), vec3(1e-5)));
-		float across = middle(abs(bar));
-		float core = 1.0 - smoothstep(FRAME_CORE * 0.5, FRAME_CORE, across);
+		// 1. a bar, 5. its laser: along the bar (metres) on the axis its offset never leaves; across this face (metres) on
+		// the other axis that isn't at the face
+		vec3 on_axis = step(abs(bar), vec3(1e-5));
+		float along = dot(pos, on_axis);
+		vec3 a = abs(bar) + on_axis * 10.0;
+		float x = (a.x <= min(a.y, a.z) ? bar.x : (a.y <= a.z ? bar.y : bar.z)) * bar_half;
+		float centre = (value_noise(along * JITTER_FREQ - TIME * JITTER_SPEED) * 2.0 - 1.0) * SWAY * FRAME_HALF;
+		float swell = value_noise(along * JITTER_FREQ * 2.3 + TIME * JITTER_SPEED * 1.7 + 17.0);
+		float flicker = 1.0 + FLICKER * (value_noise(TIME * FLICKER_SPEED + along) * 2.0 - 1.0);
+		float width = FRAME_HALF * mix(WIDTH_MIN, WIDTH_MAX, swell) * flicker;
+		float pixel = fwidth(x) + 1e-5;
+		float drawn = max(width, pixel * MIN_FRAME_PIXELS * 0.5);
+		float dist = abs(x - centre);
+		float body = clamp((drawn - dist) / pixel + 0.5, 0.0, 1.0);
+		float glow = exp(-max(dist - drawn, 0.0) / (FRAME_HALF * GLOW_WIDTH)) * GLOW_ALPHA;
+		float core = (1.0 - smoothstep(drawn * FRAME_CORE * 0.5, drawn * FRAME_CORE, dist)) * body;
 		float energy = pow(0.5 + 0.5 * sin(TAU * (along - TIME * ENERGY_SPEED) / ENERGY_SPACING), ENERGY_SHARP);
 		core *= mix(ENERGY_BASE, 1.0, energy);
+		ALPHA = max(body, glow);
+		if (ALPHA < 0.01) {
+			discard;
+		}
 		ALBEDO = mix(danger_color.rgb, vec3(1.0), FRAME_WHITE * core) * frame_dim;
-		ALPHA = 1.0;
 	} else {
 		// 2. glass, 3. halo: distance to the nearest edge of this face, as the classic wall
 		vec3 d = half_size - abs(pos);
@@ -104,17 +133,6 @@ void fragment() {
 		float alpha = mix(GLASS_ALPHA_FACING, GLASS_ALPHA_GRAZING, fresnel);
 		vec3 col = mix(danger_color.rgb * GLASS_BRIGHTNESS, danger_color.rgb, halo);
 		alpha = alpha + (1.0 - alpha) * halo;
-		// 5. the wave line along the nearest edge: along it is the face's axis farthest from any edge
-		float along = dot(pos, step(vec3(max(d.x, max(d.y, d.z))), d));
-		float offset = WAVE_OFFSET + WAVE_AMP * sin(TAU * (along - TIME * WAVE_SPEED) / WAVE_LENGTH);
-		float from_line = abs(to_edge - offset);
-		float pixel = fwidth(to_edge) + 1e-5;
-		float drawn = max(WAVE_HALF, pixel * MIN_FRAME_PIXELS * 0.5);
-		float energy = pow(0.5 + 0.5 * sin(TAU * (along - TIME * ENERGY_SPEED) / ENERGY_SPACING), ENERGY_SHARP);
-		float line = clamp((drawn - from_line) / pixel + 0.5, 0.0, 1.0) * WAVE_HALF / drawn * WAVE_ALPHA
-				* mix(ENERGY_BASE, 1.0, energy);
-		col = mix(col, mix(danger_color.rgb, vec3(1.0), FRAME_WHITE * energy), line / max(alpha + (1.0 - alpha) * line, 1e-3));
-		alpha = alpha + (1.0 - alpha) * line;
 		// 4. near fade
 		alpha *= smoothstep(NEAR_FADE.x, NEAR_FADE.y, length(VERTEX));
 		if (alpha < 0.01) {
