@@ -14,8 +14,9 @@ render_mode unshaded, cull_back, blend_mix;
 //   3. halo: a narrow, faint glow in the danger colour along the glass's edges; off (HALO_ALPHA 0) since the frame
 //      became a wave: a straight glow beside it read as a straight line (owner 2026-12-27: no straight line)
 //   5. energy: the frame itself is an unstable laser wave, no straight line: inside a bar LASER_ROOM times the frame's
-//      width (each bar drawn as a ribbon turned to face the eye, so it is one strand from any side), the beam waves
-//      across the edge's line (WAVE_*),
+//      width (each bar drawn as a ribbon turned to face the eye, so it is one strand from any side), the beam keeps no
+//      regular wave near (WAVE_RADIUS 0: the owner found sway alone calm and intimidating, a sine wave funny; far away
+//      a small wave keeps it from reading straight, WAVE_PIXELS_*),
 //      wobbles off it (SWAY), swells and thins (WIDTH_*, FLICKER) along the edge and over time by value noise
 //      (JITTER_*), with a faint glow round it, and bright packets run along it (ENERGY_*). Live, never still, a motion no stage light
 //      has, so a wall still reads apart when the map's own lights are red (owner 2026-12-27, after the EF review)
@@ -43,10 +44,10 @@ const float HALO_ALPHA = 0.0;
 // metre along the edge and their speed (m/s); its glow's width (times FRAME_HALF) and alpha; the packets' spacing
 // (metres) and speed (m/s), how sharp they are, and the core's brightness between them
 const float LASER_ROOM = 5.5;
-const float WAVE_RADIUS = 2.4;
+const float WAVE_RADIUS = 0.0;
 const float WAVE_LENGTH = 0.25;
 const float WAVE_SPEED = 0.6;
-const float SWAY = 0.6;
+const float SWAY = 1.2;
 // far away the wave grows to at least WAVE_PIXELS_LONG pixels per wavelength and WAVE_PIXELS_RADIUS pixels of radius,
 // so far walls keep a clear wave instead of zig-zag noise or a straight line
 const float WAVE_PIXELS_LONG = 12.0;
