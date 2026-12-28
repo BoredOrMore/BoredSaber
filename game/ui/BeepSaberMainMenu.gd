@@ -23,6 +23,8 @@ signal play_ready_changed()
 ## (BeepSaber_Game.start_practice, which waits at the start with the practice panel).
 signal start_practice(info: MapInfo, difficulty: DifficultyInfo, start: float, speed: int)
 
+## the More tab's note on adding songs over Wi-Fi, with the address to open (update_uploader)
+const UPLOAD_TEXT := "Add songs from a computer, keeping this tab open:\n%s"
 const FAVORITE_MASK := 0x4000000000000000
 const STAR_ICON := preload("res://game/ui/icons/star.svg")
 const STAR_FILLED_ICON := preload("res://game/ui/icons/star-filled.svg")
@@ -612,6 +614,9 @@ func _on_workout_filter_toggled(on: bool) -> void:
 var default_song_icon := ImageTexture.create_from_image(ImageUtils.blank_cover(SongList.COVER_SIZE))
 ## The details' cover size in px (the cover node's size), and its stand-in while a song has none.
 const DETAILS_COVER_SIZE := 104
+## Longest side of the details' cover picture in px: twice the size it is drawn at, like LIST_COVER_SIZE, so uploading
+## a big one doesn't hold up the frame.
+const DETAILS_COVER_PIXELS := 208
 var _blank_details_cover := ImageTexture.create_from_image(ImageUtils.blank_cover(DETAILS_COVER_SIZE))
 
 ## Bumped every time the song list is rebuilt, so covers still loading for an older list are dropped.
@@ -685,7 +690,8 @@ func _select_song(id: int, with_preview: bool = true) -> void:
 	_show_environment()
 	
 	# load cover in background to avoid freezing UI
-	_bg_img_loader.load_texture(map.filepath, map.cover_image_filename, _on_cover_loaded, true, -1)
+	_bg_img_loader.load_texture(map.filepath, map.cover_image_filename, _on_cover_loaded, true, -1,
+			DETAILS_COVER_PIXELS)
 	
 	# preview song
 	if with_preview and Settings.audio_music_preview > 0 and map.have_song:
@@ -816,11 +822,6 @@ func _ready() -> void:
 	
 	playlist_selector.select(1)
 	playlist_selector.item_selected.emit(1)
-	
-	if song_uploader_ref and song_uploader_ref.active:
-		$MorePanel/upload_url.text = "Add songs from a computer:\n%s" % song_uploader_ref.get_server_url()
-	else:
-		$MorePanel/upload_url.text = ""
 	
 	$MorePanel/version.text = beepsaber_game.version
 	if OS.get_name() == &"Web":
@@ -957,6 +958,14 @@ func _show_tab(tab: int) -> void:
 	$EnvironmentPanel.hide()
 	for i in $Tabs.get_child_count():
 		($Tabs.get_child(i) as Button).set_pressed_no_signal(i == tab)
+	update_uploader()
+
+## Takes songs from a computer only while the More tab is on show, with the address to open there.
+func update_uploader() -> void:
+	if song_uploader_ref == null:
+		return
+	song_uploader_ref.set_open($MorePanel.visible and beepsaber_game.main_menu.visible)
+	($MorePanel/upload_url as Label).text = UPLOAD_TEXT % song_uploader_ref.get_server_url() if song_uploader_ref.is_open() else ""
 
 ## Asks the game to open the BeatSaver page.
 func _on_get_songs_pressed() -> void:
@@ -1217,9 +1226,11 @@ func _sync_difficulty_picker() -> void:
 	for i in LEVELS.size():
 		var button := level_row.get_child(i) as Button
 		var index := _find_difficulty(map, _characteristic_of(picked), i) if picked else -1
+		# one theme update a button, not one for each change below
+		button.begin_bulk_theme_override()
 		button.text = LEVELS[i][1]
 		button.remove_theme_color_override(&"font_color")
-		_set_picked_border(button, Constants.UI_ACCENT)
+		var border := Constants.UI_ACCENT
 		if index >= 0:
 			var level: Array = Constants.DIFFICULTY_LEVELS[levels[i]]
 			button.text = level[0]
@@ -1227,13 +1238,15 @@ func _sync_difficulty_picker() -> void:
 				level_seen[levels[i]] = level_seen.get(levels[i], 0) + 1
 				button.text += " %d" % level_seen[levels[i]]
 			button.add_theme_color_override(&"font_color", level[1])
-			_set_picked_border(button, level[1])
+			border = level[1]
+		_set_picked_border(button, border)
 		# a difficulty needing a mod the game lacks is greyed out too, saying which (owner, 2026-10-30)
 		var mod := map.difficulty_beatmaps[index].missing_mod() if index >= 0 else ""
 		button.disabled = index < 0 or (not mod.is_empty() and index != _map_difficulty)
 		button.tooltip_text = NEEDS_MOD_TEXT % mod if not mod.is_empty() else ""
 		button.set_pressed_no_signal(picked != null and picked.difficulty == LEVELS[i][0])
 		_fit_level_text(button)
+		button.end_bulk_theme_override()
 	if _status != "":
 		var status := Label.new()
 		status.text = _status
@@ -1314,6 +1327,7 @@ func _set_favorite_icon(value: bool) -> void:
 	favorite_button.set_pressed_no_signal(value)
 	favorite_button.text = "Favorite" if value else "Add to favorites"
 	favorite_button.icon = STAR_FILLED_ICON if value else STAR_ICON
+	favorite_button.begin_bulk_theme_override()
 	for state: StringName in [&"icon_normal_color", &"icon_pressed_color", &"icon_hover_color", &"icon_hover_pressed_color",
 			&"icon_focus_color", &"font_color", &"font_disabled_color", &"font_focus_color", &"font_hover_color",
 			&"font_hover_pressed_color", &"font_pressed_color"]:
@@ -1321,6 +1335,7 @@ func _set_favorite_icon(value: bool) -> void:
 			favorite_button.add_theme_color_override(state, Constants.FAVORITE_COLOR)
 		else:
 			favorite_button.remove_theme_color_override(state)
+	favorite_button.end_bulk_theme_override()
 
 func _on_favorite_button_pressed() -> void:
 	if _shown_map == null:

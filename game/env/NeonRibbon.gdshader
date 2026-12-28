@@ -30,7 +30,10 @@ global uniform float combo_glow;
 // DebugView.LASERS leaves the bars out (no width, so nothing is drawn)
 global uniform int debug_view;
 
-varying float across;
+// the place across the bar and the ribbon's width there, both in metres. Kept in step to the least width on screen, a
+// ribbon is wider at its far end: only these run evenly over its two triangles. Their quotient taken at the corners
+// bent the light off the bar, most in the glow image, where the ribbon is widest (Night City, 2026-12-26).
+varying vec2 across_width;
 varying float along;
 varying float fade;
 varying vec3 world_pos;
@@ -49,12 +52,14 @@ void vertex() {
 	float side_len = length(side);
 	side = side_len > 1e-4 ? side / side_len : vec3(1.0, 0.0, 0.0);
 	float dist = length(to_cam);
-	float pixel = 2.0 * dist / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+	// abs: the renderer draws every image but the headset's own upside down, where this is negative; without it far bars
+	// lost their least width and broke into dots there (the glow image, desktop captures)
+	float pixel = 2.0 * dist / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	glow_pass = CAMERA_VISIBLE_LAYERS == GLOW_LAYER ? 1.0 : 0.0;
 	float w = (debug_view & 4) != 0 ? 0.0 : max(width, (glow_pass > 0.5 ? GLOW_MIN_PIXELS : min_pixels) * pixel * 4.0);
 	vec3 world = center + side * VERTEX.x * w;
 	world_pos = world;
-	across = VERTEX.x * 2.0;
+	across_width = vec2(VERTEX.x * 2.0 * w, w);
 	along = VERTEX.z / 16.0;
 	// sqrt: dimming by the full lost width made far bars look fainter than the old hard lines
 	fade = sqrt(width / max(w, 1e-6)) * exp(-fog_density * dist);
@@ -62,7 +67,7 @@ void vertex() {
 }
 
 void fragment() {
-	float d = abs(across);
+	float d = abs(across_width.x) / max(across_width.y, 1e-6);
 	float core = exp(-d * d * 18.0);
 	float halo = exp(-d * d * 4.0) * 0.6;
 	float tips = 1.0 - smoothstep(0.85, 1.0, abs(along));

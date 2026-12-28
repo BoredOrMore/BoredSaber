@@ -19,7 +19,8 @@ extends Node3D
 ##   --note left|right (one note held still NOTE_AHEAD in front of the eye, to look at its shading; pair with
 ##   --seconds 600 to keep the window open)  --note-yaw 0 --note-pitch 0 (degrees, turn it to see its sides and top)
 ##   --wall 1 (with --map: the map's walls; otherwise a wall held still: WALL_SIZE, its near face --wall-z metres ahead of the eye (default 3; 0.5 to see the
-##   near fade), --wall-x 0.6 to its centre's side)  --danger RRGGBB
+##   near fade), --wall-x 0.6 to its centre's side)  --danger RRGGBB  --near-walls 1 (with --map: keep the walls within
+##   NEAR_WALL of the eye, hidden otherwise)
 ##   --saber left|right (the default saber turned on, held --saber-dist metres in front of the eye, default 0.35, its
 ##   blade leaning away to the side, to look at it up close)
 ##   --bomb 1|classic (with --map: the map's bombs, classic = the two-mesh bomb; otherwise two bombs held still, one
@@ -28,6 +29,8 @@ extends Node3D
 ##   particle system in view counted once, and every viewport that renders)
 ##   --build-up 0..1 (the moving heads' sweep before a drop, EventDriver.BUILD_UP_SECONDS: a made-up show whose drop is
 ##   that close, 1 = now; pair with --lights on)
+##   --encore 0..1 (what the stage saves for a song's second drop, EventDriver.ENCORE_FROM, held this far into 8 beats:
+##   what runs passes every 4, over Monolith's clouds every 8; pair with --lights on)
 ##   --result fail|clear (the result moment's mood, EventDriver.result_mood: the red or warm air, a clear's sparks; it
 ##   fades in over a second, so pair with --seconds 3, or 0.5 to catch the sparks)
 ##   --failed-word 1 (the big FAILED of a fail in the play space, ResultMoment; pair with --result fail)
@@ -64,6 +67,9 @@ const BOMB_SCENE := preload("res://game/notes/Bomb/Bomb.tscn")
 const SABER_SCENE := preload("res://game/sabers/default/default_saber.tscn")
 ## --wall: the held wall's size (metres)
 const WALL_SIZE := Vector3(1.2, 1.6, 3.0)
+## a map's wall closer to the fixed camera than this (m) is hidden in the shot: a player would have dodged it, and its
+## edges read as a laser down the lane (stage review, 2026-12-24); --near-walls 1 keeps them
+const NEAR_WALL := 2.0
 const WALL_SCENE := preload("res://game/notes/Wall/Wall.tscn")
 ## --note: how far in front of the eye the note is held, metres
 const NOTE_AHEAD := 0.9
@@ -107,6 +113,8 @@ func _ready() -> void:
 	stage.classic_rig.set_built(float(args.get("built", "1")))
 	if args.has("build-up"):
 		_fake_build_up(stage, float(args["build-up"]))
+	if args.has("encore"):
+		_fake_encore(stage, float(args["encore"]))
 	if args.has("result"):
 		stage.result_mood(args["result"] == "fail")
 	if args.get("failed-word", "0") == "1":
@@ -149,6 +157,9 @@ func _ready() -> void:
 		await _song.finished
 	else:
 		await get_tree().create_timer(float(args.get("seconds", "2.5"))).timeout
+	if args.has("map") and args.get("near-walls", "0") != "1":
+		_hide_near_walls(camera)
+		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	if args.get("stats", "0") == "1":
 		var vp := get_viewport().get_viewport_rid()
@@ -220,6 +231,7 @@ func _play_map(stage: EventDriver, args: Dictionary) -> bool:
 	stage.start_show(Map.event_stack, info.beats_per_minute)
 	_song = AudioStreamPlayer.new()
 	_song.stream = AudioStreamOggVorbis.load_from_file(info.filepath + info.song_filename)
+	stage.time_drops(_song.stream)
 	add_child(_song)
 	_song.play(float(args.get("start", "0")))
 	_show = stage
@@ -329,18 +341,39 @@ func _add_notes(stage: EventDriver, start_beat: float) -> void:
 			stack.pop_back()
 	_notes = true
 
+## Hides the map's walls within NEAR_WALL of `camera`.
+func _hide_near_walls(camera: Camera3D) -> void:
+	for w: Node in get_tree().get_nodes_in_group(&"wall"):
+		if not w is Wall:
+			continue
+		var mesh := w.get_node(^"WallMeshOrientation/WallMesh") as MeshInstance3D
+		var box := (mesh.global_transform * mesh.get_aabb()).grow(NEAR_WALL)
+		if box.has_point(camera.global_position):
+			(w as Node3D).visible = false
+
 ## Gives the stage a made-up show (CAPTURE_BPM) whose drop comes `how_close` (0..1) through EventDriver's build-up
 ## window, and turns the moving heads that far into their sweep at once.
 func _fake_build_up(stage: EventDriver, how_close: float) -> void:
 	var steps := roundi(EventDriver.BUILD_UP_SECONDS * CAPTURE_BPM / 60.0 / EventDriver.INTENSITY_STEP)
-	var curve := PackedFloat32Array()
-	curve.resize(steps * 2)
-	for i in curve.size():
-		curve[i] = 1.0 if i >= maxi(1, roundi((1.0 - how_close) * steps)) else 0.0
-	stage._intensity_curve = curve
+	var drops := PackedByteArray()
+	drops.resize(steps * 2)
+	for i in drops.size():
+		drops[i] = 1 if i >= maxi(1, roundi((1.0 - how_close) * steps)) else 0
+	stage._intensity_curve.resize(drops.size())
+	stage._drops = drops
 	stage._show_bpm = CAPTURE_BPM
 	stage.show_beat = 0.0
 	stage._sweep = how_close
+
+## Gives the stage a made-up show (CAPTURE_BPM) in its second drop, held `how_far` (0..1) into 8 beats of it.
+func _fake_encore(stage: EventDriver, how_far: float) -> void:
+	stage._drops = PackedByteArray([1, 0])
+	stage._drops.resize(roundi(16.0 / EventDriver.INTENSITY_STEP))
+	for i in range(2, stage._drops.size()):
+		stage._drops[i] = 1
+	stage._intensity_curve.resize(stage._drops.size())
+	stage._show_bpm = CAPTURE_BPM
+	stage.show_beat = 8.0 + minf(how_far, 0.99) * 8.0
 
 ## The folder in the game's Songs folder named `name`, or else of the first song whose name contains it (any case).
 func _find_song(name: String) -> String:

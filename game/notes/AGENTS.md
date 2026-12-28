@@ -29,9 +29,11 @@ shader does the same.
   The place and hitbox stay on the track.
 - `BeepCube/` — `BeepCube.gd` (note; `cutted` signal, scoring, rumble), `BeepCube_CutPiece.gd`
   (`CutPiece` RigidBody halves, `MAX_LIFETIME` 0.3 s), `BeepCube_SliceParticles.gd/.tscn` (GPU particles freed
-  on Android/Web), `BeepCube.gdshader` (`color`, `is_dot`, `arrows_enabled`, `is_chain_head`, cut uniforms; the
-  arrow is drawn from its shape, `arrow_distance`, and `BeepCubeEmission.png` only gives its halo),
-  `note_gloss.gdshaderinc` (the glossy note look, shared with `ChainLink.gdshader`).
+  on Android/Web), `BeepCube.gdshader` (body in `BeepCube.gdshaderinc`: `color`, `is_dot`, `arrows_enabled`,
+  `is_chain_head`, cut uniforms; the arrow is drawn from its shape, `arrow_distance`, and `BeepCubeEmission.png` only
+  gives its halo), `CutHalf.gdshader` (the same body with `CUT_HALF`: a Plain note's halves, shaded at the mesh's
+  corners because they fill much of the view; `CutPiece._pick_shader`, Reflective halves keep `BeepCube.gdshader`),
+  `note_gloss.gdshaderinc` (the polished note look, shared with `ChainLink.gdshader`).
   `BeepCubeTest.tscn` is a standalone test scene.
 - `Chain/` — `ChainLink.gd` (bezier link placement, lenient hitbox, link scoring), shader, mesh.
 - `Arc/` — `Arc.gd` (mesh from `ArcInfo.mesh_arrays`, magnet material on head cut), `Arc.gdshader`
@@ -41,7 +43,8 @@ shader does the same.
   adds the portal mask, swapped in by `Bomb.use_portal_mask` only in mixed reality); `BombMesh.tscn` + `BombBody.gdshader` are the two-mesh
   bomb `Bomb.classic` brings back to compare.
 - `Wall/` — `Wall.gd` (resizes box mesh/shape per wall), `FramedWall.gdshader` + `framed_wall.tres` (the wall: box plus
-  edge bars, one draw call).
+  edge bars, one draw call; the frame is an unstable animated laser wave (eye-facing ribbons, width and shape jitter by noise, no straight line), telling it apart from red stage light; each wall gets its own `wall_seed`
+  instance uniform in `Wall.spawn` and one of six line motions, so walls out together never move alike).
 
 ## Invariants and gotchas
 
@@ -54,8 +57,14 @@ shader does the same.
 
 ## Where to change X
 
-- Note look: `BeepCube.gdshader` + `note_gloss.gdshaderinc` (shared with `ChainLink.gdshader`); mesh `note_round.glb`
+- Note look: `BeepCube.gdshaderinc` + `note_gloss.gdshaderinc` (shared with `ChainLink.gdshader`); mesh `note_round.glb`
   from `tools/models/note_round.py -- game/notes/BeepCube`.
+  The player picks the look in Settings > Visuals > Look, "Note style" (`Settings.note_style`, the global
+  `note_plain` set by `BeepSaber_Game._apply_note_style`): Plain (`note_plastic`, glossy plastic, the look from before 2026-12-25 that the owner brought back on 2026-12-27, the default) or
+  Reflective (`note_polished`). Check a change on both.
+  The Reflective face mirrors a small room of its own (`note_studio`), never the stage. Its thin lines are the mirrored
+  spots squeezed at the rounded edge; the owner wants them (2026-12-25). A refracting glass note cost 62-69 FPS on the
+  headset.
 - Cut accuracy and points: `BeepCube.cut`, `ChainLink.cut`; the score rules: `game/Scoreboard.gd`, `game/Constants.gd`.
 - Wall or bomb look: `FramedWall.gdshader` / `BombMerged.gdshader` (the bomb's classic one beside it).
 - A new note type: "Add a note type" in `game/AGENTS.md`.

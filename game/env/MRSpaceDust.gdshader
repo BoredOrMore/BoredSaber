@@ -16,7 +16,7 @@ varying vec3 world_position;
 void vertex() {
 	vec3 centre = (MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	float size = length(MODEL_MATRIX[0].xyz);
-	float pixel = 2.0 * -centre.z / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+	float pixel = 2.0 * -centre.z / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	float grown = max(size, MIN_PIXELS * pixel);
 	dim = size * size / (grown * grown);
 	POSITION = PROJECTION_MATRIX * vec4(centre + vec3(VERTEX.xy * grown, 0.0), 1.0);

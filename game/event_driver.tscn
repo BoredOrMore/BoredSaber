@@ -1,4 +1,4 @@
-[gd_scene load_steps=42 format=3 uid="uid://qjvg3reomvyk"]
+[gd_scene load_steps=45 format=3 uid="uid://qjvg3reomvyk"]
 
 [ext_resource type="Shader" path="res://game/env/EnvSolidRing.gdshader" id="env_solid_ring"]
 [ext_resource type="Shader" path="res://game/env/NeonRibbon.gdshader" id="neon_ribbon"]
@@ -13,6 +13,9 @@
 [ext_resource type="Script" path="res://game/env/PulseVoid.gd" id="pulse_void"]
 [ext_resource type="Script" path="res://game/env/HengeRig.gd" id="henge_rig"]
 [ext_resource type="Script" path="res://game/env/MonolithRig.gd" id="monolith_rig"]
+[ext_resource type="Script" path="res://game/env/VeilRig.gd" id="veil_rig"]
+[ext_resource type="Script" path="res://game/env/LumiaRig.gd" id="lumia_rig"]
+[ext_resource type="Script" path="res://game/env/MeridianRig.gd" id="meridian_rig"]
 [ext_resource type="Script" uid="uid://4mismrno10gr" path="res://game/event_driver.gd" id="2"]
 [ext_resource type="ArrayMesh" uid="uid://cy814avk383k" path="res://game/data/ring.obj" id="3"]
 [ext_resource type="Texture2D" uid="uid://cpifpmidb4s0c" path="res://game/data/background/bg_base.jpg" id="5"]
@@ -69,13 +72,17 @@ vec3 get_from_map(sampler2D maptx, vec2 uv, float intensity, vec3 albedo, vec4 t
 // the haze lit from the key light, per vertex: the sky and the cloud sea are fine enough meshes that it looks the same
 // as per pixel, for less work (fog benchmark, 2026-10-25)
 varying vec3 haze_v;
+// where it is from the lane's way (lane_air_place)
+varying vec3 lane_at;
 void vertex() {
-	haze_v = fog_lit(env_haze.rgb, (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD);
+	vec3 from_eye = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD;
+	haze_v = fog_lit(env_haze.rgb, from_eye);
+	lane_at = lane_air_place(from_eye);
 }
 
 void fragment(){
 	// the haze lit from the stage's key light, seen this way (fog_light.gdshaderinc)
-	vec3 haze = haze_v;
+	vec3 haze = lane_air_lit(haze_v, lane_at);
 	if ((debug_view & 16) != 0) {
 		ALBEDO = vec3(0.0);
 	} else {
@@ -938,6 +945,18 @@ script = ExtResource("henge_rig")
 [node name="MonolithRig" type="Node3D" parent="Level"]
 visible = false
 script = ExtResource("monolith_rig")
+
+[node name="VeilRig" type="Node3D" parent="Level"]
+visible = false
+script = ExtResource("veil_rig")
+
+[node name="LumiaRig" type="Node3D" parent="Level"]
+visible = false
+script = ExtResource("lumia_rig")
+
+[node name="MeridianRig" type="Node3D" parent="Level"]
+visible = false
+script = ExtResource("meridian_rig")
 
 [node name="TrackDeck" type="Node3D" parent="Level"]
 script = ExtResource("track_deck")

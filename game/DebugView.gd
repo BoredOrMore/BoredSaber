@@ -40,6 +40,8 @@ const MR_SKY_NO_BAKED := 67108864
 ## Not read by shaders, benchmark only: the sky's windows drawn with its fragment cut short at compile time (a flat
 ## colour, same window and depth), since a uniform branch may still run what it skips (MRSpace.show_parts).
 const MR_SKY_FLAT := 134217728
+## Classic's light rooms left out (LightRoom.gdshader).
+const LIGHT_ROOMS := 268435456
 const EXTRAS := HIDE_SABERS | HIDE_CUT_FLASH | GLOW_OFF | MSAA_OFF | GLOW_SOFT | MR_NO_SKY | MR_NO_SEA | MR_NO_DUST \
 	| MR_SKY_FLAT
 ## Not read by shaders: while on, a song steps through CYCLE_STEPS by itself (cycle_tick), so one run measures
@@ -64,6 +66,7 @@ const SWITCHES := [
 	["Hide walls", WALLS],
 	["Plain notes", PLAIN_NOTES],
 	["Hide lasers", LASERS],
+	["Hide light rooms", LIGHT_ROOMS],
 	["Hide rings and floor lines", RINGS],
 	["Plain black sky", SKY],
 	["Hide dust", DUST],

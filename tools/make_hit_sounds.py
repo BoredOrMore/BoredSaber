@@ -5,6 +5,9 @@ cut_1..cut_4: a good cut. Four takes of the same recipe so repeated cuts don't s
     (the saber's AudioStreamRandomizer also varies pitch a little). Each is a sharp click (full level within a few
     milliseconds, so it lands on the beat), a bright "slice" of filtered noise sweeping down, and a short pitched
     thump that gives the hit its weight.
+cut_perfect: the ring a perfect cut adds on top of cut_1..4 (owner, 2026-12-23: tell perfect from miss by ear): blade
+    metal, high partials that don't form a chord, so it fits a song in any key, above 3 kHz where neither the cut nor the
+    miss has much, so the three differ in timbre, not in a small change of pitch (untuned).
 bad_cut: a cut at the wrong angle or with the wrong saber: duller, lower, with a short buzz, so it reads as wrong
     without being harsh.
 bomb_hit: a low boom with crackle.
@@ -105,6 +108,12 @@ def cut(take: int) -> list[float]:
 
 for take in range(1, 5):
     save(f"cut_{take}.wav", cut(take), -3.0)
+
+# blade metal: (hertz, gain, decay in seconds), no simple ratios between them
+RING = ((3150.0, 0.8, 0.09), (4370.0, 1.0, 0.075), (5930.0, 0.7, 0.055), (7710.0, 0.45, 0.04), (9640.0, 0.25, 0.03))
+n = int(0.32 * RATE)
+save("cut_perfect.wav", [sum(g * math.sin(2.0 * math.pi * f * i / RATE) * math.exp(-i / RATE / d) for f, g, d in RING)
+    * min(i / RATE / 0.001, 1.0) for i in range(n)], -9.0)
 
 rng = random.Random(7)
 n = int(0.16 * RATE)

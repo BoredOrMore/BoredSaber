@@ -30,7 +30,7 @@ const COLOR_PRESETS := [
 const NOTE_DARK_VALUE := 0.7
 ## the scenery around the track, picked on the song menu's Song tab; "auto" follows the environment each map was made for
 ## (EventDriver.pick_environment)
-const ENVIRONMENTS := [ ["auto", "Follow map"], ["classic", "Classic"], ["neon_grid", "Neon Grid"], ["pulse_void", "Pulse Void"], ["night_city", "Night City"], ["metal_factory", "Metal Factory"], ["henge", "Henge"], ["monolith", "Monolith"] ]
+const ENVIRONMENTS := [ ["auto", "Follow map"], ["classic", "Classic"], ["neon_grid", "Neon Grid"], ["pulse_void", "Pulse Void"], ["night_city", "Night City"], ["metal_factory", "Metal Factory"], ["henge", "Henge"], ["monolith", "Monolith"], ["veil", "Veil"] ]
 ## Graphics presets in Settings > Visuals: the effects each sets (Settings key: value). Glow was the only one
 ## measured to cost much on the headset (about 6 of a 13.9 ms frame). Both keep the light show (about 0.2 ms) and the
 ## slash note's light (about 0.3 ms): players missed them off.
@@ -325,6 +325,15 @@ var resolution: String:
 	set(value):
 		resolution = value
 		set_and_emit(&"resolution", value)
+
+## How notes and chain links are drawn: "Plain" (glossy plastic, the look from before 2026-12-25) or "Reflective" (polished,
+## mirroring a room of their own); owner, 2026-12-25, Plain brought back 2026-12-27.
+const NOTE_STYLES := ["Plain", "Reflective"]
+var note_style: String:
+	set(value):
+		# from the saved config, so it may be anything
+		note_style = value if value in NOTE_STYLES else default_values.note_style
+		set_and_emit(&"note_style", note_style)
 var darker_notes: bool:
 	set(value):
 		darker_notes = value
@@ -494,6 +503,7 @@ var default_values = {
 	msaa = "4x",
 	glow_quality = "Soft",
 	atmosphere = "Normal",
+	note_style = "Plain",
 	darker_notes = false,
 	background_texture = "res://game/data/background/stage_sky.png",
 	health_mode = true,

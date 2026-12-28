@@ -298,6 +298,17 @@ func _ready() -> void:
 		if lights._flash_allowed(EventInfo.TYPE_DIAGONAL_LASERS):
 			flashed += 1
 	check(flashed == EventDriver.MAX_FLASHES_PER_SECOND, "a light group flashes at most %d times a second (flashed %d of 6)" % [EventDriver.MAX_FLASHES_PER_SECOND, flashed])
+	# the track lights rest dim in their last colour however often they are turned off, and a map without lights stays dark
+	var track := EventInfo.TYPE_FLOOR_LIGHTS
+	lights.floor_material.albedo_color = Color.BLACK
+	lights.turn_light_off(track)
+	check(lights._current_color(track) == Color.BLACK, "track lights never lit stay dark")
+	lights.turn_light_on(track, Color.RED)
+	check(lights._track_lit(), "the track lights are lit when on")
+	for i in 3:
+		lights.turn_light_off(track)
+	check(is_equal_approx(lights._current_color(track).v, EventDriver.TRACK_LIGHT_FLOOR) and not lights._track_lit(),
+			"track lights turned off three times still rest at TRACK_LIGHT_FLOOR (%s)" % lights._current_color(track))
 	lights.queue_free()
 
 	# LowResGlow's ray from two unprojected points lands on the eye's real ray with Godot's stereo matrices

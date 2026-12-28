@@ -9,6 +9,10 @@ A stage here is abstract: no city, factory or landscape to explain it. Big shape
 cuts through them and leaves them in shadow carry one feeling the song can push. The owner asked for this way
 (2026-10-29). This skill only makes concepts; building them follows `rhythm-world-design`, `game-model-creator`
 and `shader-design`. The creative director (`.claude/skills/creative-director/`) picks which concepts reach the owner.
+Concepts can be written by the art-discipline agents in `.claude/agents/`, each thinking like one art: a light
+artist (light as the material), a stage designer (the set transforms through the song), a visionary architect (one
+massive form seen from open space) and a visual-music artist (each layer of the music drives one motion). Each
+follows this skill's rules and section 5's format; the research behind them is in their own files.
 
 ## 1. Start from a feeling, not a place
 Write the feeling in a few words and the moment it peaks: "held breath, then release", "alone in something

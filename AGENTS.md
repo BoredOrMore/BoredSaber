@@ -235,8 +235,10 @@ channel), so brightness comes from contrast and the size of bright areas, not fr
    The carrier belongs to the world (owner, 2026-10-26): every light is on something that would exist in that place
    and fits its story (fixtures built into the structure, signal lights on a tower, work lights on a crane), never a
    pole or box that is there only to hold a light.
-6. Haze reveals, it doesn't paint: the air stays mostly neutral and is tinted only a little by nearby
-   lights (`EventDriver.HAZE_LIGHT_WEIGHT`).
+6. In a song the air is the area of light, as in Beat Saber (owner, 2026-12-23): coloured in one light group's hue at a
+   time, never two mixed, gliding, never flashing (`EventDriver.AIR_LIGHT` per stage). This is the exception to rule 3's
+   low saturation for haze. In the menus, the Eerie atmosphere and mixed reality haze reveals, it doesn't paint: mostly
+   neutral, tinted only a little by nearby lights (`EventDriver.HAZE_LIGHT_WEIGHT`).
 7. Fixtures move like machines: pan and tilt around the fixture with ease in and out at plausible
    speeds; colour changes fade, except deliberate flashes.
 8. Flashes are short and rare: fewer than 3 a second, never large saturated red flashes, moderate
@@ -263,8 +265,9 @@ records in `doc/world/` (game bible, visual style, spatial layout, audio-visual 
 disagrees with the Light, Colour or playspace rules here, these rules win; suggest a change to the owner when the
 skill's way is clearly better or at least no slower on the headset.
 For a new stage or a new look direction, start with `.claude/skills/creative-director/SKILL.md`: it gets abstract
-concepts (shape and light expressing a feeling) from `.claude/skills/stage-concept/SKILL.md`, each checked by the
-budget agent (`.claude/agents/budget.md`) before it reaches the owner.
+concepts (shape and light expressing a feeling) from `.claude/skills/stage-concept/SKILL.md`, written by the
+art-discipline agents in `.claude/agents/` (light artist, stage designer, visionary architect, visual-music artist),
+each checked by the budget agent (`.claude/agents/budget.md`) before it reaches the owner.
 
 Sources: James Gurney, "Color and Light" (luminance and saturation, limited palettes); Richard
 Pilbrow, "Stage Lighting Design" (direction, source and movement of stage light); W3C WCAG 2.2
