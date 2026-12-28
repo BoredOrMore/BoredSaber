@@ -1338,6 +1338,20 @@ const LIGHT_CLOCK_GAIN := 1.0
 var _light_drop := false
 var _light_drop_ease := 0.0
 var _light_clock := 0.0
+## the light stages' pieces: the angle ring spins have turned them (radians) and how far ring zooms have drawn them in
+var _light_turn := 0.0
+var _light_squeeze := 0.0
+## the map has ring zooms: then they alone draw the light stages' pieces in; otherwise a drop's run-up does
+var _light_has_zoom := false
+## the light stages' line motifs: the one showing, the one before, the blend between and the bar group it belongs to
+var _motif := 0
+var _motif_before := 0
+var _motif_mix := 1.0
+var _motif_section := -1
+## how many line motifs the light stages have, how many beats each lasts and how long the change takes (seconds)
+const MOTIF_COUNT := 6
+const MOTIF_BEATS := 16.0
+const MOTIF_BLEND_SECONDS := 2.0
 ## The light stages' chapters (owner 2026-12-27: the stage changes shape at the song's two biggest drops and stays so):
 ## a chapter starts at each peak section, a run of the curve over STRIP_DROP held CHAPTER_PEAK_SECONDS, the
 ## CHAPTER_COUNT - 1 longest taken in song order; a song with fewer peaks changes at its steepest rise after each
@@ -1347,7 +1361,9 @@ var _light_clock := 0.0
 const CHAPTER_COUNT := 3
 const CHAPTER_PEAK_SECONDS := 8.0
 const CHAPTER_FALLBACK: Array[float] = [1.0 / 3.0, 2.0 / 3.0]
-const CHAPTER_MORPH_SECONDS := 1.5
+const CHAPTER_MORPH_SECONDS := 6.0
+## how long the light stages' pieces take to glide in or out on a ring zoom
+const LIGHT_SQUEEZE_SECONDS := 1.2
 const CHAPTER_LEAD := 0.15
 const CHAPTER_LEAD_SECONDS := 8.0
 var _light_chapter_beats := PackedFloat32Array()
@@ -1368,6 +1384,16 @@ func _update_light_stage(materials: Array[ShaderMaterial], delta: float) -> void
 	_light_drop_ease = move_toward(_light_drop_ease, 1.0 if _light_drop else 0.0,
 			delta / (LIGHT_DROP_RISE_SECONDS if _light_drop else LIGHT_DROP_FALL_SECONDS))
 	_light_clock += delta * (LIGHT_CLOCK_REST + LIGHT_CLOCK_GAIN * _intensity)
+	_light_turn += delta * (-ring_rot_speed if ring_rot_inv_dir else ring_rot_speed)
+	var squeeze_to := (1.0 if rings_in else 0.0) if _light_has_zoom else build
+	var section := -1 if menu_focus else int(show_beat / MOTIF_BEATS)
+	if section != _motif_section:
+		_motif_section = section
+		_motif_before = _motif
+		_motif = 0 if section < 0 else (_motif + 1 + absi(hash(section)) % (MOTIF_COUNT - 1)) % MOTIF_COUNT
+		_motif_mix = 0.0
+	_motif_mix = move_toward(_motif_mix, 1.0, delta / MOTIF_BLEND_SECONDS)
+	_light_squeeze = move_toward(_light_squeeze, 0.0 if menu_focus else squeeze_to, delta / LIGHT_SQUEEZE_SECONDS)
 	var chapter := 0
 	if not menu_focus:
 		for beat in _light_chapter_beats:
@@ -1393,6 +1419,11 @@ func _update_light_stage(materials: Array[ShaderMaterial], delta: float) -> void
 		&"clock": _light_clock,
 		&"chapter": eased,
 		&"beat": 0.0 if menu_focus else show_beat,
+		&"turn": _light_turn,
+		&"squeeze": smoothstep(0.0, 1.0, _light_squeeze),
+		&"motif_from": float(_motif_before),
+		&"motif_to": float(_motif),
+		&"motif_mix": smoothstep(0.0, 1.0, _motif_mix),
 	}
 	for material: ShaderMaterial in materials + [sphere_material]:
 		for key: StringName in values:
@@ -1593,6 +1624,8 @@ func set_menu_focus(on: bool) -> void:
 	stage_smoke.refill()
 	_combo_target = 0.0
 	ring_rot_speed = 0.0
+	_light_has_zoom = false
+	_light_turn = 0.0
 	for side in 2:
 		var player := [left_laser_anim_player, right_laser_anim_player][side] as AnimationPlayer
 		_laser_speeds[side] = player.current_animation_length / MENU_LASER_SWEEP_SECONDS
@@ -1702,6 +1735,7 @@ func process_event(data: EventInfo) -> void:
 				ringtween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).tween_property(self, ^"ring_rot_speed", 0.0, 2.0).from(3.0)
 				ringtween.play()
 			9:
+				_light_has_zoom = true
 				ring_anim_player.stop(false)
 				ring_anim_player.play(&"out" if rings_in else &"in")
 				rings_in = not rings_in

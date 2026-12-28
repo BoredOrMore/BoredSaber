@@ -21,6 +21,7 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 global uniform vec4 env_haze;
 #include "res://game/env/fog_light.gdshaderinc"
 #include "res://game/env/light_stage.gdshaderinc"
+#include "res://game/env/player_light.gdshaderinc"
 
 // heights (m), leans (radians, + outward), the thread's width (m), the pulses' spacing up a thread (m) and speed
 // (m per clock second), the light's strength and the hot core's share
@@ -72,6 +73,55 @@ const float RISE_STRENGTH = 1.0;
 const float RISE_BEAT = 0.25;
 const float RISE_BEAT_DECAY = 3.0;
 
+// MOTION SKETCH (owner 2026-12-28: "movement, the scene shift in objects and playing with space"), untuned:
+// in Veil each thread is a blade of light BLADE_WIDTH wide that turns round its own upright axis on the map's ring
+// spins (`turn`), the turn running down the curtain as a wave (SPIN_WAVE radians from end to end): edge-on the curtain
+// opens to the black beyond, face-on it closes into a wall; the sheet glows SHEET, its edges EDGE. The map's ring zooms
+// (or a drop's run-up, `squeeze`) glide the curtains in from the seams to SEAM_IN m from the track; a drop throws them
+// out to SEAM_OUT and splits them into SPLIT_PIECES pieces drifting SPLIT m apart along the track. A chapter change is
+// a journey, not a morph: thread by thread, nearest first (TRAVEL_STAGGER), the old shape glides off to the horizon
+// (TRAVEL_AHEAD m) and the new one arrives from TRAVEL_BEHIND m behind the player, passing them at the side.
+const float SEAM_X = 40.0;
+const float SEAM_IN = 16.0;
+const float SEAM_OUT = 58.0;
+const float BLADE_WIDTH = 5.0;
+const float BLADE_REST = 0.8;
+const float SPIN_WAVE = 3.0;
+const float SHEET = 0.12;
+const float EDGE = 0.8;
+const float SPLIT_PIECES = 5.0;
+const float SPLIT = 24.0;
+const float TRAVEL_AHEAD = 320.0;
+const float TRAVEL_BEHIND = 40.0;
+const float TRAVEL_STAGGER = 0.6;
+// a drop also carries the split pieces DROP_PASS m toward the player and past them; a good cut's ring of light
+// (player_light.gdshaderinc), as it reaches a blade on its saber's side, kicks it CUT_TURN radians round and lights it
+// CUT_FLASH brighter, so each cut sends a turning wave out down the curtain beside the player
+const float DROP_PASS = 40.0;
+const float CUT_TURN = 1.6;
+const float CUT_FLASH = 1.5;
+// the curtains' line motifs (owner 2026-12-28: more variations in how the lines move), one at a time, changed every
+// few bars (EventDriver.MOTIF_BEATS): 0 louvre (the blades only turn), 1 ripple (heights rise and fall in a wave down
+// the curtain, after ART+COM's Kinetic Rain), 2 sway (the tips swing along the track in a travelling wave, like wind
+// through grass), 3 fan (every tip leans toward one point sweeping up and down the curtain), 4 gather (the feet slide
+// along the seam into bunches that drift and spread), 5 scissor (every other thread leans the other way and the
+// lattice opens and shuts). Amounts and speeds per motif below, untuned.
+const float RIPPLE_DEPTH = 0.4;
+const float RIPPLE_WAVES = 3.0;
+const float RIPPLE_SPEED = 2.5;
+const float SWAY_SHARE = 0.35;
+const float SWAY_WAVES = 2.0;
+const float SWAY_SPEED = 1.8;
+const float FAN_SHARE = 0.5;
+const float FAN_SPEED = 0.5;
+const float GATHER_REACH = 10.0;
+const float GATHER_BUNCHES = 4.0;
+const float GATHER_SPEED = 0.8;
+const float SCISSOR_SHARE = 0.35;
+const float SCISSOR_SPEED = 1.2;
+const float TAU_ = 6.2831853;
+
+
 varying float dim;
 varying float along;
 varying float up;
@@ -82,6 +132,42 @@ varying float rise;
 varying float rise_lit;
 varying float rise_top;
 varying vec3 world;
+varying float blade;
+varying float blade_share;
+varying float cut_hit;
+
+// How far thread `a` (0-1 along its curtain) is through a chapter change whose overall progress is `c`, nearest first.
+float travel_progress(float c, float a) {
+	return clamp(c * (1.0 + TRAVEL_STAGGER) - a * TRAVEL_STAGGER, 0.0, 1.0);
+}
+
+// How far along the track a thread whose foot is at `z` stands off its place `m` (0-1) through its journey: gliding
+// off toward the horizon over the first half, arriving from behind the player over the second.
+float travel_offset(float m, float z) {
+	float away = -TRAVEL_AHEAD * smoothstep(0.0, 0.5, m) * (1.0 - step(0.5, m));
+	float back = (PLAYER_POSITION.z + TRAVEL_BEHIND - z) * (1.0 - smoothstep(0.5, 1.0, m)) * step(0.5, m);
+	return away + back;
+}
+
+// What motif `m` does to a thread `a` along its curtain whose foot is at `z` and that stands `height` tall: x the foot's
+// slide along the seam, y the share its height changes by, z the tip's lean along the track (m).
+vec3 motif_move(float m, float a, float z, float height) {
+	float t = clock;
+	if (m < 0.5) {
+		return vec3(0.0);
+	} else if (m < 1.5) {
+		return vec3(0.0, RIPPLE_DEPTH * sin(a * TAU_ * RIPPLE_WAVES - t * RIPPLE_SPEED), 0.0);
+	} else if (m < 2.5) {
+		return vec3(0.0, 0.0, height * SWAY_SHARE * sin(a * TAU_ * SWAY_WAVES - t * SWAY_SPEED));
+	} else if (m < 3.5) {
+		float focus = 0.5 + 0.5 * sin(t * FAN_SPEED);
+		return vec3(0.0, 0.0, height * FAN_SHARE * clamp((a - focus) * 2.0, -1.0, 1.0));
+	} else if (m < 4.5) {
+		return vec3(GATHER_REACH * sin(a * TAU_ * GATHER_BUNCHES + t * GATHER_SPEED), 0.0, 0.0);
+	}
+	float alternate = step(0.5, fract(a * 23.0)) * 2.0 - 1.0;
+	return vec3(0.0, 0.0, alternate * height * SCISSOR_SHARE * sin(t * SCISSOR_SPEED));
+}
 
 // A pseudo-random 0-1 per thread, from how far along the curtain it stands and its side.
 float thread_hash(float a, float s) {
@@ -96,12 +182,19 @@ void vertex() {
 	float show = max(level, drop);
 	vec3 foot = VERTEX;
 	float hash = thread_hash(along, side);
+	// the curtains glide in on a squeeze and out at a drop, split into drifting pieces (Veil only)
+	float seam = mix(mix(SEAM_X, SEAM_IN, squeeze), SEAM_OUT, drop);
+	float piece = floor(along * SPLIT_PIECES * 0.999) - (SPLIT_PIECES - 1.0) * 0.5;
+	vec3 veil_foot = vec3(sign_x * seam, foot.y, foot.z + (piece * SPLIT + DROP_PASS) * drop);
 	// chapter 0: Veil
 	float kick = BUILD_KICK * build * exp(-fract(beat) * BUILD_KICK_DECAY);
 	float height = mix(HEIGHT_REST, HEIGHT_FULL, show) * (1.0 + kick);
 	float lean = mix(LEAN_IN * build, LEAN_OUT, drop);
-	vec3 a0 = foot;
-	vec3 b0 = foot + vec3(sign_x * sin(lean), cos(lean), 0.0) * height;
+	vec3 move = mix(motif_move(motif_from, along, foot.z, height), motif_move(motif_to, along, foot.z, height), motif_mix);
+	veil_foot.z += move.x;
+	height *= 1.0 + move.y;
+	vec3 a0 = veil_foot;
+	vec3 b0 = veil_foot + vec3(sign_x * sin(lean), cos(lean), 0.0) * height + vec3(0.0, 0.0, move.z);
 	// chapter 1: Loom
 	float skew = (step(0.5, fract(along * 17.0)) * 2.0 - 1.0) * LOOM_SKEW;
 	vec3 a1 = foot;
@@ -112,11 +205,15 @@ void vertex() {
 	rise_lit = smoothstep(0.0, 0.05, phase) * (1.0 - smoothstep(RISE_LIT - 0.1, RISE_LIT, phase));
 	vec3 a2 = foot;
 	vec3 b2 = foot + vec3(0.0, rise_top, 0.0);
-	float c1 = clamp(chapter, 0.0, 1.0);
-	float c2 = clamp(chapter - 1.0, 0.0, 1.0);
+	float m1 = travel_progress(clamp(chapter, 0.0, 1.0), along);
+	float m2 = travel_progress(clamp(chapter - 1.0, 0.0, 1.0), along);
+	float c1 = step(0.5, m1);
+	float c2 = step(0.5, m2);
 	rise = c2;
-	vec3 a = mix(mix(a0, a1, c1), a2, c2);
-	vec3 b = mix(mix(b0, b1, c1), b2, c2);
+	vec3 journey = vec3(0.0, 0.0, travel_offset(m1, foot.z) + travel_offset(m2, foot.z));
+	vec3 a = mix(mix(a0, a1, c1), a2, c2) + journey;
+	vec3 b = mix(mix(b0, b1, c1), b2, c2) + journey;
+	blade = 1.0 - c1;
 	// how bright each end is: Veil fades to its tip, Loom keeps some light over the aisle (Rise's in the fragment)
 	glow = mix(1.0, mix(0.0, 0.5, c1), up);
 	span = length(b - a);
@@ -127,6 +224,16 @@ void vertex() {
 	float drawn = mix(WIDTH, RISE_WIDTH, c2);
 	float width = max(drawn, MIN_PIXELS * pixel);
 	dim = drawn / width * ls_far_fade(point - CAMERA_POSITION_WORLD);
+	// a blade turns in the world, round its upright axis
+	float reach = length(foot.xz - PLAYER_POSITION.xz);
+	cut_hit = cut_wave_at(reach, side < 0.5 ? cut_waves.x : cut_waves.y);
+	float angle = BLADE_REST + turn - along * SPIN_WAVE + CUT_TURN * cut_hit;
+	if (blade > 0.5) {
+		across = vec3(cos(angle), 0.0, sin(angle));
+		width = BLADE_WIDTH;
+		dim = ls_far_fade(point - CAMERA_POSITION_WORLD);
+	}
+	blade_share = drawn / width;
 	VERTEX = point + across * (UV.x - 0.5) * width;
 	world = point;
 }
@@ -156,5 +263,14 @@ void fragment() {
 	float notch = mix(1.0, mix(NOTCH, 1.0, smoothstep(NOTCH_INNER, NOTCH_OUTER, aside)), rise);
 	float fade = shape * ends * dim * notch * mix(STRENGTH, RISE_STRENGTH, rise);
 	float core = 1.0 - abs(UV.x * 2.0 - 1.0);
+	if (blade > 0.5) {
+		// a blade: a faint sheet with bright edges and the thread's line down its middle
+		float u = abs(UV.x * 2.0 - 1.0);
+		float pixel_u = fwidth(u) + 1e-4;
+		float edge = clamp((u - (1.0 - 2.0 * pixel_u)) / pixel_u, 0.0, 1.0);
+		float line = clamp((blade_share - u) / pixel_u + 0.5, 0.0, 1.0);
+		fade *= (SHEET + EDGE * edge + line) * (1.0 + CUT_FLASH * cut_hit);
+		core = line;
+	}
 	ALBEDO = fog_result(ls_hot(color * fade, CORE * core), VERTEX);
 }

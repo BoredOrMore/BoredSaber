@@ -20,9 +20,11 @@ const PLAIN_RADIUS := 940.0
 ## the seams: how far to each side of the track (owner 2026-12-27: 70 m was too far out to notice while playing)
 const SEAM_X := 40.0
 ## the curtains: from CURTAIN_NEAR to CURTAIN_FAR along each seam (z, round the player), a thread every THREAD_STEP
-const CURTAIN_NEAR := -60.0
+const CURTAIN_NEAR := 20.0
 const CURTAIN_FAR := -260.0
 const THREAD_STEP := 6.0
+## where the diagonal lasers stand from (z, round the player)
+const BEAM_NEAR := -60.0
 ## where the diagonal lasers' beams meet, over the track ahead
 const BEAM_MEET := Vector3(0.0, 70.0, -180.0)
 
@@ -85,7 +87,7 @@ static func beam_foot(i: int, count: int) -> Vector3:
 	@warning_ignore("integer_division")
 	var row := i / 2
 	var side := -1.0 if i % 2 == 0 else 1.0
-	return _around_player(Vector3(side * SEAM_X, PLAIN_Y, CURTAIN_NEAR - row * THREAD_STEP * 2.0))
+	return _around_player(Vector3(side * SEAM_X, PLAIN_Y, BEAM_NEAR - row * THREAD_STEP * 2.0))
 
 ## The way the diagonal laser at `foot` shines: to the meeting point over the track.
 static func beam_way(foot: Vector3) -> Vector3:

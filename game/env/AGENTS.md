@@ -166,6 +166,14 @@ the Auto pool yet; capture with `--env veil|lumia|meridian`)
   y 40 over the track), Rise (threads standing on the seams, their tips climbing at staggered phases, lit half their
   climb, dim high above the horizon and straight ahead, a beat pulse); pulses on `clock`, a hot spot at each thread's
   foot, min pixel width).
+  Motion (owner 2026-12-28: "movement, the scene shift in objects and playing with space", then "immersion"; SKETCH,
+  untuned): the curtains run from behind the player (`CURTAIN_NEAR` +20) so they flank them; in Veil each thread is a
+  5 m blade turning on the map's ring spins (`turn`, as a wave down the curtain) and on each good cut's ring
+  (`player_light.gdshaderinc`); ring zooms, or a run-up when the map has none, glide the curtains in to `SEAM_IN`
+  (`squeeze`, the floor's seams follow); a drop throws them out and splits them into pieces carried past the player; a
+  chapter change is a journey (old shape off to the horizon, new one in from behind the player, nearest first); one of
+  six line motifs at a time (`motif_*`, changed every `EventDriver.MOTIF_BEATS`). The diagonal lasers stand from
+  `BEAM_NEAR`.
   Chapters begin at the song's two longest peak sections and stay to the end; the shape leans `CHAPTER_LEAD` toward
   the next over the `CHAPTER_LEAD_SECONDS` before (`EventDriver.chapter_beats`, `CHAPTER_*` consts; tested in
   `tests/test_show_intensity.gd`). `LightRig` "veil": diagonal beams from

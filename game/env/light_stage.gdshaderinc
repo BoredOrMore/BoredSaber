@@ -19,6 +19,15 @@ uniform float clock = 0.0;
 uniform float chapter = 0.0;
 // the song's beat (beats since its start; 0 in the menu)
 uniform float beat = 0.0;
+// the map's ring events, for stages whose pieces move: `turn` the angle (radians) ring spins have turned them so far,
+// `squeeze` how far ring zooms (or a drop's run-up, when the map has none) have drawn them in (0 out, 1 in), eased
+uniform float turn = 0.0;
+uniform float squeeze = 0.0;
+// which way a stage's lines move now (`motif_to`), the one before (`motif_from`) and how far it has blended to the new
+// one (0-1); EventDriver changes it every few bars
+uniform float motif_from = 0.0;
+uniform float motif_to = 0.0;
+uniform float motif_mix = 1.0;
 
 // the ground: a neutral grey it keeps, the haze's share at the far ground (strongest straight ahead) and where it is
 // reached; the share of the haze's colour things fade to with distance, from LS_FADE_NEAR to LS_FADE_FAR metres

@@ -10,6 +10,9 @@ global uniform vec4 env_haze;
 #include "res://game/env/light_stage.gdshaderinc"
 
 uniform float seam_x = 70.0;
+// MOTION SKETCH: the seams glide with their curtains (VeilThread.gdshader's SEAM_IN, SEAM_OUT)
+const float SEAM_IN = 16.0;
+const float SEAM_OUT = 58.0;
 // the seam's width, its glow's reach and strength (m, share), the curtains' pool strength and reach, and the z range the
 // curtains stand over (round the player)
 const float SEAM_WIDTH = 0.5;
@@ -29,7 +32,7 @@ void vertex() {
 
 void fragment() {
 	vec3 to_world = world - CAMERA_POSITION_WORLD;
-	float d = abs(abs(world.x) - seam_x);
+	float d = abs(abs(world.x) - mix(mix(seam_x, SEAM_IN, squeeze), SEAM_OUT, drop));
 	float ahead = step(world.z, 0.0);
 	vec3 light = floor_color.rgb * (ls_line(d, SEAM_WIDTH) + GLOW * exp(-d / GLOW_REACH)) * ahead;
 	float over = smoothstep(CURTAIN_Z.x - 40.0, CURTAIN_Z.x, world.z) * (1.0 - smoothstep(CURTAIN_Z.y, CURTAIN_Z.y + 40.0, world.z));
