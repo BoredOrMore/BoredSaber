@@ -76,6 +76,8 @@ func spawn(wall_info: ObstacleInfo, current_beat: float) -> void:
 	despawn_z = Constants.MISS_Z + depth
 	mesh.mesh = frame_mesh()
 	mesh.material_override = FRAMED_MATERIAL
+	# its own laser motion (FramedWall.gdshader, wall_seed), so walls out together never move alike
+	mesh.set_instance_shader_parameter(&"wall_seed", randf())
 	mesh.scale = Vector3(x_size, y_size, maxf(z_size, 0.001))
 	
 	var x := (0.5 * wall_info.width + wall_info.line_index - 2) * Settings.LANE_DISTANCE_X

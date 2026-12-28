@@ -62,6 +62,38 @@ const float ENERGY_SPACING = 0.8;
 const float ENERGY_SPEED = 2.5;
 const float ENERGY_SHARP = 6.0;
 const float ENERGY_BASE = 0.55;
+// 6. variations (owner 2026-12-28: more variety in how the line moves): each wall moves its laser in one of
+// STYLE_COUNT ways, picked from its size and place, and each of its twelve edges runs its own noise (EDGE_SEED):
+// 0 drift (the sway, swell and flicker above); 1 tremor, a fine nervous buzz (TREMOR_*); 2 surge, a thin line with
+// thick bulges of current running along it (SURGE_*); 3 arc, calm with short kinked bursts like arcing, about
+// ARC_RATE a second (motion, not a flash; WCAG 2.3.1 needs fewer than 3 flashes a second); 4 breath, the whole edge's
+// unrest swelling and settling over a few seconds (BREATH_*); 5 string, the edge bowing like a taut string, still at
+// the corners, most in the middle (STRING_*). Amounts in FRAME_HALF, untuned.
+// each wall's own random number, 0-1 (Wall.spawn), so walls out at the same time never move alike (owner 2026-12-28:
+// walls spawned together all looked the same: the noise ran on the shared clock and the edge's length alone)
+instance uniform float wall_seed = 0.0;
+const float SEED_SPREAD = 97.0;
+const float STYLE_COUNT = 6.0;
+const float EDGE_SEED = 5.0;
+const float TREMOR_SWAY = 0.6;
+const float TREMOR_FREQ = 3.0;
+const float TREMOR_SPEED = 4.0;
+const vec2 TREMOR_WIDTH = vec2(0.6, 1.3);
+const float SURGE_SWAY = 0.4;
+const float SURGE_FREQ = 1.5;
+const float SURGE_SPEED = 2.0;
+const float SURGE_SHARP = 3.0;
+const vec2 SURGE_WIDTH = vec2(0.4, 2.6);
+const float ARC_RATE = 1.5;
+const float ARC_SHARE = 0.85;
+const float ARC_FREQ = 9.0;
+const float ARC_SPEED = 3.0;
+const float ARC_SWAY = 2.0;
+const float ARC_CALM = 0.5;
+const float BREATH_SPEED = 0.4;
+const vec2 BREATH_SWAY = vec2(0.2, 1.8);
+const float STRING_SWAY = 1.8;
+const float STRING_SPEED = 6.0;
 // 4. near fade: none closer than x metres, all from y
 const vec2 NEAR_FADE = vec2(0.3, 1.0);
 
@@ -79,6 +111,8 @@ varying float bar_half;
 // the wave's length and radius at this distance (metres)
 varying float wave_length;
 varying float wave_radius;
+// which way this wall's laser moves (6.)
+varying float style;
 
 void vertex() {
 	if ((debug_view & 1) != 0) {
@@ -96,6 +130,7 @@ void vertex() {
 	frame_dim = max(FRAME_HALF / max(FRAME_HALF, min_half), MIN_FRAME_DIM);
 	wave_length = max(WAVE_LENGTH, pixel * WAVE_PIXELS_LONG);
 	wave_radius = WAVE_RADIUS * FRAME_HALF;
+	style = floor(fract(wall_seed * 7.0) * STYLE_COUNT);
 	bar_half = max(FRAME_HALF * LASER_ROOM, wave_radius + min_half * 2.0);
 	// 5. each bar becomes a ribbon turned to face the eye: its first cross axis spreads across the view, its second
 	// folds onto it (one of the two faces it makes faces the eye, the other is culled; the side faces collapse)
@@ -129,11 +164,39 @@ void fragment() {
 		float along = dot(pos, on_axis);
 		float x = (on_axis.x > 0.5 ? bar.y : bar.x) * bar_half;
 		float phase = TAU * (along - TIME * WAVE_SPEED) / wave_length;
-		float sway = (value_noise(along * JITTER_FREQ - TIME * JITTER_SPEED) * 2.0 - 1.0) * SWAY;
+		// 6. this edge's own noise, and this wall's way of moving
+		float seed = dot(sign(pos) * (1.0 - on_axis), vec3(1.3, 2.7, 4.1)) * EDGE_SEED + wall_seed * SEED_SPREAD;
+		float a = along + seed;
+		float t = TIME + wall_seed * SEED_SPREAD;
+		float sway = (value_noise(a * JITTER_FREQ - t * JITTER_SPEED) * 2.0 - 1.0) * SWAY;
+		float swell = value_noise(a * JITTER_FREQ * 2.3 + t * JITTER_SPEED * 1.7 + 17.0);
+		vec2 widths = vec2(WIDTH_MIN, WIDTH_MAX);
+		if (style > 0.5 && style < 1.5) {
+			sway = (value_noise(a * JITTER_FREQ * TREMOR_FREQ - t * TREMOR_SPEED) * 2.0 - 1.0) * TREMOR_SWAY;
+			swell = value_noise(a * JITTER_FREQ * TREMOR_FREQ * 1.3 + t * TREMOR_SPEED * 1.2);
+			widths = TREMOR_WIDTH;
+		} else if (style < 2.5) {
+			if (style > 1.5) {
+				sway = (value_noise(a * JITTER_FREQ - t * JITTER_SPEED) * 2.0 - 1.0) * SURGE_SWAY;
+				swell = pow(value_noise(a * SURGE_FREQ - t * SURGE_SPEED), SURGE_SHARP);
+				widths = SURGE_WIDTH;
+			}
+		} else if (style < 3.5) {
+			float burst = step(ARC_SHARE, value_noise(t * ARC_RATE + seed * 7.0));
+			float kink = (abs(fract(a * ARC_FREQ + t * ARC_SPEED) - 0.5) * 4.0 - 1.0) * ARC_SWAY * burst;
+			sway = sway * ARC_CALM + kink;
+		} else if (style < 4.5) {
+			float unrest = mix(BREATH_SWAY.x, BREATH_SWAY.y, smoothstep(0.0, 1.0, value_noise(t * BREATH_SPEED + seed)));
+			sway = (value_noise(a * JITTER_FREQ - t * JITTER_SPEED) * 2.0 - 1.0) * unrest;
+			swell *= unrest / BREATH_SWAY.y;
+		} else {
+			float edge_length = 2.0 * dot(half_size, on_axis);
+			float bow = sin(PI * clamp(along / edge_length + 0.5, 0.0, 1.0));
+			sway = (value_noise(t * STRING_SPEED + seed * 3.0) * 2.0 - 1.0) * STRING_SWAY * bow;
+		}
 		float centre = sin(phase) * (wave_radius + sway * FRAME_HALF);
-		float swell = value_noise(along * JITTER_FREQ * 2.3 + TIME * JITTER_SPEED * 1.7 + 17.0);
-		float flicker = 1.0 + FLICKER * (value_noise(TIME * FLICKER_SPEED + along) * 2.0 - 1.0);
-		float width = FRAME_HALF * mix(WIDTH_MIN, WIDTH_MAX, swell) * flicker;
+		float flicker = 1.0 + FLICKER * (value_noise(t * FLICKER_SPEED + a) * 2.0 - 1.0);
+		float width = FRAME_HALF * mix(widths.x, widths.y, swell) * flicker;
 		float pixel = fwidth(x) + 1e-5;
 		float drawn = max(width, pixel * MIN_FRAME_PIXELS * 0.5);
 		float dist = abs(x - centre);

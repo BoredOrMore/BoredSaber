@@ -43,7 +43,8 @@ shader does the same.
   adds the portal mask, swapped in by `Bomb.use_portal_mask` only in mixed reality); `BombMesh.tscn` + `BombBody.gdshader` are the two-mesh
   bomb `Bomb.classic` brings back to compare.
 - `Wall/` — `Wall.gd` (resizes box mesh/shape per wall), `FramedWall.gdshader` + `framed_wall.tres` (the wall: box plus
-  edge bars, one draw call; the frame is an unstable animated laser wave (eye-facing ribbons, width and shape jitter by noise, no straight line), telling it apart from red stage light).
+  edge bars, one draw call; the frame is an unstable animated laser wave (eye-facing ribbons, width and shape jitter by noise, no straight line), telling it apart from red stage light; each wall gets its own `wall_seed`
+  instance uniform in `Wall.spawn` and one of six line motions, so walls out together never move alike).
 
 ## Invariants and gotchas
 
